@@ -61,7 +61,14 @@ fn parse_checksum(content: &str) -> Result<String, Box<dyn std::error::Error>> {
 }
 
 fn compute_sha256(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+    use std::fmt::Write as _;
+
+    Sha256::digest(data)
+        .iter()
+        .fold(String::with_capacity(64), |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        })
 }
 
 fn http_agent() -> Agent {
