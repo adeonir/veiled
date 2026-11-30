@@ -66,8 +66,9 @@ All three must pass before any change is considered complete:
 
 ## Workflow
 
-- Always use the `spec-driven` skill for feature implementation (initialize, plan, tasks, implement, validate)
+- Plan features with the `write-spec` skill, break them down with `to-tasks`, and build them with `implement`; specs and tasks live in the issue tracker
 - Always use the `git-helpers` skill for commits, code reviews, and pull requests
+- Before proposing a feature, check the earlier PRDs and specs in `.artifacts/features/` and `docs/` (both git-ignored)
 
 ## Conventions
 
@@ -80,3 +81,7 @@ All three must pass before any change is considered complete:
 - File locking: `fs2` crate for exclusive flock on registry
 - Checksums: `sha2` crate for SHA-256 binary validation
 - Extended attributes: `xattr` crate for Time Machine exclusion management
+
+## Issue tracker
+
+Tracker: Linear; team Development; project Veiled.
