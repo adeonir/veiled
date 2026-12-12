@@ -3,14 +3,10 @@ use std::time::Duration;
 use console::style;
 use indicatif::ProgressBar;
 
-use crate::{daemon, disksize, registry};
+use crate::{config, daemon, disksize, registry};
 
 pub fn execute(refresh: bool) -> Result<(), Box<dyn std::error::Error>> {
-    if daemon::is_installed()? {
-        println!("{} {}", style("Daemon:").bold(), style("active").green());
-    } else {
-        println!("{} {}", style("Daemon:").bold(), style("inactive").yellow());
-    }
+    print_diagnostics()?;
 
     let mut guard = registry::Registry::locked()?;
     let mut reg = guard.load()?;
@@ -44,6 +40,51 @@ pub fn execute(refresh: bool) -> Result<(), Box<dyn std::error::Error>> {
         if count == 1 { "is" } else { "are" },
         saved.unwrap_or_default(),
     );
+
+    Ok(())
+}
+
+fn print_diagnostics() -> Result<(), Box<dyn std::error::Error>> {
+    if daemon::is_installed()? {
+        println!("{} {}", style("Plist:").bold(), style("installed").green());
+
+        let loaded = if daemon::is_loaded() {
+            style("loaded").green()
+        } else {
+            style("not loaded").yellow()
+        };
+        println!("{} {loaded}", style("Daemon:").bold());
+
+        match daemon::binary_path() {
+            Ok(path) => {
+                let state = if path.is_file() {
+                    style("found").green()
+                } else {
+                    style("missing").red()
+                };
+                println!("{} {state} {}", style("Binary:").bold(), path.display());
+            }
+            Err(e) => println!(
+                "{} {} ({e})",
+                style("Binary:").bold(),
+                style("unknown").red()
+            ),
+        }
+    } else {
+        println!(
+            "{} {}",
+            style("Plist:").bold(),
+            style("not installed").yellow()
+        );
+    }
+
+    match config::check() {
+        Ok(()) => println!("{} {}", style("Config:").bold(), style("valid").green()),
+        Err(e) => {
+            println!("{} {}", style("Config:").bold(), style("invalid").red());
+            println!("{}", style(e).dim());
+        }
+    }
 
     Ok(())
 }
