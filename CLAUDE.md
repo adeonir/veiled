@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Veiled CLI is a macOS CLI that automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups using `tmutil`. It scans project directories, identifies ignorable paths via `.gitignore` and built-in rules, and runs as a daily `launchd` daemon.
+Veiled CLI is a macOS CLI that automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups using `tmutil`. It scans the home folder by default, identifies ignorable paths via `.gitignore`, built-in rules, and custom rules, and runs as a daily `launchd` daemon.
 
 ## Commands
 
@@ -23,21 +23,21 @@ Pre-commit hooks (via lefthook) run fmt, clippy, and tests in parallel on every 
 
 ```
 src/
-  main.rs          # Entrypoint: parses CLI args, sets up OnceLock<bool> verbose global, runs FDA probe before tmutil commands, dispatches to command modules
+  main.rs          # Entrypoint: parses CLI args, sets up OnceLock<bool> verbose global, dispatches to command modules
   cli.rs           # clap derive structs: Cli (Parser with global --verbose flag) and Commands (Subcommand enum)
-  builtins.rs      # Static list of known dev artifact directory names (node_modules, target, .venv, etc.)
-  config.rs        # Config load/save from ~/.config/veiled/config.toml with tilde expansion and exclusive file locking
-  daemon.rs        # launchd plist generation, install/uninstall/status for the daily agent
+  builtins.rs      # Known artifact directory names with the sibling files that confirm each one; merges custom rules
+  config.rs        # Config load/validate/save from ~/.config/veiled/config.toml with tilde expansion, custom rules, scope migration, and exclusive file locking
+  daemon.rs        # launchd plist generation, install/uninstall, loaded state, and plist binary path for the daily agent
   registry.rs      # Tracks managed exclusions in ~/.config/veiled/registry.json (add/remove/list/contains) with exclusive file locking via LockedRegistry
   disksize.rs      # Parallel directory size calculation and human-readable formatting (KB/MB/GB)
-  scanner.rs       # Scans search paths: parallel git ls-files --directory for repos (all gitignored dirs), directory traversal for non-git dirs (builtin names), dedup
-  tmutil.rs        # Manages Time Machine exclusions via xattr (add/remove/check); check_access() probes FDA permissions via tmutil process
+  scanner.rs       # Scans search paths (git-ignored dirs + name search with sibling check + home protections) and finds exclusions to return to the backup
+  tmutil.rs        # Manages Time Machine exclusions via xattr (add/remove/check), with one result per path on batch add
   updater.rs       # GitHub Releases version check, binary download with SHA-256 checksum validation and atomic replacement
   commands/
     mod.rs          # Re-exports all command modules
-    run.rs          # Scan and exclude new paths (spinner + summary + rate-limited auto-update check with 24h cooldown)
+    run.rs          # Migrate, auto-update (24h cooldown), prune, return, re-apply, and scan; --dry-run previews without writing
     list.rs         # Print all managed exclusion paths
-    status.rs       # Show daemon state and exclusion count
+    status.rs       # Diagnostics (plist, daemon loaded, binary, config validity), exclusion count, and saved space
     add.rs          # Add custom directory to exclusions (validates path, updates config + registry + tmutil)
     remove.rs       # Remove a directory from exclusions (unregisters from registry + config + tmutil)
     reset.rs        # Remove all exclusions (confirmation prompt, --yes to bypass)
@@ -50,9 +50,21 @@ tests/
 
 The CLI uses clap derive macros. Each subcommand is a variant in `Commands` enum (cli.rs), and `main.rs` matches on it to call the corresponding `commands::{name}::execute()` function. Doc comments on enum variants become the `--help` descriptions. The top-level `about` text is derived from the Cargo.toml `description` field at compile time. All commands return `Result<(), Box<dyn std::error::Error>>`; main catches errors, prints them in red via `console::style`, and exits non-zero.
 
-Config uses `#[serde(default)]` with TOML format and `snake_case` keys. Partial configs fill missing fields from defaults. All path fields undergo tilde expansion after loading (tilde notation is preserved on save). Legacy `config.json` files are automatically migrated to `config.toml` on first load. The tmutil module uses the `xattr` crate to directly read/write the `com.apple.metadata:com_apple_backup_excludeItem` extended attribute instead of spawning tmutil processes, making add/remove/check operations near-instant.
+Config uses `#[serde(default)]` with TOML format and `snake_case` keys. Partial configs fill missing fields from defaults. All path fields undergo tilde expansion after loading (tilde notation is preserved on save). Legacy `config.json` files are automatically converted to `config.toml` on first load. An invalid config is an error: `run`, `add`, `remove`, and `reset` stop without changing files or exclusions. A missing or empty file uses the defaults. The tmutil module uses the `xattr` crate to directly read/write the `com.apple.metadata:com_apple_backup_excludeItem` extended attribute instead of spawning tmutil processes, making add/remove/check operations near-instant.
 
-Scanner combines two strategies: `git ls-files --ignored --others --exclude-standard --directory` for git repos (captures all gitignored directories), and direct directory traversal for non-git dirs (matches `builtins::is_builtin()` names). Individual files are skipped to preserve recoverable data in backups. Traverse also descends into git repos to find builtin directories that may not be in `.gitignore`. Git repos are scanned in parallel (8 thread chunks). Results are deduplicated. When `--verbose` is active, scanner logs git failures, skipped directories, and empty results to stderr.
+A new config has `search_paths = ["~"]`, `ignore_paths` with `~/.Trash`, `~/Library`, `~/Downloads`, `~/Music`, `~/Movies`, and `~/Pictures`, and the marker `config_version = 2`.
+
+Custom rules are `[[rules]]` tables with `name` and optional `siblings`. Without siblings the name alone decides; repeated rules for a name add up their siblings, and one without siblings makes the name decide. A rule is invalid when the name is missing, empty, contains a slash, or is on the built-in list, when a value has the wrong type, or when it has an unknown field. `tmp` and `.tmp` are not on the built-in list, so rules can use them.
+
+Migration (`config::migrate`, run only by `run` without `--dry-run`) applies to a config without `config_version`: when `search_paths` is exactly `~/Projects` and `~/Developer` in any order, or the key is absent, the scope becomes `~` (keeping either folder that is a symlink to outside the home folder) and `~/Music`, `~/Movies`, and `~/Pictures` are added to `ignore_paths`. Any other list stays. All of them receive the marker, and a marked config never migrates again. It edits the document with `toml_edit` to keep comments and unknown keys, prints nothing, and stops `run` before the scan if the write fails. A new default must never fill in the marker on an existing file.
+
+Scanner combines two strategies: `git ls-files --ignored --others --exclude-standard --directory` for repositories (all gitignored directories), and a directory traversal of the search paths that matches names from `builtins` and custom rules. A directory with a `.git` directory or `.git` file is a repository, which covers worktrees and submodules. Individual files are skipped to preserve recoverable data in backups. A name that requires a sibling matches only when one exists in the same parent folder; a refused folder is still traversed, git-ignored folders need no sibling, and `tmp`/`.tmp` are not built-in names. Git repos are scanned in parallel (8 thread chunks). Results are deduplicated. When `--verbose` is active, scanner logs git failures, skipped directories, refused folders with their expected siblings, and empty results to stderr.
+
+Home protections: hidden directories directly under the home folder are skipped unless a search path is that directory or lies inside it; `extra_exclusions` paths are excluded even there; and when the home folder is itself a repository, its `.gitignore` is not applied (the name search and nested repositories still work).
+
+`run` returns a registered exclusion to the backup (`scanner::unconfirmed`) when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. `run --dry-run` uses the config that migration would produce, writes nothing, and skips auto-update.
+
+`status` shows whether the plist is installed; if so, whether `launchd` has the daemon loaded and the target binary exists; and whether the config is valid. It exits successfully when it finds problems, and does not migrate.
 
 Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `registry.json` (managed exclusions, cached saved bytes, and last update check timestamp). Both Config and Registry use exclusive file locking and a `load_from`/`save_to` pattern that accepts a `&Path` argument, allowing unit tests to use `tempfile::TempDir` instead of touching the real config directory. Integration tests in `tests/cli.rs` use `assert_cmd` with `cargo_bin_cmd!("veiled")` to run the compiled binary.
 
