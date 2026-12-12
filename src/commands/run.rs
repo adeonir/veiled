@@ -23,21 +23,24 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     spinner.enable_steady_tick(Duration::from_millis(80));
 
     let stale_count = prune_stale(&mut reg);
+    let returned_count = return_unconfirmed(&mut reg, &config);
     let re_applied = reapply_lost(&reg);
 
     let candidates = scanner::scan(&config, &|_| {});
     let added_paths = reconcile(&mut reg, candidates);
 
-    if stale_count > 0 || !added_paths.is_empty() {
+    let removed_count = stale_count + returned_count;
+    if removed_count > 0 || !added_paths.is_empty() {
         let total = disksize::calculate_total_size(reg.list());
         reg.saved_bytes = if total > 0 { Some(total) } else { None };
     }
-    if stale_count > 0 || re_applied > 0 || !added_paths.is_empty() {
+    if removed_count > 0 || re_applied > 0 || !added_paths.is_empty() {
         guard.save(&reg)?;
     }
 
     spinner.finish_and_clear();
     print_summary(
+        returned_count,
         re_applied,
         added_paths.len(),
         reg.list().len(),
@@ -57,6 +60,25 @@ fn prune_stale(reg: &mut registry::Registry) -> usize {
             reg.remove(&entry);
             count += 1;
         }
+    }
+    count
+}
+
+fn return_unconfirmed(reg: &mut registry::Registry, config: &config::Config) -> usize {
+    let mut count = 0usize;
+    for path in scanner::unconfirmed(reg.list(), config) {
+        if warn_on_failure(tmutil::remove_exclusion(&path)).is_none() {
+            continue;
+        }
+        if verbose() {
+            eprintln!(
+                "{} returned to backup: {}",
+                style("verbose:").dim(),
+                path.display()
+            );
+        }
+        reg.remove(&path.to_string_lossy());
+        count += 1;
     }
     count
 }
@@ -134,11 +156,25 @@ fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<Stri
 }
 
 fn print_summary(
+    returned: usize,
     re_applied: usize,
     total_added: usize,
     total_managed: usize,
     saved_bytes: Option<u64>,
 ) {
+    if returned > 0 {
+        println!(
+            "{} {} {}",
+            style("Returned to backup:").bold(),
+            returned,
+            if returned == 1 {
+                "exclusion"
+            } else {
+                "exclusions"
+            }
+        );
+    }
+
     if re_applied > 0 {
         println!(
             "{} {} lost {}",

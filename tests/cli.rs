@@ -1197,3 +1197,224 @@ fn add_remove_and_reset_keep_the_custom_rules() {
     sandbox.veiled().args(["reset", "--yes"]).assert().success();
     assert_rules_kept("reset");
 }
+
+// -- return to backup --
+
+const EXCLUSION_ATTRIBUTE: &str = "com.apple.metadata:com_apple_backup_excludeItem";
+
+/// Excludes `dirs` inside `home` and registers them, as an earlier version would have.
+fn register(home: &TempDir, config: &TempDir, dirs: &[&str]) {
+    let paths: Vec<String> = dirs
+        .iter()
+        .map(|dir| {
+            let path = home.path().join(dir);
+            xattr::set(&path, EXCLUSION_ATTRIBUTE, b"excluded").unwrap();
+            format!("\"{}\"", path.display())
+        })
+        .collect();
+    std::fs::write(
+        config.path().join("registry.json"),
+        format!(r#"{{"paths": [{}]}}"#, paths.join(",")),
+    )
+    .unwrap();
+}
+
+fn run_output(home: &TempDir, config: &TempDir, args: &[&str]) -> (String, String) {
+    let mut cmd = cargo_bin_cmd!("veiled");
+    for var in GIT_HOOK_VARS {
+        cmd.env_remove(var);
+    }
+    let output = cmd
+        .env("HOME", home.path())
+        .env("VEILED_CONFIG_DIR", config.path())
+        .env_remove("XDG_CONFIG_HOME")
+        .args(args)
+        .arg("run")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+fn assert_returned(home: &TempDir, config: &TempDir, dirs: &[&str]) {
+    let managed = excluded(home, config);
+    for dir in dirs {
+        assert!(
+            !managed.iter().any(|path| path == dir),
+            "{dir} still listed"
+        );
+        assert!(!is_excluded(&home.path().join(dir)), "{dir} still excluded");
+    }
+}
+
+fn assert_kept(home: &TempDir, config: &TempDir, dirs: &[&str]) {
+    let managed = excluded(home, config);
+    for dir in dirs {
+        assert!(managed.iter().any(|path| path == dir), "{dir} not listed");
+        assert!(is_excluded(&home.path().join(dir)), "{dir} not excluded");
+    }
+}
+
+#[test]
+fn run_returns_unconfirmed_exclusions_to_the_backup() {
+    let dirs = ["p/target", "p/tmp", "p/.tmp"];
+    let (home, config) = home_with(&[], &dirs);
+    register(&home, &config, &dirs);
+
+    let (stdout, stderr) = run_output(&home, &config, &[]);
+
+    assert_returned(&home, &config, &dirs);
+    assert!(
+        stdout.contains("Returned to backup: 3 exclusions"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("Re-applied"), "{stdout}");
+    assert!(!stderr.contains("p/target"), "{stderr}");
+}
+
+#[test]
+fn run_keeps_names_that_need_no_sibling() {
+    let dirs = ["p/node_modules", "p/photos"];
+    let (home, config) = home_with(&[], &dirs);
+    register(&home, &config, &dirs);
+
+    let (stdout, _) = run_output(&home, &config, &[]);
+
+    assert_kept(&home, &config, &dirs);
+    assert!(!stdout.contains("Returned"), "{stdout}");
+}
+
+#[test]
+fn run_keeps_an_extra_exclusion() {
+    let (home, config) = home_with_rules("extra_exclusions = [\"~/p/tmp\"]\n", &[], &["p/tmp"]);
+    register(&home, &config, &["p/tmp"]);
+
+    run_output(&home, &config, &[]);
+
+    assert_kept(&home, &config, &["p/tmp"]);
+}
+
+#[test]
+fn run_keeps_exclusions_a_rule_confirms() {
+    let dirs = ["a/target", "a/tmp", "b/.tmp"];
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"tmp\"\nsiblings = [\"tmp.lock\"]\n[[rules]]\nname = \".tmp\"\n",
+        &["a/Cargo.toml", "a/tmp.lock"],
+        &dirs,
+    );
+    register(&home, &config, &dirs);
+
+    run_output(&home, &config, &[]);
+
+    assert_kept(&home, &config, &dirs);
+}
+
+#[test]
+fn run_returns_a_custom_name_whose_sibling_is_gone() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n",
+        &["a/buf.yaml"],
+        &["a/generated"],
+    );
+    run_output(&home, &config, &[]);
+    assert_kept(&home, &config, &["a/generated"]);
+    std::fs::remove_file(home.path().join("a/buf.yaml")).unwrap();
+
+    run_output(&home, &config, &[]);
+
+    assert_returned(&home, &config, &["a/generated"]);
+}
+
+#[test]
+fn run_keeps_what_the_nearest_repository_ignores() {
+    // `cache` is ignored itself, `tmp` lies inside an ignored folder.
+    let dirs = ["repo/cache", "repo/scratch/tmp"];
+    let (home, config) = home_with(&["repo/cache/data", "repo/scratch/tmp/data"], &[]);
+    git(&home.path().join("repo"), &["init", "--quiet"]);
+    std::fs::write(home.path().join("repo/.gitignore"), "cache/\nscratch/\n").unwrap();
+    register(&home, &config, &dirs);
+
+    run_output(&home, &config, &[]);
+
+    assert_kept(&home, &config, &dirs);
+}
+
+#[test]
+fn run_returns_what_only_the_home_repository_ignores() {
+    let (home, config) = home_with(&["tmp/data"], &[]);
+    git(home.path(), &["init", "--quiet"]);
+    std::fs::write(home.path().join(".gitignore"), "tmp/\n").unwrap();
+    register(&home, &config, &["tmp"]);
+
+    run_output(&home, &config, &[]);
+
+    assert_returned(&home, &config, &["tmp"]);
+}
+
+#[test]
+fn run_keeps_an_exclusion_while_git_fails() {
+    let (home, config) = home_with(&["repo/tmp/data"], &[]);
+    let dot_git = home.path().join("repo/.git");
+    std::fs::write(&dot_git, "gitdir: /nonexistent\n").unwrap();
+    register(&home, &config, &["repo/tmp"]);
+
+    run_output(&home, &config, &[]);
+    assert_kept(&home, &config, &["repo/tmp"]);
+
+    std::fs::remove_file(dot_git).unwrap();
+    run_output(&home, &config, &[]);
+    assert_returned(&home, &config, &["repo/tmp"]);
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn run_keeps_an_exclusion_it_cannot_remove() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (home, config) = home_with(&[], &["p/tmp"]);
+    register(&home, &config, &["p/tmp"]);
+    let dir = home.path().join("p/tmp");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+    let (stdout, stderr) = run_output(&home, &config, &[]);
+
+    assert_kept(&home, &config, &["p/tmp"]);
+    assert!(stderr.contains("warning:"), "{stderr}");
+    assert!(stderr.contains(dir.to_str().unwrap()), "{stderr}");
+    assert!(!stdout.contains("Returned"), "{stdout}");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn run_recalculates_the_saved_space_after_a_return() {
+    let (home, config) = home_with(&[], &["p/node_modules", "p/tmp"]);
+    std::fs::write(home.path().join("p/node_modules/file"), [0; 2048]).unwrap();
+    std::fs::write(home.path().join("p/tmp/file"), [0; 4096]).unwrap();
+    register(&home, &config, &["p/node_modules", "p/tmp"]);
+
+    run_output(&home, &config, &[]);
+
+    let registry = std::fs::read_to_string(config.path().join("registry.json")).unwrap();
+    assert!(registry.contains("\"saved_bytes\": 2048"), "{registry}");
+}
+
+#[test]
+fn verbose_run_shows_each_returned_path() {
+    let (home, config) = home_with(&[], &["p/tmp", "p/.tmp"]);
+    register(&home, &config, &["p/tmp", "p/.tmp"]);
+
+    let (stdout, stderr) = run_output(&home, &config, &["--verbose"]);
+
+    assert!(
+        stdout.contains("Returned to backup: 2 exclusions"),
+        "{stdout}"
+    );
+    for dir in ["p/tmp", "p/.tmp"] {
+        let path = home.path().join(dir);
+        let line = format!("returned to backup: {}", path.display());
+        assert!(stderr.lines().any(|l| l.ends_with(&line)), "{stderr}");
+    }
+}

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -64,6 +64,16 @@ pub fn parse_git_ignored(repo_path: &Path, output: &str) -> Vec<PathBuf> {
 }
 
 pub fn scan_git_repo(repo_path: &Path) -> Vec<PathBuf> {
+    git_ignored(repo_path).unwrap_or_else(|e| {
+        if verbose() {
+            eprintln!("{} {e}", style("verbose:").dim());
+        }
+        vec![]
+    })
+}
+
+/// The folders that git ignores in a repository.
+fn git_ignored(repo_path: &Path) -> Result<Vec<PathBuf>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(repo_path)
@@ -75,34 +85,81 @@ pub fn scan_git_repo(repo_path: &Path) -> Vec<PathBuf> {
             "--directory",
             "-z",
         ])
-        .output();
-
-    let Ok(output) = output else {
-        if verbose() {
-            eprintln!(
-                "{} git command failed in {}",
-                style("verbose:").dim(),
-                repo_path.display()
-            );
-        }
-        return vec![];
-    };
+        .output()
+        .map_err(|e| format!("git command failed in {}: {e}", repo_path.display()))?;
 
     if !output.status.success() {
-        if verbose() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            eprintln!(
-                "{} git ls-files failed in {}: {}",
-                style("verbose:").dim(),
-                repo_path.display(),
-                stderr.trim()
-            );
-        }
-        return vec![];
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "git ls-files failed in {}: {}",
+            repo_path.display(),
+            stderr.trim()
+        ));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    parse_git_ignored(repo_path, &stdout)
+    Ok(parse_git_ignored(repo_path, &stdout))
+}
+
+/// The managed paths that the scan would no longer confirm: a name that needs a
+/// sibling, or `tmp` and `.tmp`, with no sibling, no extra exclusion, and no
+/// git rule behind it. A path that cannot be evaluated is not listed.
+pub fn unconfirmed(paths: &[String], config: &Config) -> Vec<PathBuf> {
+    let extra: HashSet<&Path> = config.extra_exclusions.iter().map(Path::new).collect();
+    let home = dirs::home_dir();
+    let mut repos = HashMap::new();
+
+    paths
+        .iter()
+        .map(PathBuf::from)
+        .filter(|path| !extra.contains(path.as_path()) && lacks_sibling(path, &config.rules))
+        .filter(|path| {
+            let repo = path
+                .ancestors()
+                .skip(1)
+                .find(|dir| dir.join(".git").exists());
+            // The home repository's .gitignore is not applied, as in the scan.
+            let Some(repo) = repo.filter(|repo| home.as_deref() != Some(*repo)) else {
+                return true;
+            };
+            repos
+                .entry(repo.to_path_buf())
+                .or_insert_with(|| {
+                    git_ignored(repo)
+                        .inspect_err(|e| {
+                            if verbose() {
+                                eprintln!("{} {e}", style("verbose:").dim());
+                            }
+                        })
+                        .ok()
+                })
+                .as_ref()
+                .is_some_and(|ignored| !ignored.iter().any(|dir| path.starts_with(dir)))
+        })
+        .collect()
+}
+
+/// Whether the name of `path` needs a sibling that its parent folder does not have.
+fn lacks_sibling(path: &Path, rules: &[Rule]) -> bool {
+    let (Some(name), Some(parent)) = (path.file_name().and_then(|n| n.to_str()), path.parent())
+    else {
+        return false;
+    };
+    // `tmp` and `.tmp` left the list, so only a custom rule can confirm them.
+    let siblings = match builtins::siblings_for(name, rules) {
+        Some(siblings) if !siblings.is_empty() => siblings,
+        None if name == "tmp" || name == ".tmp" => Vec::new(),
+        _ => return false,
+    };
+    let Ok(entries) = fs::read_dir(parent) else {
+        return false;
+    };
+    let names: Vec<String> = entries
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    // No accepted sibling means nothing confirms, unlike an empty list in a rule.
+    siblings.is_empty() || !builtins::is_confirmed(&siblings, &names)
 }
 
 pub fn traverse(
