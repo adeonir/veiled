@@ -127,7 +127,7 @@ pub fn traverse(
             continue;
         }
 
-        if dir.join(".git").is_dir() {
+        if dir.join(".git").exists() {
             git_repos.push(dir.clone());
         }
 
