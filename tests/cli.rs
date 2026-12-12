@@ -455,11 +455,11 @@ fn run_confirms_every_generic_name_by_each_accepted_sibling() {
     for (names, siblings) in table {
         for name in *names {
             for sibling in *siblings {
-                let project = format!("{name}-{sibling}");
+                let project = format!("p/{name}-{sibling}");
                 files.push(format!("{project}/{sibling}"));
                 confirmed.push(format!("{project}/{name}"));
             }
-            refused.push(format!("alone-{name}/{name}"));
+            refused.push(format!("p/alone-{name}/{name}"));
         }
     }
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
