@@ -110,6 +110,7 @@ pub fn traverse(
     let mut results = Vec::new();
     let mut git_repos = Vec::new();
     let mut refused = Vec::new();
+    let home = dirs::home_dir();
     let mut stack: Vec<PathBuf> = search_paths.iter().map(PathBuf::from).collect();
 
     while let Some(dir) = stack.pop() {
@@ -128,7 +129,8 @@ pub fn traverse(
             continue;
         }
 
-        if dir.join(".git").is_dir() {
+        // A dotfiles repository ignores personal data, so its .gitignore is not applied.
+        if home.as_ref() != Some(&dir) && dir.join(".git").is_dir() {
             git_repos.push(dir.clone());
         }
 
@@ -157,6 +159,9 @@ pub fn traverse(
                 continue;
             }
             let path = entry.path();
+            if home.as_ref() == Some(&dir) && is_unlisted_hidden(&path, search_paths) {
+                continue;
+            }
             match builtins::siblings_of(name) {
                 Some(siblings) if builtins::is_confirmed(siblings, &names) => {
                     results.push(path);
@@ -222,6 +227,15 @@ fn settle_refused(
             );
         }
     }
+}
+
+/// A hidden directory is walked only when a search path is it or lies inside it.
+fn is_unlisted_hidden(dir: &Path, search_paths: &[String]) -> bool {
+    dir.file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
+        && !search_paths
+            .iter()
+            .any(|search| Path::new(search).starts_with(dir))
 }
 
 #[cfg(test)]
