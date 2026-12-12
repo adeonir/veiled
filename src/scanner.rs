@@ -7,7 +7,7 @@ use std::thread;
 use console::style;
 
 use crate::builtins;
-use crate::config::Config;
+use crate::config::{Config, Rule};
 use crate::verbose;
 
 pub fn scan(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
@@ -24,10 +24,14 @@ pub fn scan(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
 }
 
 fn collect_paths(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
-    let mut paths: HashSet<PathBuf> =
-        traverse(&config.search_paths, &config.ignore_paths, on_found)
-            .into_iter()
-            .collect();
+    let mut paths: HashSet<PathBuf> = traverse(
+        &config.search_paths,
+        &config.ignore_paths,
+        &config.rules,
+        on_found,
+    )
+    .into_iter()
+    .collect();
 
     for extra in &config.extra_exclusions {
         let path = PathBuf::from(extra);
@@ -104,6 +108,7 @@ pub fn scan_git_repo(repo_path: &Path) -> Vec<PathBuf> {
 pub fn traverse(
     search_paths: &[String],
     ignore_paths: &[String],
+    rules: &[Rule],
     on_found: &dyn Fn(usize),
 ) -> Vec<PathBuf> {
     let ignore_set: HashSet<PathBuf> = ignore_paths.iter().map(PathBuf::from).collect();
@@ -162,8 +167,8 @@ pub fn traverse(
             if home.as_ref() == Some(&dir) && is_unlisted_hidden(&path, search_paths) {
                 continue;
             }
-            match builtins::siblings_of(name) {
-                Some(siblings) if builtins::is_confirmed(siblings, &names) => {
+            match builtins::siblings_for(name, rules) {
+                Some(siblings) if builtins::is_confirmed(&siblings, &names) => {
                     results.push(path);
                     on_found(results.len());
                 }
@@ -211,7 +216,7 @@ pub fn traverse(
 /// A refused folder that git ignores is excluded after all, so nothing inside it
 /// is listed on its own. The others are reported.
 fn settle_refused(
-    refused: &[(PathBuf, &[&str])],
+    refused: &[(PathBuf, Vec<&str>)],
     git_ignored: &[PathBuf],
     results: &mut Vec<PathBuf>,
 ) {
@@ -377,7 +382,12 @@ mod tests {
         fs::create_dir(repo.join("node_modules")).unwrap();
         fs::write(repo.join("node_modules/pkg.json"), "{}").unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert!(results.iter().any(|p| p.ends_with("node_modules")));
     }
@@ -389,7 +399,12 @@ mod tests {
         fs::create_dir(&project).unwrap();
         fs::create_dir(project.join("node_modules")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert!(results.iter().any(|p| p.ends_with("node_modules")));
     }
@@ -404,6 +419,7 @@ mod tests {
         let results = traverse(
             &[dir.path().to_string_lossy().into_owned()],
             &[ignored.to_string_lossy().into_owned()],
+            &[],
             &|_| {},
         );
 
@@ -412,7 +428,7 @@ mod tests {
 
     #[test]
     fn traverse_skips_nonexistent_search_path() {
-        let results = traverse(&["/nonexistent/search/path".to_string()], &[], &|_| {});
+        let results = traverse(&["/nonexistent/search/path".to_string()], &[], &[], &|_| {});
 
         assert!(results.is_empty());
     }
@@ -427,7 +443,12 @@ mod tests {
 
         std::os::unix::fs::symlink(&project, project.join("link")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert_eq!(results.len(), 1);
         assert!(results[0].ends_with("node_modules"));
@@ -443,7 +464,12 @@ mod tests {
         // nested builtin inside node_modules should not appear separately
         fs::create_dir(nm.join("target")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert_eq!(results.len(), 1);
         assert!(results[0].ends_with("node_modules"));
@@ -459,6 +485,7 @@ mod tests {
             ignore_paths,
             extra_exclusions,
             auto_update: false,
+            rules: vec![],
         }
     }
 

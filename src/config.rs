@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 
+use crate::builtins;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -12,6 +14,18 @@ pub struct Config {
     pub extra_exclusions: Vec<String>,
     pub ignore_paths: Vec<String>,
     pub auto_update: bool,
+    // Last field: TOML writes tables after plain values.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+}
+
+/// A folder name the person adds to the known artifact names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub name: String,
+    #[serde(default)]
+    pub siblings: Vec<String>,
 }
 
 impl Default for Config {
@@ -25,6 +39,7 @@ impl Default for Config {
                 "~/Downloads".to_string(),
             ],
             auto_update: true,
+            rules: vec![],
         }
     }
 }
@@ -56,6 +71,7 @@ impl From<LegacyConfig> for Config {
             extra_exclusions: legacy.extra_exclusions,
             ignore_paths: legacy.ignore_paths,
             auto_update: legacy.auto_update,
+            rules: vec![],
         }
     }
 }
@@ -122,6 +138,24 @@ fn parse_error(path: &Path, error: &dyn std::fmt::Display) -> Box<dyn std::error
     format!("failed to parse {}: {error}", path.display()).into()
 }
 
+fn parse(path: &Path, content: &str) -> Result<Config, Box<dyn std::error::Error>> {
+    let config: Config = toml::from_str(content).map_err(|e| parse_error(path, &e))?;
+    for rule in &config.rules {
+        let problem = if rule.name.is_empty() {
+            "has an empty name"
+        } else if rule.name.contains('/') {
+            "has a slash in its name"
+        } else if builtins::siblings_of(&rule.name).is_some() {
+            "uses a name already on the Veiled list"
+        } else {
+            continue;
+        };
+        let error = format!("rule {:?} {problem}", rule.name);
+        return Err(parse_error(path, &error));
+    }
+    Ok(config)
+}
+
 /// Converts a `config.json` into `toml_path` when the latter does not exist yet.
 fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let json_path = toml_path.with_file_name("config.json");
@@ -158,7 +192,7 @@ pub fn load_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
 
     let mut config = if path.exists() {
         let content = fs::read_to_string(path)?;
-        toml::from_str(&content).map_err(|e| parse_error(path, &e))?
+        parse(path, &content)?
     } else {
         let config = Config::default();
         if let Some(parent) = path.parent() {
@@ -209,8 +243,7 @@ impl LockedConfig {
 
         let mut content = String::new();
         self.file.read_to_string(&mut content)?;
-        let mut config: Config =
-            toml::from_str(&content).map_err(|e| parse_error(&self.path, &e))?;
+        let mut config = parse(&self.path, &content)?;
         expand_paths(&mut config);
         Ok(config)
     }

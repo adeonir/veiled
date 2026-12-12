@@ -1004,3 +1004,145 @@ fn run_excludes_ignored_folder_in_submodule() {
 
     assert_run_excludes(&superproject, &ignored);
 }
+
+// -- custom rules --
+
+fn home_with_rules(rules: &str, files: &[&str], dirs: &[&str]) -> (TempDir, TempDir) {
+    let (home, config) = home_with(files, dirs);
+    std::fs::write(
+        config.path().join("config.toml"),
+        format!("search_paths = [\"~\"]\nauto_update = false\n{rules}"),
+    )
+    .unwrap();
+    (home, config)
+}
+
+#[test]
+fn run_excludes_a_custom_name_next_to_its_sibling() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"schema.graphql\"]\n",
+        &["a/schema.graphql"],
+        &["a/generated", "b/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/generated"]);
+}
+
+#[test]
+fn run_excludes_by_name_a_custom_rule_without_siblings() {
+    for siblings in ["", "siblings = []\n"] {
+        let (home, config) = home_with_rules(
+            &format!("[[rules]]\nname = \"generated\"\n{siblings}"),
+            &[],
+            &["a/generated"],
+        );
+
+        veiled_in(&home, &config, &["run"]);
+
+        assert_eq!(excluded(&home, &config), ["a/generated"], "{siblings:?}");
+    }
+}
+
+#[test]
+fn run_confirms_a_custom_name_by_any_sibling_of_its_repeated_rules() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"*.graphql\", \"codegen.yml\"]\n\
+         [[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n",
+        &["a/schema.graphql", "b/codegen.yml", "c/buf.yaml"],
+        &["a/generated", "b/generated", "c/generated", "d/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(
+        excluded(&home, &config),
+        ["a/generated", "b/generated", "c/generated"]
+    );
+}
+
+#[test]
+fn run_decides_by_name_when_one_repeated_rule_has_no_siblings() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n\
+         [[rules]]\nname = \"generated\"\n",
+        &[],
+        &["a/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/generated"]);
+}
+
+#[test]
+fn run_accepts_tmp_names_in_custom_rules() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"tmp\"\n[[rules]]\nname = \".tmp\"\n",
+        &[],
+        &["a/tmp", "a/.tmp"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/.tmp", "a/tmp"]);
+}
+
+#[test]
+fn invalid_custom_rule_stops_commands_without_changes() {
+    let invalid = [
+        "[[rules]]\nsiblings = []\n",
+        "[[rules]]\nname = \"\"\n",
+        "[[rules]]\nname = \"a/b\"\n",
+        "[[rules]]\nname = 1\n",
+        "[[rules]]\nname = \"gen\"\nsiblings = \"buf.yaml\"\n",
+        "[[rules]]\nname = \"gen\"\nsibling = [\"buf.yaml\"]\n",
+        "[[rules]]\nname = \"node_modules\"\n",
+        "rules = \"gen\"\n",
+    ];
+    let sandbox = Sandbox::new();
+    let dir = sandbox.add_exclusion();
+
+    for rules in invalid {
+        fs::write(sandbox.file("config.toml"), rules).unwrap();
+        for args in commands_that_change_state(&dir) {
+            assert_rejects_invalid_config(&sandbox, &args, "config.toml");
+            assert!(is_excluded(&dir), "{args:?} removed the exclusion");
+        }
+    }
+}
+
+#[test]
+fn add_remove_and_reset_keep_the_custom_rules() {
+    let sandbox = Sandbox::new();
+    let first = sandbox.home.path().join("first");
+    let second = sandbox.home.path().join("second");
+    fs::create_dir(&first).unwrap();
+    fs::create_dir(&second).unwrap();
+    fs::write(
+        sandbox.file("config.toml"),
+        "auto_update = false\n[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n",
+    )
+    .unwrap();
+    let assert_rules_kept = |command: &str| {
+        let saved = fs::read_to_string(sandbox.file("config.toml")).unwrap();
+        assert!(
+            saved.contains("[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]"),
+            "{command}: {saved}"
+        );
+    };
+
+    sandbox.veiled().arg("add").arg(&first).assert().success();
+    sandbox.veiled().arg("add").arg(&second).assert().success();
+    assert_rules_kept("add");
+    sandbox
+        .veiled()
+        .arg("remove")
+        .arg(&first)
+        .assert()
+        .success();
+    assert_rules_kept("remove");
+    sandbox.veiled().args(["reset", "--yes"]).assert().success();
+    assert_rules_kept("reset");
+}
