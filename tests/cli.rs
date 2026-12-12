@@ -1,8 +1,7 @@
-use std::path::Path;
-
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
 use predicates::prelude::*;
+use std::path::{Path, PathBuf};
 use tempfile::{NamedTempFile, TempDir};
 
 fn veiled() -> (Command, TempDir) {
@@ -646,4 +645,107 @@ fn run_ignores_gitignore_of_home_repository_only() {
     );
 
     assert_eq!(excluded, ["node_modules", "project/generated"]);
+}
+
+// -- worktrees and submodules --
+
+// git exports these to hooks, which would point the fixtures at the real repository
+const GIT_HOOK_VARS: [&str; 3] = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"];
+
+fn git(repo: &Path, args: &[&str]) {
+    let mut cmd = std::process::Command::new("git");
+    for var in GIT_HOOK_VARS {
+        cmd.env_remove(var);
+    }
+    let status = cmd
+        .arg("-C")
+        .arg(repo)
+        .args(["-c", "user.name=test", "-c", "user.email=test@test"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(["-c", "protocol.file.allow=always"])
+        .args(args)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?} failed");
+}
+
+fn init_repo(path: &Path) {
+    std::fs::create_dir(path).unwrap();
+    git(path, &["init", "--quiet"]);
+    git(path, &["commit", "--quiet", "--allow-empty", "-m", "init"]);
+}
+
+fn ignore_folder(repo: &Path) -> PathBuf {
+    std::fs::write(repo.join(".gitignore"), "generated/\n").unwrap();
+    let ignored = repo.join("generated");
+    std::fs::create_dir(&ignored).unwrap();
+    std::fs::write(ignored.join("output"), "data").unwrap();
+    ignored
+}
+
+fn assert_run_excludes(search_path: &Path, expected: &Path) {
+    let home = TempDir::new().unwrap();
+    let (mut run, config_dir) = veiled();
+    std::fs::write(
+        config_dir.path().join("config.toml"),
+        format!(
+            "search_paths = ['{}']\nauto_update = false\n",
+            search_path.display()
+        ),
+    )
+    .unwrap();
+    for var in GIT_HOOK_VARS {
+        run.env_remove(var);
+    }
+    run.env("HOME", home.path()).arg("run").assert().success();
+
+    let mut list = cargo_bin_cmd!("veiled");
+    list.env("VEILED_CONFIG_DIR", config_dir.path())
+        .env("HOME", home.path())
+        .arg("list")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(expected.to_str().unwrap()));
+}
+
+#[test]
+fn run_excludes_ignored_folder_in_worktree() {
+    let root = TempDir::new().unwrap();
+    let main = root.path().join("main");
+    let worktree = root.path().join("worktree");
+    init_repo(&main);
+    git(
+        &main,
+        &["worktree", "add", "--quiet", worktree.to_str().unwrap()],
+    );
+    let ignored = ignore_folder(&worktree);
+
+    assert_run_excludes(&worktree, &ignored);
+}
+
+#[test]
+fn run_excludes_ignored_folder_in_submodule() {
+    let root = TempDir::new().unwrap();
+    let library = root.path().join("library");
+    let superproject = root.path().join("superproject");
+    init_repo(&library);
+    init_repo(&superproject);
+    git(
+        &superproject,
+        &[
+            "submodule",
+            "add",
+            "--quiet",
+            library.to_str().unwrap(),
+            "sub",
+        ],
+    );
+    let ignored = ignore_folder(&superproject.join("sub"));
+
+    assert_run_excludes(&superproject, &ignored);
 }

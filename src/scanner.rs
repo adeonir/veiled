@@ -130,7 +130,7 @@ pub fn traverse(
         }
 
         // A dotfiles repository ignores personal data, so its .gitignore is not applied.
-        if home.as_ref() != Some(&dir) && dir.join(".git").is_dir() {
+        if home.as_ref() != Some(&dir) && dir.join(".git").exists() {
             git_repos.push(dir.clone());
         }
 
