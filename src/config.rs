@@ -2,7 +2,6 @@ use std::fs;
 use std::io::{Read as _, Seek, Write as _};
 use std::path::{Path, PathBuf};
 
-use console::style;
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 
@@ -119,22 +118,24 @@ fn expand_paths(config: &mut Config) {
     }
 }
 
-fn migrate_json(json_path: &Path, toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let content = fs::read_to_string(json_path)?;
-    let legacy: LegacyConfig = match serde_json::from_str(&content) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!(
-                "{} failed to parse {}: {e}",
-                style("warning:").yellow().bold(),
-                json_path.display()
-            );
-            return Ok(());
-        }
-    };
-    let config: Config = legacy.into();
-    save_to(&config, toml_path)?;
-    fs::remove_file(json_path)?;
+fn parse_error(path: &Path, error: &dyn std::fmt::Display) -> Box<dyn std::error::Error> {
+    format!("failed to parse {}: {error}", path.display()).into()
+}
+
+/// Converts a `config.json` into `toml_path` when the latter does not exist yet.
+fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let json_path = toml_path.with_file_name("config.json");
+    if toml_path.exists() || !json_path.exists() {
+        return Ok(());
+    }
+    let content = fs::read_to_string(&json_path)?;
+    if content.trim().is_empty() {
+        return Ok(());
+    }
+    let legacy: LegacyConfig =
+        serde_json::from_str(&content).map_err(|e| parse_error(&json_path, &e))?;
+    save_to(&legacy.into(), toml_path)?;
+    fs::remove_file(&json_path)?;
     Ok(())
 }
 
@@ -153,32 +154,11 @@ pub fn load() -> Result<Config, Box<dyn std::error::Error>> {
 }
 
 pub fn load_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
-    if let Some(parent) = path.parent() {
-        let json_path = parent.join("config.json");
-        if json_path.exists()
-            && !path.exists()
-            && let Err(e) = migrate_json(&json_path, path)
-        {
-            eprintln!(
-                "{} failed to migrate config.json: {e}",
-                style("warning:").yellow().bold()
-            );
-        }
-    }
+    migrate_json(path)?;
 
     let mut config = if path.exists() {
         let content = fs::read_to_string(path)?;
-        match toml::from_str(&content) {
-            Ok(config) => config,
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse {}: {e}",
-                    style("warning:").yellow().bold(),
-                    path.display()
-                );
-                Config::default()
-            }
-        }
+        toml::from_str(&content).map_err(|e| parse_error(path, &e))?
     } else {
         let config = Config::default();
         if let Some(parent) = path.parent() {
@@ -202,6 +182,8 @@ impl LockedConfig {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
+        // Before opening: `create(true)` would leave an empty config.toml behind.
+        migrate_json(path)?;
         let file = fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -220,29 +202,6 @@ impl LockedConfig {
         let metadata = self.file.metadata()?;
 
         if metadata.len() == 0 {
-            if let Some(parent) = self.path.parent() {
-                let json_path = parent.join("config.json");
-                if json_path.exists() {
-                    let content = fs::read_to_string(&json_path)?;
-                    match serde_json::from_str::<LegacyConfig>(&content) {
-                        Ok(legacy) => {
-                            let config: Config = legacy.into();
-                            self.save(&config)?;
-                            fs::remove_file(&json_path)?;
-                            let mut expanded = config;
-                            expand_paths(&mut expanded);
-                            return Ok(expanded);
-                        }
-                        Err(e) => {
-                            eprintln!(
-                                "{} failed to parse {}: {e}",
-                                style("warning:").yellow().bold(),
-                                json_path.display()
-                            );
-                        }
-                    }
-                }
-            }
             let mut config = Config::default();
             expand_paths(&mut config);
             return Ok(config);
@@ -250,17 +209,8 @@ impl LockedConfig {
 
         let mut content = String::new();
         self.file.read_to_string(&mut content)?;
-        let mut config: Config = match toml::from_str(&content) {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse {}: {e}",
-                    style("warning:").yellow().bold(),
-                    self.path.display()
-                );
-                Config::default()
-            }
-        };
+        let mut config: Config =
+            toml::from_str(&content).map_err(|e| parse_error(&self.path, &e))?;
         expand_paths(&mut config);
         Ok(config)
     }
@@ -372,16 +322,14 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_defaults_on_malformed_config() {
+    fn rejects_malformed_config() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
         fs::write(&path, "{{invalid toml").unwrap();
 
-        let config = load_from(&path).unwrap();
-
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(load_from(&path).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{{invalid toml");
     }
 
     #[test]
@@ -546,17 +494,16 @@ mod tests {
     }
 
     #[test]
-    fn locked_handles_malformed_toml() {
+    fn locked_rejects_malformed_toml() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
         fs::write(&path, "{{invalid toml").unwrap();
 
         let mut guard = Config::locked_at(&path).unwrap();
-        let config = guard.load().unwrap();
 
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(guard.load().is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{{invalid toml");
     }
 
     #[test]
@@ -583,34 +530,29 @@ mod tests {
     }
 
     #[test]
-    fn malformed_json_preserved_on_migration() {
+    fn rejects_malformed_json() {
         let dir = TempDir::new().unwrap();
         let json_path = dir.path().join("config.json");
         let toml_path = dir.path().join("config.toml");
 
         fs::write(&json_path, "{{not valid json").unwrap();
 
-        let config = load_from(&toml_path).unwrap();
-
+        assert!(load_from(&toml_path).is_err());
         assert!(json_path.exists());
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(!toml_path.exists());
     }
 
     #[test]
-    fn locked_malformed_json_preserved_on_migration() {
+    fn locked_rejects_malformed_json() {
         let dir = TempDir::new().unwrap();
         let json_path = dir.path().join("config.json");
         let toml_path = dir.path().join("config.toml");
 
         fs::write(&json_path, "{{not valid json").unwrap();
 
-        let mut guard = Config::locked_at(&toml_path).unwrap();
-        let config = guard.load().unwrap();
-
+        assert!(Config::locked_at(&toml_path).is_err());
         assert!(json_path.exists());
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(!toml_path.exists());
     }
 }
 

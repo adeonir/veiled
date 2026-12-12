@@ -1,3 +1,8 @@
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
 use predicates::prelude::*;
@@ -303,4 +308,133 @@ fn start_help_shows_install_description() {
 fn unknown_command_exits_with_error() {
     let (mut cmd, _dir) = veiled();
     cmd.arg("foobar").assert().failure();
+}
+
+// -- invalid config --
+
+const INVALID_TOML: &str = "auto_update = false\n{{invalid toml";
+const INVALID_JSON: &str = "{{not valid json";
+
+struct Sandbox {
+    home: TempDir,
+    config_dir: TempDir,
+}
+
+impl Sandbox {
+    fn new() -> Self {
+        Self {
+            home: TempDir::new().unwrap(),
+            config_dir: TempDir::new().unwrap(),
+        }
+    }
+
+    fn veiled(&self) -> Command {
+        let mut cmd = cargo_bin_cmd!("veiled");
+        cmd.env("HOME", self.home.path())
+            .env("VEILED_CONFIG_DIR", self.config_dir.path());
+        cmd
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.config_dir.path().join(name)
+    }
+
+    fn files(&self) -> BTreeMap<OsString, Vec<u8>> {
+        fs::read_dir(self.config_dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .map(|entry| (entry.file_name(), fs::read(entry.path()).unwrap()))
+            .collect()
+    }
+
+    /// Creates a directory and registers it as an exclusion with a valid config.
+    fn add_exclusion(&self) -> PathBuf {
+        let dir = self.home.path().join("excluded");
+        fs::create_dir(&dir).unwrap();
+        fs::write(self.file("config.toml"), "auto_update = false\n").unwrap();
+        self.veiled().arg("add").arg(&dir).assert().success();
+        dir
+    }
+}
+
+fn is_excluded(path: &Path) -> bool {
+    xattr::get(path, "com.apple.metadata:com_apple_backup_excludeItem")
+        .unwrap()
+        .is_some()
+}
+
+fn commands_that_change_state(target: &Path) -> Vec<Vec<OsString>> {
+    vec![
+        vec!["run".into()],
+        vec!["add".into(), target.into()],
+        vec!["remove".into(), target.into()],
+        vec!["reset".into(), "--yes".into()],
+    ]
+}
+
+fn assert_rejects_invalid_config(sandbox: &Sandbox, args: &[OsString], file: &str) {
+    let before = sandbox.files();
+
+    sandbox
+        .veiled()
+        .args(args)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("error:"))
+        .stderr(predicate::str::contains(file));
+
+    assert_eq!(sandbox.files(), before, "{args:?} changed a file");
+}
+
+#[test]
+fn invalid_config_toml_stops_commands_without_changes() {
+    let sandbox = Sandbox::new();
+    let dir = sandbox.add_exclusion();
+    let other = sandbox.home.path().join("other");
+    fs::create_dir(&other).unwrap();
+    fs::write(sandbox.file("config.toml"), INVALID_TOML).unwrap();
+
+    for args in commands_that_change_state(&dir) {
+        assert_rejects_invalid_config(&sandbox, &args, "config.toml");
+        assert!(is_excluded(&dir), "{args:?} removed the exclusion");
+    }
+    assert_rejects_invalid_config(&sandbox, &["add".into(), (&other).into()], "config.toml");
+    assert!(!is_excluded(&other));
+}
+
+#[test]
+fn invalid_legacy_config_json_stops_commands_without_changes() {
+    let sandbox = Sandbox::new();
+    let dir = sandbox.add_exclusion();
+    fs::remove_file(sandbox.file("config.toml")).unwrap();
+    fs::write(sandbox.file("config.json"), INVALID_JSON).unwrap();
+
+    for args in commands_that_change_state(&dir) {
+        assert_rejects_invalid_config(&sandbox, &args, "config.json");
+        assert!(is_excluded(&dir), "{args:?} removed the exclusion");
+    }
+}
+
+#[test]
+fn invalid_config_stops_reset_with_nothing_to_remove() {
+    let sandbox = Sandbox::new();
+    fs::write(sandbox.file("config.toml"), INVALID_TOML).unwrap();
+
+    assert_rejects_invalid_config(&sandbox, &["reset".into()], "config.toml");
+}
+
+#[test]
+fn empty_config_is_not_invalid() {
+    for name in ["config.toml", "config.json"] {
+        let sandbox = Sandbox::new();
+        fs::write(sandbox.file(name), "").unwrap();
+        let dir = sandbox.home.path().join("excluded");
+        fs::create_dir(&dir).unwrap();
+
+        sandbox.veiled().arg("add").arg(&dir).assert().success();
+
+        let saved = fs::read_to_string(sandbox.file("config.toml")).unwrap();
+        assert!(saved.contains("~/Developer"), "{name}: {saved}");
+        assert!(saved.contains("auto_update = true"), "{name}: {saved}");
+    }
 }
