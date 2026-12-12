@@ -180,8 +180,21 @@ fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     if toml_path.exists() {
         return Ok(());
     }
-    let Some(mut legacy) = read_json(&json_path)? else {
+    let Some(content) = converted_json(&json_path)? else {
         return Ok(());
+    };
+    if let Some(parent) = toml_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(toml_path, content)?;
+    fs::remove_file(&json_path)?;
+    Ok(())
+}
+
+/// The TOML content of a `config.json`, or `None` when it is missing or empty.
+fn converted_json(json_path: &Path) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let Some(mut legacy) = read_json(json_path)? else {
+        return Ok(None);
     };
     for paths in [
         &mut legacy.search_paths,
@@ -195,12 +208,7 @@ fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
             *path = collapse_tilde(path);
         }
     }
-    if let Some(parent) = toml_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(toml_path, toml::to_string_pretty(&legacy)?)?;
-    fs::remove_file(&json_path)?;
-    Ok(())
+    Ok(Some(toml::to_string_pretty(&legacy)?))
 }
 
 pub fn save_to(config: &Config, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -222,6 +230,28 @@ fn create_if_missing(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         ..Config::default()
     };
     save_to(&config, path)
+}
+
+/// The config that `load` would return after `migrate`, without writing any file.
+pub fn preview() -> Result<Config, Box<dyn std::error::Error>> {
+    preview_from(&config_path()?)
+}
+
+fn preview_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
+    let content = if path.exists() {
+        Some(fs::read_to_string(path)?)
+    } else {
+        converted_json(&path.with_file_name("config.json"))?
+    };
+    let mut config = match content {
+        Some(content) => {
+            let migrated = migrated_content(path, &content)?;
+            parse(path, migrated.as_deref().unwrap_or(&content))?
+        }
+        None => Config::default(),
+    };
+    expand_paths(&mut config);
+    Ok(config)
 }
 
 /// Moves a config on the old default scope to the home folder and marks it.

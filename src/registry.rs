@@ -23,6 +23,22 @@ fn registry_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(home.join(".config/veiled/registry.json"))
 }
 
+fn parse(file: &fs::File) -> Result<Registry, Box<dyn std::error::Error>> {
+    if file.metadata()?.len() == 0 {
+        return Ok(Registry::default());
+    }
+    match serde_json::from_reader(BufReader::new(file)) {
+        Ok(registry) => Ok(registry),
+        Err(e) => {
+            eprintln!(
+                "{} failed to parse registry: {e}",
+                style("warning:").yellow().bold()
+            );
+            Ok(Registry::default())
+        }
+    }
+}
+
 pub struct LockedRegistry {
     file: fs::File,
 }
@@ -44,21 +60,7 @@ impl LockedRegistry {
 
     pub fn load(&mut self) -> Result<Registry, Box<dyn std::error::Error>> {
         self.file.rewind()?;
-        let metadata = self.file.metadata()?;
-        if metadata.len() == 0 {
-            return Ok(Registry::default());
-        }
-        let reader = BufReader::new(&self.file);
-        match serde_json::from_reader(reader) {
-            Ok(registry) => Ok(registry),
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse registry: {e}",
-                    style("warning:").yellow().bold()
-                );
-                Ok(Registry::default())
-            }
-        }
+        parse(&self.file)
     }
 
     pub fn save(&mut self, registry: &Registry) -> Result<(), Box<dyn std::error::Error>> {
@@ -73,6 +75,17 @@ impl LockedRegistry {
 impl Registry {
     pub fn locked() -> Result<LockedRegistry, Box<dyn std::error::Error>> {
         LockedRegistry::acquire(&registry_path()?)
+    }
+
+    /// Reads the registry without creating the file or its folder.
+    pub fn read() -> Result<Registry, Box<dyn std::error::Error>> {
+        let file = match fs::File::open(registry_path()?) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(e.into()),
+        };
+        FileExt::lock_shared(&file)?;
+        parse(&file)
     }
 
     #[cfg(test)]

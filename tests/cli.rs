@@ -481,6 +481,7 @@ fn has_exclusion(path: &std::path::Path) -> bool {
 fn commands_that_change_state(target: &Path) -> Vec<Vec<OsString>> {
     vec![
         vec!["run".into()],
+        vec!["run".into(), "--dry-run".into()],
         vec!["add".into(), target.into()],
         vec!["remove".into(), target.into()],
         vec!["reset".into(), "--yes".into()],
@@ -1759,5 +1760,110 @@ fn verbose_run_shows_each_returned_path() {
         let path = home.path().join(dir);
         let line = format!("returned to backup: {}", path.display());
         assert!(stderr.lines().any(|l| l.ends_with(&line)), "{stderr}");
+    }
+}
+
+// -- dry run --
+
+fn dry_run(home: &TempDir, config: &Path) -> String {
+    let mut cmd = cargo_bin_cmd!("veiled");
+    for var in GIT_HOOK_VARS {
+        cmd.env_remove(var);
+    }
+    let output = cmd
+        .env("HOME", home.path())
+        .env("VEILED_CONFIG_DIR", config)
+        .args(["run", "--dry-run"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// The paths listed under `heading`, relative to `home`.
+fn group(home: &TempDir, stdout: &str, heading: &str) -> Vec<String> {
+    let prefix = format!("  {}/", home.path().display());
+    stdout
+        .lines()
+        .skip_while(|line| *line != heading)
+        .skip(1)
+        .map_while(|line| line.strip_prefix(&prefix))
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn dry_run_lists_only_the_confirmed_artifact_without_changes() {
+    let (home, config) = home_with(&["a/Cargo.toml"], &["a/target", "b/target"]);
+    let before = fs::read(config.path().join("config.toml")).unwrap();
+
+    let stdout = dry_run(&home, config.path());
+
+    assert_eq!(group(&home, &stdout, "Would exclude:"), ["a/target"]);
+    assert!(!stdout.contains("b/target"), "{stdout}");
+    assert!(!is_excluded(&home.path().join("a/target")));
+    assert!(!config.path().join("registry.json").exists());
+    assert_eq!(fs::read(config.path().join("config.toml")).unwrap(), before);
+}
+
+#[test]
+fn dry_run_groups_exclusions_to_re_apply_and_to_return() {
+    let dirs = ["p/node_modules", "p/tmp"];
+    let (home, config) = home_with(&[], &dirs);
+    register(&home, &config, &["p/tmp"]);
+    let registry = format!(
+        r#"{{"paths": ["{0}/p/tmp", "{0}/p/node_modules"]}}"#,
+        home.path().display()
+    );
+    fs::write(config.path().join("registry.json"), &registry).unwrap();
+
+    let stdout = dry_run(&home, config.path());
+
+    assert_eq!(group(&home, &stdout, "Would re-apply:"), ["p/node_modules"]);
+    assert_eq!(group(&home, &stdout, "Would return to backup:"), ["p/tmp"]);
+    assert!(!stdout.contains("Would exclude:"), "{stdout}");
+    assert!(!is_excluded(&home.path().join("p/node_modules")));
+    assert!(is_excluded(&home.path().join("p/tmp")));
+    assert_eq!(
+        fs::read_to_string(config.path().join("registry.json")).unwrap(),
+        registry
+    );
+}
+
+#[test]
+fn dry_run_creates_no_files() {
+    let home = TempDir::new().unwrap();
+    fs::create_dir_all(home.path().join("p/node_modules")).unwrap();
+    let parent = TempDir::new().unwrap();
+    let config = parent.path().join("veiled");
+
+    let stdout = dry_run(&home, &config);
+
+    assert_eq!(group(&home, &stdout, "Would exclude:"), ["p/node_modules"]);
+    assert!(!config.exists());
+}
+
+#[test]
+fn dry_run_previews_the_scope_of_a_pending_migration_without_migrating() {
+    for (name, content) in [
+        ("config.toml", OLD_DEFAULT),
+        (
+            "config.json",
+            r#"{"searchPaths": ["~/Projects", "~/Developer"], "autoUpdate": false}"#,
+        ),
+    ] {
+        let sandbox = Sandbox::new();
+        fs::write(sandbox.file(name), content).unwrap();
+        fs::create_dir_all(sandbox.home.path().join("work/node_modules")).unwrap();
+        let before = sandbox.files();
+
+        let stdout = dry_run(&sandbox.home, sandbox.config_dir.path());
+
+        assert_eq!(
+            group(&sandbox.home, &stdout, "Would exclude:"),
+            ["work/node_modules"],
+            "{name}"
+        );
+        assert_eq!(sandbox.files(), before, "{name}");
     }
 }
