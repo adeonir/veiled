@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
 use predicates::prelude::*;
@@ -303,4 +305,121 @@ fn start_help_shows_install_description() {
 fn unknown_command_exits_with_error() {
     let (mut cmd, _dir) = veiled();
     cmd.arg("foobar").assert().failure();
+}
+
+// -- home folder protections --
+
+/// Creates `dirs` inside a temporary home folder, runs a scan with `config`,
+/// and returns the excluded paths relative to that home folder.
+fn excluded_in_home(config: &str, dirs: &[&str], setup: impl Fn(&Path)) -> Vec<String> {
+    let home = TempDir::new().unwrap();
+    let config_dir = TempDir::new().unwrap();
+    for dir in dirs {
+        std::fs::create_dir_all(home.path().join(dir)).unwrap();
+    }
+    setup(home.path());
+    std::fs::write(
+        config_dir.path().join("config.toml"),
+        format!("ignore_paths = []\nauto_update = false\n{config}"),
+    )
+    .unwrap();
+
+    let veiled = |arg: &str| {
+        let mut cmd = cargo_bin_cmd!("veiled");
+        cmd.env("HOME", home.path())
+            .env("VEILED_CONFIG_DIR", config_dir.path())
+            .env_remove("XDG_CONFIG_HOME")
+            .arg(arg);
+        cmd.assert().success().get_output().stdout.clone()
+    };
+
+    veiled("run");
+    let listed = String::from_utf8(veiled("list")).unwrap();
+    let prefix = format!("{}/", home.path().display());
+    let mut excluded: Vec<String> = listed
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix(&prefix))
+        .map(str::to_string)
+        .collect();
+    excluded.sort();
+    excluded
+}
+
+#[test]
+fn run_skips_hidden_directories_directly_under_home() {
+    let excluded = excluded_in_home(
+        "search_paths = [\"~\"]\n",
+        &[
+            ".nvm/versions/node_modules",
+            ".vscode/extensions/dist",
+            ".cache",
+            "project/node_modules",
+            "project/.venv",
+            "project/.config/node_modules",
+        ],
+        |_| {},
+    );
+
+    assert_eq!(
+        excluded,
+        [
+            "project/.config/node_modules",
+            "project/.venv",
+            "project/node_modules"
+        ]
+    );
+}
+
+#[test]
+fn run_processes_hidden_directory_listed_in_search_paths() {
+    let excluded = excluded_in_home(
+        "search_paths = [\"~\", \"~/.tools\", \"~/.config/code\"]\n",
+        &[
+            ".tools/app/node_modules",
+            ".config/code/app/node_modules",
+            ".nvm/node_modules",
+        ],
+        |_| {},
+    );
+
+    assert_eq!(
+        excluded,
+        [".config/code/app/node_modules", ".tools/app/node_modules"]
+    );
+}
+
+#[test]
+fn run_excludes_extra_exclusion_inside_hidden_directory() {
+    let excluded = excluded_in_home(
+        "search_paths = [\"~\"]\nextra_exclusions = [\"~/.nvm/versions\"]\n",
+        &[".nvm/versions"],
+        |_| {},
+    );
+
+    assert_eq!(excluded, [".nvm/versions"]);
+}
+
+fn git_repo_with_ignored(repo: &Path, ignored: &str) {
+    std::process::Command::new("git")
+        .arg("init")
+        .arg(repo)
+        .output()
+        .unwrap();
+    std::fs::write(repo.join(".gitignore"), ignored).unwrap();
+}
+
+#[test]
+fn run_ignores_gitignore_of_home_repository_only() {
+    let excluded = excluded_in_home(
+        "search_paths = [\"~\"]\n",
+        &["Documents/taxes", "node_modules", "project/generated"],
+        |home| {
+            git_repo_with_ignored(home, "Documents/\n");
+            git_repo_with_ignored(&home.join("project"), "generated/\n");
+            std::fs::write(home.join("Documents/taxes/2025.txt"), "data").unwrap();
+            std::fs::write(home.join("project/generated/out.txt"), "data").unwrap();
+        },
+    );
+
+    assert_eq!(excluded, ["node_modules", "project/generated"]);
 }
