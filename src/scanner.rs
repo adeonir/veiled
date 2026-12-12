@@ -459,6 +459,7 @@ mod tests {
             ignore_paths,
             extra_exclusions,
             auto_update: false,
+            version: None,
         }
     }
 

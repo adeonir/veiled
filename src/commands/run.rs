@@ -9,6 +9,7 @@ use crate::{config, daemon, disksize, registry, scanner, tmutil, updater, verbos
 const UPDATE_COOLDOWN_SECS: i64 = 86_400; // 24 hours
 
 pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
+    config::migrate()?;
     let config = config::load()?;
 
     if config.auto_update {

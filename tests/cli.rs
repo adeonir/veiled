@@ -498,7 +498,14 @@ fn empty_config_is_not_invalid() {
         sandbox.veiled().arg("add").arg(&dir).assert().success();
 
         let saved = fs::read_to_string(sandbox.file("config.toml")).unwrap();
-        assert!(saved.contains("~/Developer"), "{name}: {saved}");
+        // An existing TOML stays without the key, so the next `run` still migrates it.
+        // An empty JSON leaves no TOML behind, so a new config is created.
+        let expected = (name == "config.json").then_some("search_paths = [\"~\"]");
+        assert_eq!(
+            saved.lines().find(|line| line.starts_with("search_paths")),
+            expected,
+            "{name}: {saved}"
+        );
         assert!(saved.contains("auto_update = true"), "{name}: {saved}");
     }
 }
@@ -1003,4 +1010,340 @@ fn run_excludes_ignored_folder_in_submodule() {
     let ignored = ignore_folder(&superproject.join("sub"));
 
     assert_run_excludes(&superproject, &ignored);
+}
+
+// -- default scope and migration --
+
+const OLD_DEFAULT: &str = "search_paths = [\"~/Projects\", \"~/Developer\"]\nauto_update = false\n";
+
+fn sandbox_with(config: &str) -> Sandbox {
+    let sandbox = Sandbox::new();
+    fs::write(sandbox.file("config.toml"), config).unwrap();
+    sandbox
+}
+
+fn saved_config(sandbox: &Sandbox) -> String {
+    fs::read_to_string(sandbox.file("config.toml")).unwrap()
+}
+
+fn run_and_parse(sandbox: &Sandbox) -> toml::Table {
+    sandbox.veiled().arg("run").assert().success();
+    toml::from_str(&saved_config(sandbox)).unwrap()
+}
+
+fn strings(table: &toml::Table, key: &str) -> Vec<String> {
+    table[key]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item.as_str().unwrap().to_string())
+        .collect()
+}
+
+fn assert_migrated_to_home(table: &toml::Table) {
+    assert_eq!(strings(table, "search_paths"), ["~"]);
+    assert_eq!(table["config_version"].as_integer(), Some(2));
+}
+
+const NEW_IGNORE_PATHS: [&str; 6] = [
+    "~/.Trash",
+    "~/Library",
+    "~/Downloads",
+    "~/Music",
+    "~/Movies",
+    "~/Pictures",
+];
+
+#[test]
+fn new_config_scans_the_home_folder() {
+    for command in ["run", "add"] {
+        let sandbox = Sandbox::new();
+        // A recent check keeps the default `auto_update` from reaching the network.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        fs::write(
+            sandbox.file("registry.json"),
+            format!(r#"{{"paths": [], "last_update_check": {now}}}"#),
+        )
+        .unwrap();
+        let mut cmd = sandbox.veiled();
+        cmd.arg(command);
+        if command == "add" {
+            let dir = sandbox.home.path().join("excluded");
+            fs::create_dir(&dir).unwrap();
+            cmd.arg(dir);
+        }
+        cmd.assert().success();
+
+        let table: toml::Table = toml::from_str(&saved_config(&sandbox)).unwrap();
+        assert_migrated_to_home(&table);
+        assert_eq!(strings(&table, "ignore_paths"), NEW_IGNORE_PATHS);
+    }
+}
+
+#[test]
+fn run_migrates_the_old_default_in_any_order_and_spelling() {
+    let sandbox = Sandbox::new();
+    let home = sandbox.home.path().display().to_string();
+    let lists = [
+        "[\"~/Projects\", \"~/Developer\"]".to_string(),
+        "[\"~/Developer\", \"~/Projects\"]".to_string(),
+        format!("['{home}/Developer', '{home}/Projects']"),
+    ];
+    for list in lists {
+        fs::write(
+            sandbox.file("config.toml"),
+            format!("search_paths = {list}\nauto_update = false\n"),
+        )
+        .unwrap();
+
+        let table = run_and_parse(&sandbox);
+
+        assert_migrated_to_home(&table);
+        assert!(!table.contains_key("ignore_paths"), "{list}: {table}");
+    }
+}
+
+#[test]
+fn migration_adds_media_folders_to_ignore_paths_without_duplicates() {
+    let sandbox = Sandbox::new();
+    let music = sandbox.home.path().join("Music");
+    fs::write(
+        sandbox.file("config.toml"),
+        format!(
+            "{OLD_DEFAULT}ignore_paths = [\"~/Library\", '{}']\n",
+            music.display()
+        ),
+    )
+    .unwrap();
+
+    let table = run_and_parse(&sandbox);
+
+    assert_eq!(
+        strings(&table, "ignore_paths"),
+        [
+            "~/Library",
+            music.to_str().unwrap(),
+            "~/Movies",
+            "~/Pictures"
+        ]
+    );
+}
+
+#[test]
+fn migration_keeps_a_folder_linked_outside_the_home_folder() {
+    let outside = TempDir::new().unwrap();
+    for config in [OLD_DEFAULT, "auto_update = false\n"] {
+        let sandbox = sandbox_with(config);
+        std::os::unix::fs::symlink(outside.path(), sandbox.home.path().join("Developer")).unwrap();
+        fs::create_dir(sandbox.home.path().join("code")).unwrap();
+        std::os::unix::fs::symlink(
+            sandbox.home.path().join("code"),
+            sandbox.home.path().join("Projects"),
+        )
+        .unwrap();
+
+        let table = run_and_parse(&sandbox);
+
+        assert_eq!(strings(&table, "search_paths"), ["~", "~/Developer"]);
+    }
+}
+
+#[test]
+fn migration_of_a_missing_search_paths_key_extends_own_ignore_paths() {
+    let sandbox = sandbox_with("ignore_paths = []\nauto_update = false\n");
+
+    let table = run_and_parse(&sandbox);
+
+    assert!(!table.contains_key("search_paths"), "{table}");
+    assert_eq!(table["config_version"].as_integer(), Some(2));
+    assert_eq!(
+        strings(&table, "ignore_paths"),
+        ["~/Music", "~/Movies", "~/Pictures"]
+    );
+}
+
+#[test]
+fn migration_only_marks_any_other_scope() {
+    for list in [
+        "[]",
+        "[\"~/Projects\"]",
+        "[\"~/Projects\", \"~/Developer\", \"~/Code\"]",
+    ] {
+        let config = format!("search_paths = {list}\nignore_paths = []\nauto_update = false\n");
+        let sandbox = sandbox_with(&config);
+
+        run_and_parse(&sandbox);
+
+        assert_eq!(
+            saved_config(&sandbox),
+            format!("{config}config_version = 2\n")
+        );
+    }
+}
+
+#[test]
+fn marked_config_does_not_migrate_again() {
+    for version in ["0", "1", "2", "7", "-1"] {
+        let config = format!("{OLD_DEFAULT}config_version = {version}\n");
+        let sandbox = sandbox_with(&config);
+
+        sandbox.veiled().arg("run").assert().success();
+
+        assert_eq!(saved_config(&sandbox), config);
+    }
+}
+
+#[test]
+fn marker_of_another_type_makes_the_config_invalid() {
+    for version in ["\"2\"", "2.0", "true"] {
+        let sandbox = sandbox_with(&format!("{OLD_DEFAULT}config_version = {version}\n"));
+
+        assert_rejects_invalid_config(&sandbox, &["run".into()], "config.toml");
+    }
+}
+
+#[test]
+fn only_run_migrates_and_other_commands_keep_the_marker_as_it_is() {
+    for marker in [None, Some(7)] {
+        let line = marker.map_or(String::new(), |v| format!("config_version = {v}\n"));
+        let sandbox = sandbox_with(&format!("{OLD_DEFAULT}{line}"));
+        let dir = sandbox.home.path().join("excluded");
+        let other = sandbox.home.path().join("other");
+        fs::create_dir(&dir).unwrap();
+        fs::create_dir(&other).unwrap();
+        let commands: [Vec<OsString>; 6] = [
+            vec!["add".into(), (&dir).into()],
+            vec!["add".into(), (&other).into()],
+            vec!["list".into()],
+            vec!["status".into()],
+            vec!["remove".into(), (&dir).into()],
+            vec!["reset".into(), "--yes".into()],
+        ];
+
+        for args in commands {
+            sandbox.veiled().args(&args).assert().success();
+
+            let table: toml::Table = toml::from_str(&saved_config(&sandbox)).unwrap();
+            assert_eq!(
+                table
+                    .get("config_version")
+                    .and_then(toml::Value::as_integer),
+                marker,
+                "{args:?}"
+            );
+            assert_eq!(strings(&table, "search_paths").len(), 2, "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn migration_preserves_comments_and_unknown_keys_without_announcing_itself() {
+    let sandbox = sandbox_with(
+        r#"# header
+search_paths = [ # opening
+    # about projects
+    "~/Projects", # after projects
+    "~/Developer" # after developer
+] # after scope
+ignore_paths = [
+    "~/Library", # after library
+]
+mystery = { keep = 1 } # unknown
+auto_update = false
+
+[unknown_table]
+# inside table
+key = "value"
+"#,
+    );
+
+    sandbox
+        .veiled()
+        .arg("run")
+        .assert()
+        .success()
+        .stdout("Nothing new to exclude.\n")
+        .stderr(predicate::str::contains("migrat").not());
+
+    let saved = saved_config(&sandbox);
+    for kept in [
+        "# header",
+        "# opening",
+        "# about projects",
+        "# after projects",
+        "# after developer",
+        "# after scope",
+        "# after library",
+        "mystery = { keep = 1 } # unknown",
+        "auto_update = false",
+        "[unknown_table]\n# inside table\nkey = \"value\"",
+    ] {
+        assert!(saved.contains(kept), "lost {kept:?}: {saved}");
+    }
+    assert_migrated_to_home(&toml::from_str(&saved).unwrap());
+}
+
+#[test]
+fn run_does_not_scan_when_the_migration_cannot_be_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let sandbox = sandbox_with(OLD_DEFAULT);
+    let artifact = sandbox.home.path().join("Projects/app/node_modules");
+    fs::create_dir_all(&artifact).unwrap();
+    fs::set_permissions(
+        sandbox.file("config.toml"),
+        fs::Permissions::from_mode(0o444),
+    )
+    .unwrap();
+    let before = sandbox.files();
+
+    sandbox
+        .veiled()
+        .arg("run")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("config.toml"));
+
+    assert_eq!(sandbox.files(), before);
+    assert!(!is_excluded(&artifact));
+}
+
+#[test]
+fn legacy_json_is_converted_and_then_migrates() {
+    for json in [
+        r#"{"searchPaths": ["~/Developer", "~/Projects"], "ignorePaths": ["~/Library"], "autoUpdate": false}"#,
+        r#"{"ignorePaths": ["~/Library"], "autoUpdate": false}"#,
+    ] {
+        let sandbox = Sandbox::new();
+        fs::write(sandbox.file("config.json"), json).unwrap();
+
+        let table = run_and_parse(&sandbox);
+
+        assert_eq!(table["config_version"].as_integer(), Some(2), "{json}");
+        if let Some(paths) = table.get("search_paths") {
+            assert_eq!(paths.as_array().unwrap().len(), 1, "{json}");
+        }
+        assert_eq!(
+            strings(&table, "ignore_paths"),
+            ["~/Library", "~/Music", "~/Movies", "~/Pictures"]
+        );
+        assert!(!sandbox.file("config.json").exists());
+    }
+}
+
+#[test]
+fn migration_still_applies_after_add_saves_a_config_without_search_paths() {
+    let sandbox = sandbox_with("ignore_paths = []\nauto_update = false\n");
+    let dir = sandbox.home.path().join("excluded");
+    fs::create_dir(&dir).unwrap();
+
+    sandbox.veiled().arg("add").arg(&dir).assert().success();
+    let table = run_and_parse(&sandbox);
+
+    assert_eq!(
+        strings(&table, "ignore_paths"),
+        ["~/Music", "~/Movies", "~/Pictures"]
+    );
 }
