@@ -76,6 +76,36 @@ pub fn is_installed() -> Result<bool, Box<dyn std::error::Error>> {
     Ok(plist_path()?.exists())
 }
 
+/// Whether `launchd` currently has the agent loaded.
+pub fn is_loaded() -> bool {
+    Command::new("launchctl")
+        .args(["print", &service_target()])
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+fn unescape_xml(s: &str) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+fn program_path(plist: &str) -> Option<PathBuf> {
+    let (_, arguments) = plist.split_once("<key>ProgramArguments</key>")?;
+    let (_, first) = arguments.split_once("<string>")?;
+    let (program, _) = first.split_once("</string>")?;
+    Some(PathBuf::from(unescape_xml(program)))
+}
+
+/// The binary the installed plist runs.
+pub fn binary_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let path = plist_path()?;
+    let plist = fs::read_to_string(&path)?;
+    program_path(&plist).ok_or_else(|| format!("no program in {}", path.display()).into())
+}
+
 pub fn install(plist_content: &str) -> Result<(), Box<dyn std::error::Error>> {
     let path = plist_path()?;
 
@@ -244,6 +274,13 @@ mod tests {
         assert!(plist.contains("stdout.log"));
         assert!(plist.contains("<key>StandardErrorPath</key>"));
         assert!(plist.contains("stderr.log"));
+    }
+
+    #[test]
+    fn program_path_reads_back_the_generated_binary_path() {
+        let binary = Path::new(r#"/opt/a&b <c> "d" 'e' &lt;/veiled"#);
+        let plist = generate_plist(binary).unwrap();
+        assert_eq!(program_path(&plist).as_deref(), Some(binary));
     }
 
     #[test]

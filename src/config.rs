@@ -156,18 +156,40 @@ fn parse(path: &Path, content: &str) -> Result<Config, Box<dyn std::error::Error
     Ok(config)
 }
 
+/// Reads a `config.json`, returning `None` when it is missing or empty.
+fn read_json(path: &Path) -> Result<Option<LegacyConfig>, Box<dyn std::error::Error>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(path)?;
+    if content.trim().is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str(&content)
+        .map(Some)
+        .map_err(|e| parse_error(path, &e))
+}
+
+/// Validates the config on disk without creating, converting, or writing any file.
+pub fn check() -> Result<(), Box<dyn std::error::Error>> {
+    let path = config_path()?;
+    if path.exists() {
+        parse(&path, &fs::read_to_string(&path)?)?;
+    } else {
+        read_json(&path.with_file_name("config.json"))?;
+    }
+    Ok(())
+}
+
 /// Converts a `config.json` into `toml_path` when the latter does not exist yet.
 fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let json_path = toml_path.with_file_name("config.json");
-    if toml_path.exists() || !json_path.exists() {
+    if toml_path.exists() {
         return Ok(());
     }
-    let content = fs::read_to_string(&json_path)?;
-    if content.trim().is_empty() {
+    let Some(legacy) = read_json(&json_path)? else {
         return Ok(());
-    }
-    let legacy: LegacyConfig =
-        serde_json::from_str(&content).map_err(|e| parse_error(&json_path, &e))?;
+    };
     save_to(&legacy.into(), toml_path)?;
     fs::remove_file(&json_path)?;
     Ok(())
