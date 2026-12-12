@@ -304,3 +304,227 @@ fn unknown_command_exits_with_error() {
     let (mut cmd, _dir) = veiled();
     cmd.arg("foobar").assert().failure();
 }
+
+// -- sibling file check --
+
+fn home_with(files: &[&str], dirs: &[&str]) -> (TempDir, TempDir) {
+    let home = TempDir::new().unwrap();
+    let config = TempDir::new().unwrap();
+    std::fs::write(
+        config.path().join("config.toml"),
+        "search_paths = [\"~\"]\nauto_update = false\n",
+    )
+    .unwrap();
+    for dir in dirs {
+        std::fs::create_dir_all(home.path().join(dir)).unwrap();
+    }
+    for file in files {
+        let path = home.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "").unwrap();
+    }
+    (home, config)
+}
+
+fn veiled_in(home: &TempDir, config: &TempDir, args: &[&str]) -> std::process::Output {
+    let output = cargo_bin_cmd!("veiled")
+        .env("HOME", home.path())
+        .env("VEILED_CONFIG_DIR", config.path())
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    output
+}
+
+fn excluded(home: &TempDir, config: &TempDir) -> Vec<String> {
+    let output = veiled_in(home, config, &["list"]);
+    let prefix = format!("{}/", home.path().display());
+    let mut paths: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.trim().split_once(&prefix))
+        .map(|(_, rest)| rest.to_string())
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn run_excludes_a_generic_name_only_next_to_its_sibling() {
+    let (home, config) = home_with(&["a/Cargo.toml"], &["a/target", "b/target"]);
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/target"]);
+}
+
+#[test]
+fn run_excludes_names_decided_alone_but_not_tmp() {
+    let names = [
+        "node_modules",
+        ".next",
+        ".nuxt",
+        ".turbo",
+        ".cache",
+        ".vite",
+        ".vercel",
+        ".output",
+        ".parcel-cache",
+        ".nyc_output",
+        ".venv",
+        "__pycache__",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".gradle",
+        "Pods",
+        ".build",
+        ".idea",
+    ];
+    let mut dirs: Vec<String> = names.iter().map(|name| format!("p/{name}")).collect();
+    dirs.extend(["p/tmp".to_string(), "p/.tmp".to_string()]);
+    let dirs: Vec<&str> = dirs.iter().map(String::as_str).collect();
+    let (home, config) = home_with(&[], &dirs);
+
+    veiled_in(&home, &config, &["run"]);
+
+    let mut expected: Vec<String> = names.iter().map(|name| format!("p/{name}")).collect();
+    expected.sort();
+    assert_eq!(excluded(&home, &config), expected);
+}
+
+#[test]
+fn run_confirms_every_generic_name_by_each_accepted_sibling() {
+    let table: &[(&[&str], &[&str])] = &[
+        (&["dist"], &["setup.py", "package.json"]),
+        (
+            &["build"],
+            &[
+                "pubspec.yaml",
+                "build.gradle",
+                "build.gradle.kts",
+                "setup.py",
+            ],
+        ),
+        (&["out", "coverage"], &["package.json"]),
+        (&["vendor"], &["go.mod", "composer.json", "Gemfile"]),
+        (
+            &["target"],
+            &[
+                "deps.edn",
+                "project.clj",
+                "pom.xml",
+                "Cargo.toml",
+                "build.sbt",
+                "plugins.sbt",
+            ],
+        ),
+        (&["venv"], &["pyproject.toml", "requirements.txt"]),
+        (&["bin", "obj"], &["App.csproj", "App.fsproj"]),
+        (&[".cpcache"], &["deps.edn"]),
+        (&[".shadow-cljs"], &["shadow-cljs.edn"]),
+        (&[".dart_tool", ".packages"], &["pubspec.yaml"]),
+        (&["_build"], &["mix.exs", "dune-project"]),
+        (&["deps"], &["mix.exs"]),
+        (&["elm-stuff"], &["elm.json"]),
+        (&[".godot"], &["project.godot"]),
+        (&[".stack-work"], &["stack.yaml"]),
+        (&[".angular"], &["angular.json"]),
+        (&[".svelte-kit"], &["svelte.config.js"]),
+        (&[".yarn"], &[".yarnrc.yml"]),
+        (&["bower_components"], &["bower.json"]),
+        (&["cache"], &["workspace.yml"]),
+        (&[".nox"], &["noxfile.py"]),
+        (&[".tox"], &["tox.ini"]),
+        (&["__pypackages__"], &["pyproject.toml"]),
+        (&["renv"], &["renv.lock"]),
+        (&["Carthage"], &["Cartfile"]),
+        (&["DerivedData"], &["App.xcodeproj"]),
+        (&[".terraform"], &[".terraform.lock.hcl"]),
+        (&[".terraform.d"], &[".terraformrc"]),
+        (&[".terragrunt-cache"], &["terragrunt.hcl"]),
+        (&["cdk.out"], &["cdk.json"]),
+        (&[".direnv"], &[".envrc"]),
+        (&[".vagrant"], &["Vagrantfile"]),
+        (&[".zig-cache", "zig-out"], &["build.zig"]),
+    ];
+    let mut files = Vec::new();
+    let mut confirmed = Vec::new();
+    let mut refused = Vec::new();
+    for (names, siblings) in table {
+        for name in *names {
+            for sibling in *siblings {
+                let project = format!("{name}-{sibling}");
+                files.push(format!("{project}/{sibling}"));
+                confirmed.push(format!("{project}/{name}"));
+            }
+            refused.push(format!("alone-{name}/{name}"));
+        }
+    }
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let dirs: Vec<&str> = confirmed
+        .iter()
+        .chain(&refused)
+        .map(String::as_str)
+        .collect();
+    let (home, config) = home_with(&files, &dirs);
+
+    veiled_in(&home, &config, &["run"]);
+
+    confirmed.sort();
+    assert_eq!(excluded(&home, &config), confirmed);
+}
+
+#[test]
+fn run_accepts_a_directory_as_sibling() {
+    let (home, config) = home_with(&[], &["ios/App.xcodeproj", "ios/DerivedData"]);
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["ios/DerivedData"]);
+}
+
+#[test]
+fn run_finds_name_only_artifacts_inside_a_refused_folder() {
+    let (home, config) = home_with(&[], &["p/vendor/lib/node_modules"]);
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["p/vendor/lib/node_modules"]);
+}
+
+#[test]
+fn run_checks_siblings_in_repositories_except_for_git_ignored_folders() {
+    let (home, config) = home_with(
+        &["repo/build/notes", "repo/vendor/node_modules/pkg"],
+        &["repo/dist"],
+    );
+    let repo = home.path().join("repo");
+    std::process::Command::new("git")
+        .arg("init")
+        .arg(&repo)
+        .output()
+        .unwrap();
+    std::fs::write(repo.join(".gitignore"), "vendor/\n").unwrap();
+    std::fs::write(repo.join("dist/bundle"), "").unwrap();
+
+    let output = veiled_in(&home, &config, &["--verbose", "run"]);
+
+    assert_eq!(excluded(&home, &config), ["repo/vendor"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("repo/vendor"), "{stderr}");
+}
+
+#[test]
+fn verbose_run_reports_each_refused_folder_with_expected_siblings() {
+    let (home, config) = home_with(&[], &["b/target"]);
+
+    let output = veiled_in(&home, &config, &["--verbose", "run"]);
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let line = stderr
+        .lines()
+        .find(|line| line.contains("b/target"))
+        .unwrap_or_else(|| panic!("no refusal line: {stderr}"));
+    assert!(line.contains("deps.edn"), "{line}");
+    assert!(line.contains("Cargo.toml"), "{line}");
+}

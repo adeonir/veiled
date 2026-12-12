@@ -109,6 +109,7 @@ pub fn traverse(
     let ignore_set: HashSet<PathBuf> = ignore_paths.iter().map(PathBuf::from).collect();
     let mut results = Vec::new();
     let mut git_repos = Vec::new();
+    let mut refused = Vec::new();
     let mut stack: Vec<PathBuf> = search_paths.iter().map(PathBuf::from).collect();
 
     while let Some(dir) = stack.pop() {
@@ -142,7 +143,13 @@ pub fn traverse(
             continue;
         };
 
-        for entry in entries.flatten() {
+        let entries: Vec<fs::DirEntry> = entries.flatten().collect();
+        let names: Vec<String> = entries
+            .iter()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+
+        for (entry, name) in entries.iter().zip(&names) {
             let Ok(ft) = entry.file_type() else {
                 continue;
             };
@@ -150,13 +157,16 @@ pub fn traverse(
                 continue;
             }
             let path = entry.path();
-            if let Some(name) = path.file_name()
-                && builtins::is_builtin(&name.to_string_lossy())
-            {
-                results.push(path);
-                on_found(results.len());
-            } else {
-                stack.push(path);
+            match builtins::siblings_of(name) {
+                Some(siblings) if builtins::is_confirmed(siblings, &names) => {
+                    results.push(path);
+                    on_found(results.len());
+                }
+                Some(siblings) => {
+                    refused.push((path.clone(), siblings));
+                    stack.push(path);
+                }
+                None => stack.push(path),
             }
         }
     }
@@ -179,14 +189,39 @@ pub fn traverse(
         })
         .collect();
 
+    let mut git_ignored = Vec::new();
     for handle in handles {
         if let Ok(paths) = handle.join() {
-            results.extend(paths);
-            on_found(results.len());
+            git_ignored.extend(paths);
+            on_found(results.len() + git_ignored.len());
         }
     }
+    results.extend(git_ignored.iter().cloned());
+
+    settle_refused(&refused, &git_ignored, &mut results);
 
     results
+}
+
+/// A refused folder that git ignores is excluded after all, so nothing inside it
+/// is listed on its own. The others are reported.
+fn settle_refused(
+    refused: &[(PathBuf, &[&str])],
+    git_ignored: &[PathBuf],
+    results: &mut Vec<PathBuf>,
+) {
+    for (dir, siblings) in refused {
+        if git_ignored.iter().any(|ignored| dir.starts_with(ignored)) {
+            results.retain(|path| path == dir || !path.starts_with(dir));
+        } else if verbose() {
+            eprintln!(
+                "{} refused {}: expected a sibling named {}",
+                style("verbose:").dim(),
+                dir.display(),
+                siblings.join(", ")
+            );
+        }
+    }
 }
 
 #[cfg(test)]
