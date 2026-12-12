@@ -7,6 +7,8 @@ use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use toml_edit::{Array, DocumentMut, Value};
 
+use crate::builtins;
+
 const CONFIG_VERSION: i64 = 2;
 const OLD_SEARCH_PATHS: [&str; 2] = ["~/Projects", "~/Developer"];
 const MEDIA_PATHS: [&str; 3] = ["~/Music", "~/Movies", "~/Pictures"];
@@ -21,6 +23,18 @@ pub struct Config {
     /// Migration marker. An existing file without it must stay without it.
     #[serde(rename = "config_version", skip_serializing_if = "Option::is_none")]
     pub version: Option<i64>,
+    // Last field: TOML writes tables after plain values.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+}
+
+/// A folder name the person adds to the known artifact names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub name: String,
+    #[serde(default)]
+    pub siblings: Vec<String>,
 }
 
 impl Default for Config {
@@ -35,6 +49,7 @@ impl Default for Config {
                 .collect(),
             auto_update: true,
             version: None,
+            rules: vec![],
         }
     }
 }
@@ -116,18 +131,58 @@ fn parse_error(path: &Path, error: &dyn std::fmt::Display) -> Box<dyn std::error
     format!("failed to parse {}: {error}", path.display()).into()
 }
 
+fn parse(path: &Path, content: &str) -> Result<Config, Box<dyn std::error::Error>> {
+    let config: Config = toml::from_str(content).map_err(|e| parse_error(path, &e))?;
+    for rule in &config.rules {
+        let problem = if rule.name.is_empty() {
+            "has an empty name"
+        } else if rule.name.contains('/') {
+            "has a slash in its name"
+        } else if builtins::siblings_of(&rule.name).is_some() {
+            "uses a name already on the Veiled list"
+        } else {
+            continue;
+        };
+        let error = format!("rule {:?} {problem}", rule.name);
+        return Err(parse_error(path, &error));
+    }
+    Ok(config)
+}
+
+/// Reads a `config.json`, returning `None` when it is missing or empty.
+fn read_json(path: &Path) -> Result<Option<LegacyConfig>, Box<dyn std::error::Error>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(path)?;
+    if content.trim().is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str(&content)
+        .map(Some)
+        .map_err(|e| parse_error(path, &e))
+}
+
+/// Validates the config on disk without creating, converting, or writing any file.
+pub fn check() -> Result<(), Box<dyn std::error::Error>> {
+    let path = config_path()?;
+    if path.exists() {
+        parse(&path, &fs::read_to_string(&path)?)?;
+    } else {
+        read_json(&path.with_file_name("config.json"))?;
+    }
+    Ok(())
+}
+
 /// Converts a `config.json` into `toml_path` when the latter does not exist yet.
 fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let json_path = toml_path.with_file_name("config.json");
-    if toml_path.exists() || !json_path.exists() {
+    if toml_path.exists() {
         return Ok(());
     }
-    let content = fs::read_to_string(&json_path)?;
-    if content.trim().is_empty() {
+    let Some(mut legacy) = read_json(&json_path)? else {
         return Ok(());
-    }
-    let mut legacy: LegacyConfig =
-        serde_json::from_str(&content).map_err(|e| parse_error(&json_path, &e))?;
+    };
     for paths in [
         &mut legacy.search_paths,
         &mut legacy.extra_exclusions,
@@ -202,7 +257,7 @@ fn migrated_content(
     path: &Path,
     content: &str,
 ) -> Result<Option<String>, Box<dyn std::error::Error>> {
-    let config: Config = toml::from_str(content).map_err(|e| parse_error(path, &e))?;
+    let config = parse(path, content)?;
     if config.version.is_some() {
         return Ok(None);
     }
@@ -369,7 +424,7 @@ pub fn load_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
 
     create_if_missing(path)?;
     let content = fs::read_to_string(path)?;
-    let mut config: Config = toml::from_str(&content).map_err(|e| parse_error(path, &e))?;
+    let mut config = parse(path, &content)?;
 
     expand_paths(&mut config);
     Ok(config)
@@ -417,8 +472,7 @@ impl LockedConfig {
 
     pub fn load(&mut self) -> Result<Config, Box<dyn std::error::Error>> {
         let content = self.read()?;
-        let mut config: Config =
-            toml::from_str(&content).map_err(|e| parse_error(&self.path, &e))?;
+        let mut config = parse(&self.path, &content)?;
         let document: DocumentMut = content.parse().map_err(|e| parse_error(&self.path, &e))?;
         self.omit_search_paths = config.version.is_none() && !document.contains_key("search_paths");
         expand_paths(&mut config);

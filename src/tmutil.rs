@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const XATTR_KEY: &str = "com.apple.metadata:com_apple_backup_excludeItem";
 
@@ -11,21 +10,6 @@ const XATTR_VALUE: [u8; 61] = [
     0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1C,
 ];
-
-pub fn check_access() -> Result<(), String> {
-    let output = Command::new("tmutil")
-        .arg("isexcluded")
-        .arg("/")
-        .output()
-        .map_err(|e| format!("failed to run tmutil: {e}"))?;
-
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(stderr.trim().to_string())
-    }
-}
 
 pub fn add_exclusion(path: &Path) -> Result<(), String> {
     xattr::set(path, XATTR_KEY, &XATTR_VALUE)

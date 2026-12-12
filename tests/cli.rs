@@ -144,15 +144,6 @@ fn list_exits_successfully() {
 // -- status command --
 
 #[test]
-fn status_shows_daemon_state() {
-    let (mut cmd, _dir) = veiled();
-    cmd.arg("status")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Daemon:"));
-}
-
-#[test]
 fn status_shows_exclusion_info() {
     let (mut cmd, _dir) = veiled();
     cmd.arg("status").assert().success().stdout(
@@ -260,39 +251,6 @@ fn verbose_flag_shown_in_help() {
         .stdout(predicate::str::contains("--verbose"));
 }
 
-// -- FDA warning --
-
-#[test]
-fn status_fda_warning_on_stderr_if_present() {
-    let (mut cmd, _dir) = veiled();
-    let output = cmd.args(["status"]).output().unwrap();
-    let stderr = String::from_utf8_lossy(&output.stderr);
-
-    // FDA check may or may not fail depending on environment;
-    // if there is stderr output, it must contain the expected warning text
-    if !stderr.is_empty() {
-        assert!(
-            stderr.contains("Full Disk Access may be required"),
-            "unexpected stderr: {stderr}"
-        );
-    }
-}
-
-#[test]
-fn verbose_status_shows_fda_detail_if_warning() {
-    let (mut cmd, _dir) = veiled();
-    let output = cmd.args(["--verbose", "status"]).output().unwrap();
-    let stderr = String::from_utf8_lossy(&output.stderr);
-
-    // When verbose + FDA warning, both "warning:" and "detail:" lines should appear
-    if stderr.contains("Full Disk Access may be required") {
-        assert!(
-            stderr.contains("detail:"),
-            "verbose mode should include detail line: {stderr}"
-        );
-    }
-}
-
 #[test]
 fn start_help_shows_install_description() {
     let (mut cmd, _dir) = veiled();
@@ -361,6 +319,99 @@ fn is_excluded(path: &Path) -> bool {
     xattr::get(path, "com.apple.metadata:com_apple_backup_excludeItem")
         .unwrap()
         .is_some()
+}
+
+// -- status diagnostics --
+
+fn install_plist(sandbox: &Sandbox, binary: &Path) {
+    let agents = sandbox.home.path().join("Library/LaunchAgents");
+    fs::create_dir_all(&agents).unwrap();
+    let binary = binary.display().to_string().replace('&', "&amp;");
+    fs::write(
+        agents.join("com.veiled.agent.plist"),
+        format!(
+            "<plist version=\"1.0\">\n<dict>\n<key>ProgramArguments</key>\n<array>\n\
+             <string>{binary}</string>\n<string>run</string>\n</array>\n</dict>\n</plist>\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn status(sandbox: &Sandbox) -> assert_cmd::assert::Assert {
+    sandbox.veiled().arg("status").assert().success()
+}
+
+#[test]
+fn status_reports_a_missing_plist_without_checking_the_daemon() {
+    let sandbox = Sandbox::new();
+
+    status(&sandbox)
+        .stdout(predicate::str::contains("Plist: not installed"))
+        .stdout(predicate::str::contains("Daemon:").not())
+        .stdout(predicate::str::contains("Binary:").not())
+        .stdout(predicate::str::contains("Config: valid"))
+        .stdout(predicate::str::contains("No exclusions"))
+        .stderr(predicate::str::is_empty());
+}
+
+#[test]
+fn status_reports_the_daemon_and_an_existing_binary() {
+    let sandbox = Sandbox::new();
+    let binary = sandbox.home.path().join("tools & apps");
+    fs::write(&binary, "").unwrap();
+    install_plist(&sandbox, &binary);
+
+    status(&sandbox)
+        .stdout(predicate::str::contains("Plist: installed"))
+        .stdout(predicate::str::contains("Daemon:"))
+        .stdout(predicate::str::contains(format!(
+            "Binary: found {}",
+            binary.display()
+        )));
+}
+
+#[test]
+fn status_reports_a_missing_binary() {
+    let sandbox = Sandbox::new();
+    let binary = sandbox.home.path().join("gone/veiled");
+    install_plist(&sandbox, &binary);
+
+    status(&sandbox).stdout(predicate::str::contains(format!(
+        "Binary: missing {}",
+        binary.display()
+    )));
+}
+
+#[test]
+fn status_reports_an_invalid_config_without_changes() {
+    for (name, content) in [("config.toml", INVALID_TOML), ("config.json", INVALID_JSON)] {
+        let sandbox = Sandbox::new();
+        fs::write(sandbox.file(name), content).unwrap();
+
+        status(&sandbox)
+            .stdout(predicate::str::contains("Config: invalid"))
+            .stdout(predicate::str::contains(name));
+
+        assert_eq!(fs::read_to_string(sandbox.file(name)).unwrap(), content);
+    }
+}
+
+#[test]
+fn status_does_not_create_or_migrate_the_config() {
+    let sandbox = Sandbox::new();
+    status(&sandbox).stdout(predicate::str::contains("Config: valid"));
+    assert!(!sandbox.file("config.toml").exists());
+
+    let legacy = r#"{"searchPaths": ["~/Code"]}"#;
+    fs::write(sandbox.file("config.json"), legacy).unwrap();
+
+    status(&sandbox).stdout(predicate::str::contains("Config: valid"));
+
+    assert!(!sandbox.file("config.toml").exists());
+    assert_eq!(
+        fs::read_to_string(sandbox.file("config.json")).unwrap(),
+        legacy
+    );
 }
 
 // -- run: per-path failures --
@@ -1010,6 +1061,148 @@ fn run_excludes_ignored_folder_in_submodule() {
     let ignored = ignore_folder(&superproject.join("sub"));
 
     assert_run_excludes(&superproject, &ignored);
+}
+
+// -- custom rules --
+
+fn home_with_rules(rules: &str, files: &[&str], dirs: &[&str]) -> (TempDir, TempDir) {
+    let (home, config) = home_with(files, dirs);
+    std::fs::write(
+        config.path().join("config.toml"),
+        format!("search_paths = [\"~\"]\nauto_update = false\n{rules}"),
+    )
+    .unwrap();
+    (home, config)
+}
+
+#[test]
+fn run_excludes_a_custom_name_next_to_its_sibling() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"schema.graphql\"]\n",
+        &["a/schema.graphql"],
+        &["a/generated", "b/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/generated"]);
+}
+
+#[test]
+fn run_excludes_by_name_a_custom_rule_without_siblings() {
+    for siblings in ["", "siblings = []\n"] {
+        let (home, config) = home_with_rules(
+            &format!("[[rules]]\nname = \"generated\"\n{siblings}"),
+            &[],
+            &["a/generated"],
+        );
+
+        veiled_in(&home, &config, &["run"]);
+
+        assert_eq!(excluded(&home, &config), ["a/generated"], "{siblings:?}");
+    }
+}
+
+#[test]
+fn run_confirms_a_custom_name_by_any_sibling_of_its_repeated_rules() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"*.graphql\", \"codegen.yml\"]\n\
+         [[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n",
+        &["a/schema.graphql", "b/codegen.yml", "c/buf.yaml"],
+        &["a/generated", "b/generated", "c/generated", "d/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(
+        excluded(&home, &config),
+        ["a/generated", "b/generated", "c/generated"]
+    );
+}
+
+#[test]
+fn run_decides_by_name_when_one_repeated_rule_has_no_siblings() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n\
+         [[rules]]\nname = \"generated\"\n",
+        &[],
+        &["a/generated"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/generated"]);
+}
+
+#[test]
+fn run_accepts_tmp_names_in_custom_rules() {
+    let (home, config) = home_with_rules(
+        "[[rules]]\nname = \"tmp\"\n[[rules]]\nname = \".tmp\"\n",
+        &[],
+        &["a/tmp", "a/.tmp"],
+    );
+
+    veiled_in(&home, &config, &["run"]);
+
+    assert_eq!(excluded(&home, &config), ["a/.tmp", "a/tmp"]);
+}
+
+#[test]
+fn invalid_custom_rule_stops_commands_without_changes() {
+    let invalid = [
+        "[[rules]]\nsiblings = []\n",
+        "[[rules]]\nname = \"\"\n",
+        "[[rules]]\nname = \"a/b\"\n",
+        "[[rules]]\nname = 1\n",
+        "[[rules]]\nname = \"gen\"\nsiblings = \"buf.yaml\"\n",
+        "[[rules]]\nname = \"gen\"\nsibling = [\"buf.yaml\"]\n",
+        "[[rules]]\nname = \"node_modules\"\n",
+        "rules = \"gen\"\n",
+    ];
+    let sandbox = Sandbox::new();
+    let dir = sandbox.add_exclusion();
+
+    for rules in invalid {
+        fs::write(sandbox.file("config.toml"), rules).unwrap();
+        for args in commands_that_change_state(&dir) {
+            assert_rejects_invalid_config(&sandbox, &args, "config.toml");
+            assert!(is_excluded(&dir), "{args:?} removed the exclusion");
+        }
+    }
+}
+
+#[test]
+fn add_remove_and_reset_keep_the_custom_rules() {
+    let sandbox = Sandbox::new();
+    let first = sandbox.home.path().join("first");
+    let second = sandbox.home.path().join("second");
+    fs::create_dir(&first).unwrap();
+    fs::create_dir(&second).unwrap();
+    fs::write(
+        sandbox.file("config.toml"),
+        "auto_update = false\n[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]\n",
+    )
+    .unwrap();
+    let assert_rules_kept = |command: &str| {
+        let saved = fs::read_to_string(sandbox.file("config.toml")).unwrap();
+        assert!(
+            saved.contains("[[rules]]\nname = \"generated\"\nsiblings = [\"buf.yaml\"]"),
+            "{command}: {saved}"
+        );
+    };
+
+    sandbox.veiled().arg("add").arg(&first).assert().success();
+    sandbox.veiled().arg("add").arg(&second).assert().success();
+    assert_rules_kept("add");
+    sandbox
+        .veiled()
+        .arg("remove")
+        .arg(&first)
+        .assert()
+        .success();
+    assert_rules_kept("remove");
+    sandbox.veiled().args(["reset", "--yes"]).assert().success();
+    assert_rules_kept("reset");
 }
 
 // -- default scope and migration --

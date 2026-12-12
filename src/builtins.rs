@@ -1,3 +1,5 @@
+use crate::config::Rule;
+
 /// Known development artifact directory names, each with the sibling files that
 /// confirm it.
 ///
@@ -96,6 +98,26 @@ pub fn siblings_of(name: &str) -> Option<&'static [&'static str]> {
         .iter()
         .find(|(builtin, _)| *builtin == name)
         .map(|(_, siblings)| *siblings)
+}
+
+/// The siblings that confirm a name, from the known names or the custom rules.
+///
+/// Rules for the same name add up their siblings. A rule without siblings makes
+/// the name alone decide.
+pub fn siblings_for<'a>(name: &str, rules: &'a [Rule]) -> Option<Vec<&'a str>> {
+    if let Some(siblings) = siblings_of(name) {
+        return Some(siblings.to_vec());
+    }
+    let mut siblings = Vec::new();
+    let mut listed = false;
+    for rule in rules.iter().filter(|rule| rule.name == name) {
+        if rule.siblings.is_empty() {
+            return Some(Vec::new());
+        }
+        listed = true;
+        siblings.extend(rule.siblings.iter().map(String::as_str));
+    }
+    listed.then_some(siblings)
 }
 
 /// Whether the entries of the parent folder confirm an artifact with these siblings.
