@@ -352,7 +352,10 @@ fn assert_run_excludes(search_path: &Path, expected: &Path) {
     let (mut run, config_dir) = veiled();
     std::fs::write(
         config_dir.path().join("config.toml"),
-        format!("search_paths = [{search_path:?}]\nauto_update = false\n"),
+        format!(
+            "search_paths = ['{}']\nauto_update = false\n",
+            search_path.display()
+        ),
     )
     .unwrap();
     for var in GIT_HOOK_VARS {
