@@ -304,3 +304,125 @@ fn unknown_command_exits_with_error() {
     let (mut cmd, _dir) = veiled();
     cmd.arg("foobar").assert().failure();
 }
+
+// -- run: per-path failures --
+
+/// A home and config directory whose scan finds `x/node_modules` and `y/node_modules`,
+/// with `x/node_modules` read-only so its exclusion attribute cannot be written.
+#[cfg(target_os = "macos")]
+struct PartialFailure {
+    home: TempDir,
+    config: TempDir,
+}
+
+#[cfg(target_os = "macos")]
+impl PartialFailure {
+    fn new() -> Self {
+        let home = TempDir::new().unwrap();
+        let config = TempDir::new().unwrap();
+        let fixture = Self { home, config };
+        std::fs::create_dir_all(fixture.failing()).unwrap();
+        std::fs::create_dir_all(fixture.working()).unwrap();
+        std::fs::write(
+            fixture.config.path().join("config.toml"),
+            format!(
+                "search_paths = [\"{}\"]\nignore_paths = []\nauto_update = false\n",
+                fixture.home.path().display()
+            ),
+        )
+        .unwrap();
+        fixture.set_failing_mode(0o555);
+        fixture
+    }
+
+    fn failing(&self) -> std::path::PathBuf {
+        self.home.path().join("x/node_modules")
+    }
+
+    fn working(&self) -> std::path::PathBuf {
+        self.home.path().join("y/node_modules")
+    }
+
+    fn set_failing_mode(&self, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(self.failing(), std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    fn run(&self) -> assert_cmd::assert::Assert {
+        cargo_bin_cmd!("veiled")
+            .env("HOME", self.home.path())
+            .env("VEILED_CONFIG_DIR", self.config.path())
+            .arg("run")
+            .assert()
+    }
+
+    fn registered(&self, path: &std::path::Path) -> bool {
+        let registry = std::fs::read_to_string(self.config.path().join("registry.json"));
+        registry.is_ok_and(|r| r.contains(&format!("\"{}\"", path.display())))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn has_exclusion(path: &std::path::Path) -> bool {
+    xattr::get(path, "com.apple.metadata:com_apple_backup_excludeItem")
+        .unwrap()
+        .is_some()
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn run_registers_the_paths_that_work_when_one_fails() {
+    let fixture = PartialFailure::new();
+    let failing = fixture.failing();
+
+    fixture
+        .run()
+        .success()
+        .stdout(predicate::str::contains("1 new path"))
+        .stderr(predicate::str::contains("warning:"))
+        .stderr(predicate::str::contains(failing.to_str().unwrap()));
+
+    assert!(fixture.registered(&fixture.working()));
+    assert!(has_exclusion(&fixture.working()));
+    assert!(!fixture.registered(&failing));
+
+    fixture.set_failing_mode(0o755);
+    fixture.run().success();
+
+    assert!(fixture.registered(&failing));
+    assert!(has_exclusion(&failing));
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn run_counts_the_re_applied_exclusions_that_work_when_one_fails() {
+    let fixture = PartialFailure::new();
+    let failing = fixture.failing();
+    std::fs::write(
+        fixture.config.path().join("registry.json"),
+        format!(
+            r#"{{"paths": ["{}", "{}"]}}"#,
+            failing.display(),
+            fixture.working().display()
+        ),
+    )
+    .unwrap();
+
+    fixture
+        .run()
+        .success()
+        .stdout(predicate::str::contains("Re-applied: 1 lost exclusion"))
+        .stderr(predicate::str::contains("warning:"))
+        .stderr(predicate::str::contains(failing.to_str().unwrap()));
+
+    assert!(has_exclusion(&fixture.working()));
+    assert!(fixture.registered(&failing));
+
+    fixture.set_failing_mode(0o755);
+    fixture
+        .run()
+        .success()
+        .stdout(predicate::str::contains("Re-applied: 1 lost exclusion"));
+
+    assert!(has_exclusion(&failing));
+}

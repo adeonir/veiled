@@ -32,18 +32,9 @@ pub fn add_exclusion(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("failed to set exclusion on {}: {e}", path.display()))
 }
 
-pub fn add_exclusions(paths: &[PathBuf]) -> Result<(), String> {
-    let mut errors = Vec::new();
-    for path in paths {
-        if let Err(e) = add_exclusion(path) {
-            errors.push(e);
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+/// Excludes every path, returning one result per path in the same order.
+pub fn add_exclusions(paths: &[PathBuf]) -> Vec<Result<(), String>> {
+    paths.iter().map(|p| add_exclusion(p)).collect()
 }
 
 pub fn remove_exclusion(path: &Path) -> Result<(), String> {
@@ -142,8 +133,9 @@ mod tests {
         let dir1 = tempfile::tempdir().unwrap();
         let dir2 = tempfile::tempdir().unwrap();
 
-        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
+        let results = add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
 
+        assert_eq!(results, vec![Ok(()), Ok(())]);
         assert!(is_excluded(dir1.path()));
         assert!(is_excluded(dir2.path()));
     }
@@ -154,7 +146,7 @@ mod tests {
         let dir1 = tempfile::tempdir().unwrap();
         let dir2 = tempfile::tempdir().unwrap();
 
-        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
+        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
         remove_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
 
         assert!(!is_excluded(dir1.path()));
