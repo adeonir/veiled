@@ -81,15 +81,16 @@ fn reapply_lost(reg: &registry::Registry) -> usize {
         return 0;
     }
 
-    let count = lost.len();
-    if let Err(e) = tmutil::add_exclusions(&lost) {
-        eprintln!(
-            "{} batch re-apply failed: {e}",
-            style("warning:").yellow().bold()
-        );
-        return 0;
-    }
-    count
+    tmutil::add_exclusions(&lost)
+        .into_iter()
+        .filter_map(warn_on_failure)
+        .count()
+}
+
+fn warn_on_failure(result: Result<(), String>) -> Option<()> {
+    result
+        .map_err(|e| eprintln!("{} {e}", style("warning:").yellow().bold()))
+        .ok()
 }
 
 fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<String> {
@@ -120,13 +121,9 @@ fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<Stri
 
     if !to_exclude.is_empty() {
         let exclude_paths: Vec<PathBuf> = to_exclude.iter().map(|(p, _)| p.clone()).collect();
-        if let Err(e) = tmutil::add_exclusions(&exclude_paths) {
-            eprintln!(
-                "{} batch exclusion failed: {e}",
-                style("warning:").yellow().bold()
-            );
-        } else {
-            for (_, s) in to_exclude {
+        let results = tmutil::add_exclusions(&exclude_paths);
+        for ((_, s), result) in to_exclude.into_iter().zip(results) {
+            if warn_on_failure(result).is_some() {
                 reg.add(&s);
                 added.push(s);
             }
