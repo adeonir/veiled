@@ -98,6 +98,14 @@ All four must pass before any change is considered complete:
 - Checksums: `sha2` crate for SHA-256 binary validation
 - Extended attributes: `xattr` crate for Time Machine exclusion management
 
+## Rules
+
+Read the matching file under `.agents/rules/` before starting the work it covers:
+
+| When | Read |
+|---|---|
+| Adding or moving Swift files, or adding a Swift target | `.agents/rules/project-structure.md` |
+
 ## Issue tracker
 
 Tracker: Linear; team Development; project Veiled.
