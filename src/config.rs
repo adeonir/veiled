@@ -632,8 +632,10 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
-        let mut config = Config::default();
-        config.extra_exclusions = vec!["/Users/dev/cache".to_string()];
+        let config = Config {
+            extra_exclusions: vec!["/Users/dev/cache".to_string()],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let loaded = load_from(&path).unwrap();
@@ -716,8 +718,10 @@ mod tests {
         let path = dir.path().join("config.toml");
         let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
 
-        let mut config = Config::default();
-        config.search_paths = vec![format!("{home}/Projects")];
+        let config = Config {
+            search_paths: vec![format!("{home}/Projects")],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let content = fs::read_to_string(&path).unwrap();
@@ -731,8 +735,10 @@ mod tests {
         let path = dir.path().join("config.toml");
         let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
 
-        let mut config = Config::default();
-        config.extra_exclusions = vec![format!("{home}/cache")];
+        let config = Config {
+            extra_exclusions: vec![format!("{home}/cache")],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let content = fs::read_to_string(&path).unwrap();

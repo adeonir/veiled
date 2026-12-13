@@ -14,7 +14,7 @@ cargo build --release          # Release build (strip + LTO)
 cargo test                     # Run all tests (unit + integration)
 cargo test help_displays       # Run a single test by name
 cargo fmt -- --check           # Check formatting
-cargo clippy -- -D warnings    # Lint with pedantic clippy (warnings are errors)
+cargo clippy --all-targets -- -D warnings    # Lint with pedantic clippy (warnings are errors)
 ```
 
 Pre-commit hooks (via lefthook) run fmt, clippy, and tests in parallel on every commit.
@@ -73,7 +73,7 @@ Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `regis
 All three must pass before any change is considered complete:
 
 1. `cargo fmt -- --check`
-2. `cargo clippy -- -D warnings`
+2. `cargo clippy --all-targets -- -D warnings`
 3. `cargo test`
 
 ## Workflow
