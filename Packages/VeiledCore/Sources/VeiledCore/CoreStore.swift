@@ -123,8 +123,7 @@ public struct CoreStore: Sendable {
         guard legacyRegistry() != nil else { return Registry() }
         return try locked {
             if let registry = try existingRegistry() { return registry }
-            guard let legacy = legacyRegistry() else { return Registry() }
-            let registry = try wrap(legacy.url) { try Registry(table: Self.table(json: legacy.text)) }
+            let registry = try importedRegistry()
             try saveRegistryUnlocked(registry)
             return registry
         }
@@ -164,10 +163,7 @@ public struct CoreStore: Sendable {
     /// complete strings and those in the legacy `registry.json`. Fails, leaving the file in
     /// place, when the copy cannot be made.
     private func recoverRegistry() throws -> Registry {
-        let folder = directory.appendingPathComponent("diagnostics")
-        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = "registry-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json"
-        try fileManager.copyItem(at: coreRegistryURL, to: folder.appendingPathComponent(name))
+        try quarantine(coreRegistryURL)
 
         var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
         if let legacy = try? importedRegistry() { candidates += legacy.paths }
@@ -210,9 +206,21 @@ public struct CoreStore: Sendable {
         return (url, text)
     }
 
+    /// The legacy registry, or an empty one when it is missing or malformed. A malformed file
+    /// is copied unchanged to `diagnostics` first, and the import fails when the copy cannot be made.
     private func importedRegistry() throws -> Registry {
         guard let legacy = legacyRegistry() else { return Registry() }
-        return try wrap(legacy.url) { try Registry(table: Self.table(json: legacy.text)) }
+        if let registry = try? Registry(table: Self.table(json: legacy.text)) { return registry }
+        try quarantine(legacy.url)
+        return Registry()
+    }
+
+    /// Copies a damaged registry file unchanged into `diagnostics`.
+    private func quarantine(_ url: URL) throws {
+        let folder = directory.appendingPathComponent("diagnostics")
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "registry-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json"
+        try fileManager.copyItem(at: url, to: folder.appendingPathComponent(name))
     }
 
     private func saveRegistryUnlocked(_ registry: Registry) throws {

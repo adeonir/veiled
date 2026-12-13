@@ -138,15 +138,38 @@ private struct Fixture {
     @Test func failedImportKeepsLegacyFiles() throws {
         let f = try Fixture()
         try f.put("config.toml", "search_paths = 1")
-        try f.put("registry.json", #"{"paths":1}"#)
 
         #expect(throws: (any Error).self) { try f.store.loadConfig() }
-        #expect(throws: (any Error).self) { try f.store.loadRegistry() }
 
         #expect(f.exists("config.toml"))
-        #expect(f.exists("registry.json"))
         #expect(!f.exists("core/config.json"))
-        #expect(!f.exists("core/registry.json"))
+    }
+
+    @Test(arguments: [#"{"paths":1}"#, #"{"paths":["/a""#])
+    func malformedLegacyRegistryIsQuarantined(text: String) throws {
+        let f = try Fixture()
+        try f.put("registry.json", text)
+
+        #expect(try f.store.loadRegistry() == Registry())
+
+        let copies = try FileManager.default.contentsOfDirectory(atPath: f.directory.appendingPathComponent("diagnostics").path)
+        #expect(copies.count == 1)
+        #expect(try f.text("diagnostics/\(copies[0])") == text)
+        #expect(!f.exists("registry.json"))
+        #expect(f.exists("core/registry.json"))
+        try f.store.updateRegistry { $0.paths.append("/b") }
+        #expect(try f.store.loadRegistry().paths == ["/b"])
+    }
+
+    @Test func malformedLegacyRegistryIsQuarantinedThroughUpdate() throws {
+        let f = try Fixture()
+        try f.put("registry.json", #"{"paths":["/a""#)
+
+        try f.store.updateRegistry { $0.paths.append("/b") }
+
+        #expect(try f.store.loadRegistry().paths == ["/b"])
+        #expect(f.exists("diagnostics"))
+        #expect(!f.exists("registry.json"))
     }
 
     @Test func importHappensOnce() throws {
