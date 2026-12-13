@@ -127,7 +127,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let registry = guard.load().unwrap();
 
-        assert!(registry.paths.is_empty());
+        assert_eq!(registry.paths, [] as [String; 0]);
     }
 
     #[test]
@@ -166,7 +166,7 @@ mod tests {
 
         assert!(registry.remove("/Users/dev/project/node_modules"));
         assert!(!registry.contains("/Users/dev/project/node_modules"));
-        assert!(registry.list().is_empty());
+        assert_eq!(registry.list(), [] as [String; 0]);
     }
 
     #[test]
@@ -253,7 +253,7 @@ mod tests {
 
         let mut guard = Registry::locked_at(&path).unwrap();
         let mut reg = guard.load().unwrap();
-        assert!(reg.paths.is_empty());
+        assert_eq!(reg.paths, [] as [String; 0]);
 
         reg.add("/Users/dev/project/node_modules");
         reg.saved_bytes = Some(500_000_000);
@@ -278,7 +278,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let reg = guard.load().unwrap();
 
-        assert!(reg.paths.is_empty());
+        assert_eq!(reg.paths, [] as [String; 0]);
         assert!(path.exists());
     }
 
@@ -298,7 +298,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let loaded = guard.load().unwrap();
 
-        assert!(loaded.paths.is_empty());
+        assert_eq!(loaded.paths, [] as [String; 0]);
         assert!(loaded.saved_bytes.is_none());
         assert!(loaded.last_update_check.is_none());
     }

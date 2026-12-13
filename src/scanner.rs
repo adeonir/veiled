@@ -336,7 +336,7 @@ mod tests {
         let repo = Path::new("/Users/dev/project");
         let results = parse_git_ignored(repo, "");
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
@@ -425,7 +425,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let results = scan_git_repo(dir.path());
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
@@ -480,14 +480,14 @@ mod tests {
             &|_| {},
         );
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
     fn traverse_skips_nonexistent_search_path() {
         let results = traverse(&["/nonexistent/search/path".to_string()], &[], &[], &|_| {});
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[cfg(unix)]
@@ -585,7 +585,7 @@ mod tests {
 
         let results = collect_paths(&config, &|_| {});
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
