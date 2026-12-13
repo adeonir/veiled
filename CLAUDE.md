@@ -87,7 +87,7 @@ All three must pass before any change is considered complete:
 - Rust edition 2024, rustfmt edition 2024
 - Clippy pedantic lints enabled (`[lints.clippy]` in Cargo.toml)
 - Release profile: `strip = true`, `lto = true`
-- Indentation: 4 spaces for Rust, 2 spaces for everything else (see .editorconfig)
+- Indentation: 4 spaces for Rust and Swift, 2 spaces for everything else (see .editorconfig)
 - Terminal output: `console` crate for colors, `indicatif` for spinners
 - HTTP requests: `ureq` crate for GitHub API calls (updater)
 - File locking: `fs2` crate for exclusive flock on registry
