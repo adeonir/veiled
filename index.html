@@ -1,400 +1,427 @@
-<!doctype html>
-<html lang="en" class="scroll-smooth">
-
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Veiled automatically excludes development artifacts from Time Machine backups. One binary, zero configuration, every stack." />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="veiled — Clean Time Machine Backups" />
-  <meta property="og:description" content="Veiled automatically excludes development artifacts from Time Machine backups. One binary, zero configuration, every stack." />
-  <meta property="og:url" content="https://adeonir.github.io/veiled" />
-  <title>veiled — Clean Time Machine Backups</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet" />
-  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.1"></script>
-  <script src="https://unpkg.com/lucide@0.575.0"></script>
-  <style type="text/tailwindcss">
-    @theme {
-        --color-bg: #0e0e16;
-        --color-bg-paper: #141420;
-        --color-bg-elevated: #1a1a28;
-        --color-border: #242436;
-        --color-border-hover: #32324a;
-        --color-text-primary: #e8e8f0;
-        --color-text-secondary: #8e8ea0;
-        --color-accent: #8b5cf6;
-        --color-accent-light: #a78bfa;
-        --color-accent-dark: #6d28d9;
-        --font-heading: "Space Grotesk", sans-serif;
-        --font-body: "IBM Plex Sans", sans-serif;
-        --font-mono: "JetBrains Mono", monospace;
-      }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>veiled — Keep build folders out of Time Machine</title>
+<meta name="description" content="Veiled keeps dependency and build folders out of your Time Machine backups, automatically, every day. Free and open source for macOS.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="veiled — Keep build folders out of Time Machine">
+<meta property="og:description" content="Veiled keeps dependency and build folders out of your Time Machine backups, automatically, every day. Free and open source for macOS.">
+<meta property="og:url" content="https://adeonir.github.io/veiled">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+--bg:#110f18;
+--band:#1a1724;
+--card:#1f1b2b;
+--ink:#ece9f4;
+--mute:#a39fb3;
+--line:#2e2940;
+--acc:#a78bfa;
+--acc-ink:#15121d;
+--veil:rgba(167,139,250,.16);
+--keep:#5fd49a;
+--skip:#6f6a80}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0;font-weight:600}
+h1{font-size:clamp(36px,5.4vw,56px);letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.6vw,44px);letter-spacing:-.015em}
+h3{font-size:20px;line-height:1.2}
+p{margin:0}
+a{color:inherit}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{font-size:.9em;overflow-wrap:anywhere}
+.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--band)}
+#commands{background:#231c36}
+.lead{color:var(--mute);font-size:17px;max-width:62ch}
 
-      .fade-in {
-        opacity: 0;
-        transform: translateY(24px);
-        transition:
-          opacity 800ms cubic-bezier(0.25, 0.1, 0.25, 1),
-          transform 800ms cubic-bezier(0.25, 0.1, 0.25, 1);
-      }
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-inline:max(5vw,16px)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px;gap:16px}
+.logo{font:600 19px "Space Grotesk",sans-serif;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{width:22px;height:22px;border-radius:6px;background:repeating-linear-gradient(135deg,var(--acc) 0 3px,transparent 3px 6px);border:2px solid var(--acc)}
+nav ul{display:flex;align-items:center;gap:28px;list-style:none;margin:0;padding:0;font-size:15px}
+nav ul a{text-decoration:none;color:var(--mute)}
+nav ul a,footer.site a{transition:color 180ms ease}
+nav ul a:hover,footer.site a:hover{color:var(--acc)}
+nav ul a.ghost{color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-weight:600;text-decoration:none;border:0;font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+@media(max-width:760px){nav ul .wide{display:none}nav ul{gap:18px}}
 
-      .fade-in.visible {
-        opacity: 1;
-        transform: translateY(0);
-      }
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,5vw,72px);align-items:center}
+.eyebrow{display:inline-block;margin-bottom:28px;padding:4px 12px;border-radius:99px;background:var(--veil);color:var(--acc);font-size:14px;font-weight:600}
+.hero h1{font-size:clamp(44px,6.4vw,80px)}
+.hero .lead{margin-top:16px}
+.hero h1+.lead{margin-top:32px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:44px;align-items:center}
+.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
 
-      @media (prefers-reduced-motion: reduce) {
-        .fade-in {
-          opacity: 1;
-          transform: none;
-          transition: none;
-        }
-      }
-    </style>
+.tree{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 0 0;box-shadow:0 30px 60px -30px rgba(60,20,120,.35);font-size:14px;overflow:hidden}
+.tree header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 20px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.tree header b{color:var(--ink);font:600 15px "Space Grotesk",sans-serif}
+.rows{padding:8px 0;overflow-x:auto}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:6px 20px;position:relative;white-space:nowrap}
+.row .n{font-family:"JetBrains Mono",monospace;font-size:13.5px}
+.row .t{font-size:13px;color:var(--mute);text-align:right}
+.row.v{background:var(--veil)}
+.row.v::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:repeating-linear-gradient(180deg,var(--acc) 0 4px,transparent 4px 8px)}
+.row.v .n{color:var(--acc);font-weight:500}
+.row.v .t{color:var(--acc)}
+.row.k .t{color:var(--keep)}
+.row.s .n,.row.s .t{color:var(--skip)}
+.row .sib{color:var(--mute);font-size:12px;margin-left:8px}
+.tree footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;padding:14px 20px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.tree footer strong{color:var(--ink)}
+.key{display:flex;gap:14px;flex-wrap:wrap}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.key .kv::before{background:var(--acc)}.key .kk::before{background:var(--keep)}.key .ks::before{background:var(--skip)}
+.term{background:#1d1829;color:#ece9f4;border:1px solid #2e2940;border-radius:18px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(60,20,120,.55)}
+.term header{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid #2e2940;font-size:13px;color:#a39fb3}
+.term header i{width:11px;height:11px;border-radius:50%;background:#3a3450}
+.term header span{margin-left:10px}
+.out{margin:0;padding:20px 24px;font-size:14px;line-height:1.8;overflow-x:auto;white-space:pre}
+.out .p{color:#a78bfa}
+.out .c{color:#fff;font-weight:500}
+.out b{color:#fff;font-weight:600}
+.out .g{color:#5fd49a}
+.out .d{color:#a39fb3}
+.term footer{padding:12px 24px;border-top:1px solid #2e2940;font-size:13px;color:#a39fb3}
+
+.feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"a a b b" "a a c d" "e f g g";gap:16px;margin-top:40px}
+.feat{background:var(--band);border-radius:20px;padding:26px;display:flex;flex-direction:column;justify-content:flex-end}
+.feat h3{margin-bottom:10px}
+.feat p{color:var(--mute)}
+.feat.big{padding:36px;min-height:260px}
+.viz{margin-bottom:auto;padding-bottom:22px}
+.week .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.week .days span{display:grid;justify-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.week .days i{display:grid;place-items:center;width:100%;aspect-ratio:1;max-width:52px;border-radius:12px;background:var(--acc);color:var(--acc-ink)}
+.week .when{margin-top:18px;font:500 15px "JetBrains Mono",monospace;color:var(--acc)}
+.size .bar{display:flex;height:64px;border-radius:14px;overflow:hidden;font-size:13px;font-weight:600}
+.size .bar span{display:flex;align-items:center;padding:0 16px;white-space:nowrap;overflow:hidden}
+.size .keep{flex:2;background:var(--acc);color:var(--acc-ink)}
+.size .gone{flex:3;color:var(--acc);border:2px dashed var(--acc);border-left:0;border-radius:0 14px 14px 0;background:repeating-linear-gradient(135deg,var(--veil) 0 8px,transparent 8px 16px)}
+.size .legend{display:flex;gap:18px;margin-top:12px;font-size:13px;color:var(--mute)}
+.size .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.size .lk::before{background:var(--acc)}.size .lg::before{border:2px dashed var(--acc)}
+.stack{display:grid;gap:6px}
+.stack span{display:flex;justify-content:space-between;padding:8px 12px;border-radius:10px;background:var(--bg);font:500 13px "JetBrains Mono",monospace}
+.stack em{font:600 12px "IBM Plex Sans",sans-serif;font-style:normal;color:var(--keep)}
+.viz.chips{display:flex;flex-wrap:wrap;gap:6px}
+pre.viz.mini{margin:0 0 22px;padding:12px 14px;border-radius:10px;background:#0d0b13;color:#ece9f4;font-size:12.5px;line-height:1.7;overflow-x:auto}
+.ill{display:block;height:110px;width:auto;max-width:100%}
+.big .ill{height:170px}
+.ill .af{fill:var(--acc)}.ill .if{fill:var(--band)}
+.ill .ac{stroke:var(--acc)}.ill .ln{stroke:var(--line)}
+.ill .ln2{fill:none;stroke:var(--acc);stroke-width:6}
+.ill .stripe{fill:var(--veil);stroke:var(--acc);stroke-width:2;stroke-dasharray:6 5}
+.ghost-bar .keep{background:transparent!important;border:2px dashed var(--acc)}
+.feat.big h3{font-size:clamp(26px,2.6vw,34px)}
+.feat.big p{font-size:17px;max-width:40ch}
+.feats>:nth-child(1){grid-area:a}.feats>:nth-child(2){grid-area:b}.feats>:nth-child(3){grid-area:c}.feats>:nth-child(4){grid-area:d}.feats>:nth-child(5){grid-area:g}.feats>:nth-child(6){grid-area:f}.feats>:nth-child(7){grid-area:e}
+@media(max-width:900px){.feats{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"a a" "b b" "c d" "e f" "g g"}}
+@media(max-width:560px){.feats{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c" "d" "e" "f" "g"}.feat.big{min-height:0}}
+
+.rules{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 32px}
+.rule{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rule .n{font-family:"JetBrains Mono",monospace;color:var(--acc);font-weight:500}
+.rule .s{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:13px}
+.filter{margin-top:28px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.filter input{font:16px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:min(100%,340px)}
+.filter span{color:var(--mute);font-size:14px}
+
+.copy{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13px "IBM Plex Sans",sans-serif;cursor:pointer}
+
+.cmdgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,48px);align-items:stretch;margin-top:36px}
+@media(max-width:900px){.cmdgrid{grid-template-columns:minmax(0,1fr)}}
+.typer{display:grid}
+.typer>span{grid-area:1/1}
+.typer .ghost{visibility:hidden}
+.typer .cur{display:inline-block;width:.6em;height:1.1em;vertical-align:-.2em;background:#a78bfa;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#commands .term{display:flex;flex-direction:column}
+#commands .term .out{flex:1}
+.cmds{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.cmd{display:grid;gap:4px;padding:14px 20px;border-radius:14px;transition:background .25s}
+.cmd code{font-size:15px;color:var(--ink);font-weight:500}
+.cmd code::before{content:"$ ";color:var(--acc)}
+.cmd p{color:var(--mute);font-size:15px}
+.cmd.on{background:var(--veil)}
+.cmd.on code{color:var(--acc)}
+.more{margin-top:20px;font-size:15px}
+.more a{color:var(--acc);font-weight:600}
+
+.install .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center;background:var(--acc);color:var(--acc-ink);border-radius:24px;padding:clamp(28px,4.5vw,64px)}
+@media(max-width:900px){.install .wrap{grid-template-columns:minmax(0,1fr)}}
+.install p{opacity:.85;margin-top:14px;font-size:17px}
+.line{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.22);border-radius:14px;padding:10px 10px 10px 20px}
+.line code{flex:1;font-size:15px;color:inherit}
+.line .copy{border-color:currentColor;color:inherit;min-height:44px}
+.btn,.line .copy,nav ul a.btn{transition:background-color 180ms ease,color 180ms ease}
+.btn:hover{background-color:color-mix(in srgb,var(--acc) 82%,white)}
+.btn.ghost:hover,.line .copy:hover{background-color:color-mix(in srgb,currentColor 10%,transparent)}
+.req{margin-top:12px;font-size:14px;opacity:.8}
+
+footer.site{padding:28px max(5vw,16px);background:hsl(255 38% 17%);color:#fff}
+footer.site .wrap{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;font-size:14px;color:hsl(255 85% 85%)}
+footer.site .links{display:flex;flex-wrap:wrap;gap:8px 24px}
+footer.site a{text-decoration:none}
+@keyframes enter{
+  from{opacity:0;transform:translateY(var(--distance,16px))}
+}
+@media(prefers-reduced-motion:no-preference){
+  .hero > :where(:first-child) > *,.hero > .tree,.entering{animation:enter 500ms cubic-bezier(.23,1,.32,1) backwards}
+  .hero h1{animation-delay:100ms}
+  .hero .lead{animation-delay:200ms}
+  .hero .lead + .lead{animation-delay:300ms}
+  .hero .cta{animation-delay:400ms}
+  .hero > .tree{animation-delay:500ms}
+  .waiting:not(:focus-within){opacity:0}
+  .entering{animation-delay:var(--delay,0ms)}
+  .entering:focus-within{animation:none}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
+<body>
 
-<body class="bg-bg text-text-primary font-body text-lg leading-relaxed antialiased">
-  <nav class="fixed top-0 inset-x-0 z-50 bg-bg/80 backdrop-blur-md border-b border-border">
-    <div class="max-w-7xl mx-auto px-8 flex items-center justify-between h-16">
-      <a href="#" class="font-mono text-base font-medium text-text-primary">veiled</a>
-      <div class="flex items-center gap-10">
-        <a href="#features"
-          class="hidden md:block text-sm text-text-secondary transition-colors duration-300 hover:text-text-primary">Features</a>
-        <a href="#how-it-works"
-          class="hidden md:block text-sm text-text-secondary transition-colors duration-300 hover:text-text-primary">How
-          It Works</a>
-        <a href="#commands"
-          class="hidden md:block text-sm text-text-secondary transition-colors duration-300 hover:text-text-primary">Commands</a>
-        <a href="#install"
-          class="text-xs font-medium py-2 px-5 border border-border rounded-full text-text-primary transition-all duration-300 hover:border-accent hover:bg-accent/8">Install</a>
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top"><i></i>veiled</a>
+    <ul>
+      <li class="wide"><a href="#features">Features</a></li>
+      <li class="wide"><a href="#commands">Commands</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a class="btn ghost" href="https://github.com/adeonir/veiled">GitHub<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:6px"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top">
+<section class="band">
+  <div class="wrap hero">
+    <div>
+      <span class="eyebrow">Free and open source</span>
+      <h1>Keep build folders out of Time Machine</h1>
+      <p class="lead">Veiled keeps <code>node_modules</code>, <code>target</code>, and other dependency and build folders out of your Time Machine backups, automatically, every day.</p>
+      <p class="lead">Your backups get smaller and finish faster, and your backup disk stops filling up with files you can rebuild.</p>
+      <div class="cta">
+        <a class="btn" href="#install"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="margin-right:8px"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.75 2.28-1.6 2.78-.41 6.89 1.15 9.14.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.24-.02 2.02-1.12 2.77-2.23.88-1.28 1.24-2.52 1.26-2.59-.03-.01-2.41-.93-2.43-3.66zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z"/></svg>Install for Mac</a>
+        <button class="btn ghost copy-btn" type="button" data-text="brew install adeonir/tap/veiled &amp;&amp; veiled start"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>Copy brew command</span></button>
       </div>
     </div>
-  </nav>
-
-  <main>
-    <section class="pt-28 md:pt-40 pb-16 md:pb-24 text-center relative overflow-hidden">
-      <div
-        class="absolute -top-1/5 left-1/2 -translate-x-1/2 size-200 bg-radial from-accent/15 to-transparent to-70% pointer-events-none">
-      </div>
-      <div class="max-w-7xl mx-auto px-8">
-        <div
-          class="inline-flex items-center gap-2 py-1.5 px-4 bg-accent/8 border border-accent/20 rounded-full text-xs text-accent-light mb-8 fade-in">
-          <span class="size-1.5 rounded-full bg-accent animate-pulse"></span>
-          Built with Rust. Open source.
-        </div>
-        <h1
-          class="font-heading text-5xl md:text-7xl font-bold leading-none max-w-3xl mx-auto mb-12 fade-in">
-          Clean Time Machine Backups,
-          <span
-            class="text-accent-light">Effortlessly</span>
-        </h1>
-        <p class="text-lg text-text-secondary max-w-xl mx-auto mb-16 leading-relaxed fade-in">
-          Veiled automatically excludes development artifacts from Time
-          Machine. It scans your projects, identifies build directories and
-          dependencies, and keeps exclusions updated with a daily daemon.
-        </p>
-        <div
-          class="max-w-2xl mx-auto mb-16 bg-bg-paper border border-border rounded-xl overflow-hidden text-left fade-in">
-          <div class="flex items-center gap-1.5 px-4 py-3 border-b border-border">
-            <span class="size-2.5 rounded-full bg-border"></span>
-            <span class="size-2.5 rounded-full bg-border"></span>
-            <span class="size-2.5 rounded-full bg-border"></span>
-          </div>
-          <div class="px-6 py-5 font-mono text-sm leading-loose text-text-secondary">
-            <div class="text-text-primary">
-              <span class="text-accent">$ </span>brew install
-              adeonir/tap/veiled
-            </div>
-            <div class="text-text-primary">
-              <span class="text-accent">$ </span>veiled start
-            </div>
-            <div>Daemon activated. Running initial scan...</div>
-            <div>Scanned 47 projects in ~/Developer</div>
-            <div>
-              Excluded 312 directories (<span class="text-accent-light">18.4 GB saved</span>)
-            </div>
-          </div>
-        </div>
-        <div class="flex flex-col items-center md:flex-row md:justify-center gap-8 fade-in">
-          <div
-            class="w-full max-w-xs md:w-auto md:max-w-none py-6 px-10 bg-bg-paper border border-border rounded-xl text-center transition-all duration-300 hover:border-border-hover">
-            <span class="font-heading text-3xl font-bold block">~600 KB</span>
-            <span class="text-sm text-text-secondary">Binary size</span>
-          </div>
-          <div
-            class="w-full max-w-xs md:w-auto md:max-w-none py-6 px-10 bg-bg-paper border border-border rounded-xl text-center transition-all duration-300 hover:border-border-hover">
-            <span class="font-heading text-3xl font-bold block">7+</span>
-            <span class="text-sm text-text-secondary">Stacks supported</span>
-          </div>
-          <div
-            class="w-full max-w-xs md:w-auto md:max-w-none py-6 px-10 bg-bg-paper border border-border rounded-xl text-center transition-all duration-300 hover:border-border-hover">
-            <span class="font-heading text-3xl font-bold block">0</span>
-            <span class="text-sm text-text-secondary">Dependencies</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-16 md:py-24" id="features">
-      <div class="max-w-7xl mx-auto px-8">
-        <div class="text-center mb-16 fade-in">
-          <h2 class="font-heading text-4xl md:text-5xl font-bold mb-3">
-            Everything You Need, Nothing You Don't
-          </h2>
-          <p class="text-text-secondary text-lg mt-8">
-            One binary. Zero configuration. Every stack.
-          </p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="scan-search" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Smart Detection
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              Three layers: .gitignore rules per repository, built-in list
-              covering 7+ ecosystems, and your own custom exclusions.
-            </p>
-          </div>
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="clock" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Set and Forget
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              A native launchd daemon runs daily at 3 AM. New projects are
-              covered automatically without manual intervention.
-            </p>
-          </div>
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="layers" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Multi-Stack
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              JavaScript, Python, Rust, Go, Swift, Java, PHP. Every major
-              ecosystem's build artifacts and dependencies are covered.
-            </p>
-          </div>
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="refresh-cw" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Auto-Update
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              Checks GitHub Releases on each run. Downloads, verifies SHA-256
-              checksum, and replaces the binary atomically.
-            </p>
-          </div>
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="shield-check" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Backup-Safe
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              Only affects future backups. Existing Time Machine snapshots are
-              never touched. Veiled manages its own exclusions separately from
-              yours.
-            </p>
-          </div>
-          <div
-            class="p-8 bg-bg-paper border border-border rounded-2xl transition-all duration-300 hover:border-border-hover fade-in">
-            <i data-lucide="undo-2" class="size-8 text-accent-light mb-5"></i>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">
-              Fully Reversible
-            </h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              One command removes all managed exclusions and restores your
-              system to its original state. No leftovers.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-16 md:py-24 bg-bg-paper" id="how-it-works">
-      <div class="max-w-7xl mx-auto px-8">
-        <div class="text-center mb-16 fade-in">
-          <h2 class="font-heading text-4xl md:text-5xl font-bold mb-3">
-            How It Works
-          </h2>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div class="relative p-8 bg-bg border border-border rounded-2xl fade-in">
-            <div
-              class="font-heading text-lg font-semibold text-accent bg-accent/10 size-10 flex items-center justify-center rounded-lg mb-5">
-              01
-            </div>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">Install</h3>
-            <p class="text-text-secondary text-base leading-relaxed mb-4">
-              One Homebrew command. A single ~600 KB native binary with zero
-              runtime dependencies.
-            </p>
-            <code
-              class="font-mono text-sm text-accent-light bg-accent/8 py-1 px-2.5 rounded-sm">brew install adeonir/tap/veiled</code>
-          </div>
-          <div class="relative p-8 bg-bg border border-border rounded-2xl fade-in">
-            <div
-              class="font-heading text-lg font-semibold text-accent bg-accent/10 size-10 flex items-center justify-center rounded-lg mb-5">
-              02
-            </div>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">Start</h3>
-            <p class="text-text-secondary text-base leading-relaxed mb-4">
-              Activate the launchd daemon. Veiled runs an initial scan and
-              registers itself to run daily.
-            </p>
-            <code
-              class="font-mono text-sm text-accent-light bg-accent/8 py-1 px-2.5 rounded-sm">veiled start</code>
-          </div>
-          <div class="relative p-8 bg-bg border border-border rounded-2xl fade-in">
-            <div
-              class="font-heading text-lg font-semibold text-accent bg-accent/10 size-10 flex items-center justify-center rounded-lg mb-5">
-              03
-            </div>
-            <h3 class="font-heading text-xl font-semibold mb-2.5">Forget</h3>
-            <p class="text-text-secondary text-base leading-relaxed">
-              That's it. Veiled scans your projects every day, excludes new
-              artifacts, and updates itself in the background.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-16 md:py-24" id="commands">
-      <div class="max-w-7xl mx-auto px-8">
-        <div class="text-center mb-16 fade-in">
-          <h2 class="font-heading text-4xl md:text-5xl font-bold mb-3">
-            Full Control When You Need It
-          </h2>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 fade-in">
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled start / stop</code><span
-              class="text-sm text-text-secondary">Control the daemon</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled run</code><span
-              class="text-sm text-text-secondary">Manual scan and exclude</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled status</code><span
-              class="text-sm text-text-secondary">Daemon state and stats</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled list</code><span
-              class="text-sm text-text-secondary">Show managed exclusions</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled add &lt;path&gt;</code><span
-              class="text-sm text-text-secondary">Custom exclusion</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled remove &lt;path&gt;</code><span
-              class="text-sm text-text-secondary">Restore a directory</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled reset</code><span
-              class="text-sm text-text-secondary">Remove all exclusions</span>
-          </div>
-          <div
-            class="flex justify-between items-center py-4 px-6 bg-bg-paper border border-border rounded-xl transition-all duration-300 hover:border-border-hover hover:translate-x-1">
-            <code class="font-mono text-sm text-accent-light">veiled update</code><span
-              class="text-sm text-text-secondary">Update to latest version</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="py-16 md:py-24 text-center relative overflow-hidden" id="install">
-      <div
-        class="absolute bottom-0 left-1/2 -translate-x-1/2 w-150 h-100 bg-radial from-accent/15 to-transparent to-70% pointer-events-none">
-      </div>
-      <div class="max-w-7xl mx-auto px-8">
-        <h2 class="font-heading text-4xl md:text-5xl font-bold mb-3 relative fade-in">
-          Ready to Clean Up Your Backups?
-        </h2>
-        <p class="text-text-secondary mb-10 relative fade-in mt-8">
-          Install veiled in under a minute. No configuration needed.
-        </p>
-        <div
-          class="inline-flex items-center gap-4 font-mono text-base bg-bg-paper border border-border py-4 pl-8 pr-5 rounded-xl text-text-primary mb-5 relative fade-in">
-          <span class="text-accent-light">brew install adeonir/tap/veiled && veiled start</span>
-          <button
-            class="copy-btn flex items-center justify-center size-9 bg-transparent border border-border rounded-lg text-text-secondary cursor-pointer transition-all duration-300 shrink-0 hover:border-accent hover:text-accent-light hover:bg-accent/8"
-            data-copy="brew install adeonir/tap/veiled && veiled start" aria-label="Copy to clipboard">
-            <i data-lucide="copy" class="size-4"></i>
-          </button>
-        </div>
-        <p class="text-xs text-text-secondary relative fade-in">
-          Requires macOS 12+ and Full Disk Access for Terminal.
-        </p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="py-12 border-t border-border">
-    <div class="max-w-7xl mx-auto px-8 flex flex-col items-center gap-4 md:flex-row md:justify-between">
-      <span class="font-mono text-base font-medium text-text-primary">veiled</span>
-      <div class="flex items-center gap-8">
-        <a href="https://github.com/adeonir/veiled" target="_blank" rel="noopener noreferrer"
-          class="text-sm text-text-secondary transition-colors duration-300 hover:text-text-primary">GitHub</a>
-        <a href="https://github.com/adeonir/veiled/releases" target="_blank" rel="noopener noreferrer"
-          class="text-sm text-text-secondary transition-colors duration-300 hover:text-text-primary">Releases</a>
-      </div>
+    <div class="tree" aria-label="Example of a home folder scanned by Veiled">
+      <header><b>~</b><span>veiled run --dry-run</span></header>
+      <div class="rows" id="tree"></div>
+      <footer>
+        <div class="key"><span class="kv">Veiled</span><span class="kk">Kept</span><span class="ks">Not scanned</span></div>
+        <span>Example scan</span>
+      </footer>
     </div>
-  </footer>
+  </div>
+</section>
 
-  <script>
-    lucide.createIcons();
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>What Veiled does for you</h2>
+    <div class="feats">
+      <div class="feat big"><div class="viz"><svg class="ill" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="64" class="ln" stroke-width="10" fill="none"/><path d="M80 16 A64 64 0 1 1 79.9 16" class="ac" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="8 14"/><line x1="80" y1="80" x2="80" y2="42" class="ac" stroke-width="8" stroke-linecap="round"/><line x1="80" y1="80" x2="112" y2="80" class="ac" stroke-width="8" stroke-linecap="round"/><circle cx="80" cy="80" r="8" class="af"/></svg></div><h3>Runs on its own</h3><p>Set it up once. Veiled runs every day in the background, so you never have to remember it.</p></div>
+      <div class="feat big"><div class="viz size"><div class="bar"><span class="keep">Your files</span><span class="gone">Dependencies and builds</span></div><div class="legend"><span class="lk">Backed up</span><span class="lg">Left out</span></div></div><h3>Smaller, faster backups</h3><p>Gigabytes of dependencies and build output stop being copied on every backup.</p></div>
+      <div class="feat"><div class="viz"><svg class="ill" viewBox="0 0 120 120" aria-hidden="true"><path d="M60 8 104 24v32c0 28-19 47-44 56C35 103 16 84 16 56V24Z" class="af"/><path d="M38 50h16l6 7h22v27H38Z" class="if"/></svg></div><h3>Safe by default</h3><p>Only excludes what it is sure about. Your files, personal folders, and snapshots stay untouched.</p></div>
+      <div class="feat"><div class="viz"><svg class="ill" viewBox="0 0 160 110" aria-hidden="true"><rect x="0" y="88" width="160" height="22" rx="6" class="af" opacity="1"/><rect x="12" y="62" width="136" height="22" rx="6" class="af" opacity="0.8"/><rect x="24" y="36" width="112" height="22" rx="6" class="af" opacity="0.6"/><rect x="36" y="10" width="88" height="22" rx="6" class="af" opacity="0.4"/></svg></div><h3>Knows your stack</h3><p>Node, Python, Rust, Go, Swift, Java and more, plus whatever your <code>.gitignore</code> already ignores.</p></div>
+      <div class="feat"><div class="viz"><svg class="ill" viewBox="0 0 120 120" aria-hidden="true"><path d="M8 30a8 8 0 0 1 8-8h30l12 12h46a8 8 0 0 1 8 8v54a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8Z" class="af"/><path d="M56 58h34l12 14-12 14H56Z" class="if"/><circle cx="68" cy="72" r="5" class="af"/></svg></div><h3>Your own rules</h3><p>Add a custom folder name or a specific path, and Veiled keeps it out of every backup too.</p></div>
+      <div class="feat"><div class="viz"><svg class="ill" viewBox="0 0 120 120" aria-hidden="true"><path d="M4 60C20 32 40 20 60 20s40 12 56 40c-16 28-36 40-56 40S20 88 4 60Z" class="af"/><circle cx="60" cy="60" r="24" class="if"/><circle cx="60" cy="60" r="12" class="af"/></svg></div><h3>Preview first</h3><p>See what would change before anything changes.</p></div>
+      <div class="feat"><div class="viz"><svg class="ill" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" class="ac" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3v5h5" class="ac" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>Easy to undo</h3><p>One command puts everything back in the backup.</p></div>
+    </div>
+  </div>
+</section>
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry, i) => {
-          if (entry.isIntersecting) {
-            setTimeout(() => entry.target.classList.add("visible"), i * 80);
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.1 },
-    );
-    document
-      .querySelectorAll(".fade-in")
-      .forEach((el) => observer.observe(el));
+<section class="band alt" id="commands">
+  <div class="wrap">
+    <h2>Commands</h2>
+    <p class="lead" style="margin-top:16px">Run <code>veiled start</code> once. From then on, Veiled checks your home folder every day at 3 AM and keeps itself up to date.</p>
+    <div class="cmdgrid">
+      <div class="term" aria-label="Example terminal session">
+        <header><i></i><i></i><i></i><span>zsh</span></header>
+        <pre class="out typer"><span class="ghost" id="tghost"></span><span class="live" id="tlive"></span></pre>
+        <footer>Example output</footer>
+      </div>
+      <div class="cmds" id="cmds"></div>
+    </div>
+    <p class="more">All commands and options are in the <a href="https://github.com/adeonir/veiled#usage">README</a>.</p>
+  </div>
+</section>
 
-    document
-      .querySelector(".copy-btn")
-      .addEventListener("click", function () {
-        const text = this.dataset.copy;
-        navigator.clipboard.writeText(text).then(() => {
-          const icon = this.querySelector("svg");
-          const original = icon.outerHTML;
-          icon.outerHTML = '<i data-lucide="check" class="size-4"></i>';
-          lucide.createIcons({ nodes: [this] });
-          setTimeout(() => {
-            this.querySelector("svg").outerHTML = original;
-          }, 1500);
-        });
-      });
-  </script>
+<section class="band" id="rules">
+  <div class="wrap">
+    <h2>Generic names and the files that confirm them</h2>
+    <p class="lead" style="margin-top:16px">Any one sibling in the same parent folder is enough. A <code>*</code> matches any name.</p>
+    <div class="filter">
+      <input id="q" type="search" placeholder="Filter by folder or file" aria-label="Filter rules">
+      <span id="count"></span>
+    </div>
+    <div class="rules" id="rulelist"></div>
+  </div>
+</section>
+
+<section class="band install" id="install">
+  <div class="wrap">
+    <div>
+      <h2>Install in one line</h2>
+      <p>No configuration needed.</p>
+    </div>
+    <div>
+      <div class="line"><code id="cmdline">brew install adeonir/tap/veiled &amp;&amp; veiled start</code><button class="copy" type="button" data-copy="cmdline">Copy</button></div>
+      <p class="req">Requires macOS 12 or later.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="links" style="align-items:center;column-gap:10px">
+      <span class="logo"><i></i>veiled</span>
+      <span>by <a href="https://adeonir.dev" style="text-decoration:underline;text-underline-offset:3px">Adeonir Kohl</a></span>
+    </div>
+    <div class="links">
+      <a href="https://github.com/adeonir/veiled">GitHub</a>
+      <a href="https://github.com/adeonir/veiled/releases">Releases</a>
+      <a href="https://github.com/adeonir/veiled/blob/main/LICENSE">MIT License</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+{
+const tree=[
+  [0,".nvm","s","hidden folder"],
+  [0,"Library","s","ignored"],
+  [0,"Developer/","",""],
+  [1,"api/","","","Cargo.toml"],
+  [2,"src","k","source"],
+  [2,"target","v","Cargo.toml"],
+  [1,"web/","","","package.json"],
+  [2,"node_modules","v","by name"],
+  [2,"dist","v","package.json"],
+  [2,"playwright-report","v","gitignored"],
+  [1,"tools/","","","go.mod"],
+  [2,"vendor","v","go.mod"],
+  [0,"Documents/","",""],
+  [1,"thesis/","",""],
+  [2,"build","k","no confirming file"],
+  [2,"tmp","k","not on the list"],
+  [0,"Music","s","ignored"]
+];
+const label={v:"veiled · ",k:"kept · ",s:"skipped · "};
+document.getElementById("tree").innerHTML=tree.map(([d,n,c,t,sib])=>
+  `<div class="row ${c}"><span class="n" style="padding-left:${d*1.4}em">${n}${sib?`<span class="sib">${sib}</span>`:""}</span><span class="t">${c?label[c]+t:""}</span></div>`).join("");
+const rules=[
+  ["dist","setup.py, package.json"],["build","pubspec.yaml, build.gradle, build.gradle.kts, setup.py"],
+  ["out","package.json"],["coverage","package.json"],["vendor","go.mod, composer.json, Gemfile"],
+  ["target","deps.edn, project.clj, pom.xml, Cargo.toml, build.sbt, plugins.sbt"],
+  ["venv","pyproject.toml, requirements.txt"],["bin","*.csproj, *.fsproj"],["obj","*.csproj, *.fsproj"],
+  [".cpcache","deps.edn"],[".shadow-cljs","shadow-cljs.edn"],[".dart_tool","pubspec.yaml"],[".packages","pubspec.yaml"],
+  ["_build","mix.exs, dune-project"],["deps","mix.exs"],["elm-stuff","elm.json"],[".godot","project.godot"],
+  [".stack-work","stack.yaml"],[".angular","angular.json"],[".svelte-kit","svelte.config.js"],[".yarn",".yarnrc.yml"],
+  ["bower_components","bower.json"],["cache","workspace.yml"],[".nox","noxfile.py"],[".tox","tox.ini"],
+  ["__pypackages__","pyproject.toml"],["renv","renv.lock"],["Carthage","Cartfile"],["DerivedData","*.xcodeproj"],
+  [".terraform",".terraform.lock.hcl"],[".terraform.d",".terraformrc"],[".terragrunt-cache","terragrunt.hcl"],
+  ["cdk.out","cdk.json"],[".direnv",".envrc"],[".vagrant","Vagrantfile"],[".zig-cache","build.zig"],["zig-out","build.zig"]
+];
+const list=document.getElementById("rulelist"),count=document.getElementById("count");
+const draw=q=>{
+  const s=q.trim().toLowerCase();
+  const hit=rules.filter(([n,f])=>!s||n.toLowerCase().includes(s)||f.toLowerCase().includes(s));
+  list.innerHTML=hit.map(([n,f])=>`<div class="rule"><span class="n">${n}</span><span class="s">${f}</span></div>`).join("");
+  count.textContent=`${hit.length} of ${rules.length} names`;
+};
+draw("");
+document.getElementById("q").addEventListener("input",e=>draw(e.target.value));
+
+const cmds=[
+  ["veiled start","Turn on the daily scan."],
+  ["veiled run --dry-run","See what would change, without changing anything."],
+  ["veiled status","Check that everything is running and how much space you saved."],
+  ["veiled add <path>","Keep any folder out of the backup."],
+  ["veiled reset","Put everything back in the backup."]
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("cmds").innerHTML=cmds.map(([c,d])=>`<div class="cmd"><code>${esc(c)}</code><p>${d}</p></div>`).join("");
+
+const session=[
+  ["veiled start",'<span class="g">Daemon activated.</span>'],
+  ["veiled run --dry-run",'<b>Would exclude:</b>\n  /Users/you/Developer/web/node_modules\n  /Users/you/Developer/api/target'],
+  ["veiled status",'<b>Plist:</b> <span class="g">installed</span>\n<b>Daemon:</b> <span class="g">loaded</span>\n<b>Binary:</b> <span class="g">found</span> /opt/homebrew/bin/veiled\n<b>Config:</b> <span class="g">valid</span>\n<b>42</b> paths are excluded by veiled (12.3 GB saved)'],
+  ["veiled add ~/Videos/renders",'<b>Added:</b> /Users/you/Videos/renders'],
+  ["veiled reset",'Remove 43 exclusions? [y/N] y\n<b>Removed:</b> 43 exclusions']
+];
+const prompt=c=>`<span class="p">$</span> <span class="c">${esc(c)}</span>`;
+const ghost=document.getElementById("tghost"),live=document.getElementById("tlive");
+const tallest=session.reduce((a,b)=>b[1].split("\n").length>a[1].split("\n").length?b:a);
+ghost.innerHTML=prompt(tallest[0])+"\n"+tallest[1]+"\n";
+const items=[...document.querySelectorAll("#cmds .cmd")];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const play=async()=>{
+  for(let i=0;;i=(i+1)%session.length){
+    const [c,o]=session[i];
+    items.forEach((el,j)=>el.classList.toggle("on",j===i));
+    for(let k=0;k<=c.length;k++){
+      live.innerHTML=prompt(c.slice(0,k))+'<span class="cur"></span>';
+      await wait(45);
+    }
+    await wait(250);
+    live.innerHTML=prompt(c)+"\n"+o+"\n"+'<span class="p">$</span> <span class="cur"></span>';
+    await wait(2600);
+  }
+};
+play();
+
+const copy=(b,text)=>{
+  const t=b.querySelector("span")||b;
+  const label=b.dataset.label||(b.dataset.label=t.textContent);
+  navigator.clipboard.writeText(text).then(()=>{t.textContent="Copied";setTimeout(()=>t.textContent=label,1500)}).catch(()=>{t.textContent="Select and copy";});
+};
+document.querySelectorAll(".copy").forEach(b=>b.addEventListener("click",()=>copy(b,document.getElementById(b.dataset.copy).textContent)));
+document.querySelectorAll(".copy-btn").forEach(b=>b.addEventListener("click",()=>copy(b,b.dataset.text)));
+}
+
+if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+  function stagger(section, selector) {
+    let nextStart = 0;
+    const observer = new IntersectionObserver(entries => {
+      const now = performance.now();
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        observer.unobserve(element);
+        nextStart = Math.max(now, nextStart);
+        const cardDelay = element.matches(".feat") ? 100 : 0;
+        element.style.setProperty("--delay", (nextStart - now + cardDelay) + "ms");
+        element.classList.replace("waiting", "entering");
+        nextStart += 100;
+      }
+    });
+    document.querySelector(section).querySelectorAll(selector).forEach(element => {
+      element.classList.add("waiting");
+      observer.observe(element);
+    });
+  }
+
+  stagger("#features", "h2, .feat");
+  stagger("#commands", "h2, .lead, .term, .cmd, .more");
+  stagger("#rules", "h2, .lead, .filter, #rulelist");
+  stagger("#install", "h2, p, .line");
+}
+</script>
 </body>
-
 </html>
