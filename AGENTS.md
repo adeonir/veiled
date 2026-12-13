@@ -1,12 +1,14 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents when working with code in this repository.
 
 ## Project
 
 Veiled CLI is a macOS CLI that automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups using `tmutil`. It scans the home folder by default, identifies ignorable paths via `.gitignore`, built-in rules, and custom rules, and runs as a daily `launchd` daemon.
 
 ## Commands
+
+The Rust crate lives in `rust/`; run the `cargo` commands from that folder. The Swift package (`Package.swift`, `Sources/`, `Tests/`) is at the repository root.
 
 ```bash
 cargo build                    # Debug build
@@ -15,6 +17,7 @@ cargo test                     # Run all tests (unit + integration)
 cargo test help_displays       # Run a single test by name
 cargo fmt -- --check           # Check formatting
 cargo clippy --all-targets -- -D warnings    # Lint with pedantic clippy (warnings are errors)
+swift test                     # Swift package tests (from the repository root)
 ```
 
 Pre-commit hooks (via lefthook) run fmt, clippy, and tests in parallel on every commit.
@@ -22,7 +25,7 @@ Pre-commit hooks (via lefthook) run fmt, clippy, and tests in parallel on every 
 ## Architecture
 
 ```
-src/
+rust/src/
   main.rs          # Entrypoint: parses CLI args, sets up OnceLock<bool> verbose global, dispatches to command modules
   cli.rs           # clap derive structs: Cli (Parser with global --verbose flag) and Commands (Subcommand enum)
   builtins.rs      # Known artifact directory names with the sibling files that confirm each one; merges custom rules
@@ -44,7 +47,7 @@ src/
     start.rs        # Activate the launchd daemon (runs initial scan only if registry is empty)
     stop.rs         # Deactivate daemon and remove the launch agent plist
     update.rs       # Check for updates, install the latest version, and restart/activate the daemon
-tests/
+rust/tests/
   cli.rs           # Integration tests using assert_cmd + predicates (runs the compiled binary)
 ```
 
@@ -66,15 +69,16 @@ Home protections: hidden directories directly under the home folder are skipped 
 
 `status` shows whether the plist is installed; if so, whether `launchd` has the daemon loaded and the target binary exists; and whether the config is valid. It exits successfully when it finds problems, and does not migrate.
 
-Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `registry.json` (managed exclusions, cached saved bytes, and last update check timestamp). Both Config and Registry use exclusive file locking and a `load_from`/`save_to` pattern that accepts a `&Path` argument, allowing unit tests to use `tempfile::TempDir` instead of touching the real config directory. Integration tests in `tests/cli.rs` use `assert_cmd` with `cargo_bin_cmd!("veiled")` to run the compiled binary.
+Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `registry.json` (managed exclusions, cached saved bytes, and last update check timestamp). Both Config and Registry use exclusive file locking and a `load_from`/`save_to` pattern that accepts a `&Path` argument, allowing unit tests to use `tempfile::TempDir` instead of touching the real config directory. Integration tests in `rust/tests/cli.rs` use `assert_cmd` with `cargo_bin_cmd!("veiled")` to run the compiled binary.
 
 ## Quality Gates
 
-All three must pass before any change is considered complete:
+All four must pass before any change is considered complete:
 
-1. `cargo fmt -- --check`
-2. `cargo clippy --all-targets -- -D warnings`
-3. `cargo test`
+1. `cargo fmt -- --check` (in `rust/`)
+2. `cargo clippy --all-targets -- -D warnings` (in `rust/`)
+3. `cargo test` (in `rust/`)
+4. `swift test` (at the repository root)
 
 ## Workflow
 
@@ -87,12 +91,20 @@ All three must pass before any change is considered complete:
 - Rust edition 2024, rustfmt edition 2024
 - Clippy pedantic lints enabled (`[lints.clippy]` in Cargo.toml)
 - Release profile: `strip = true`, `lto = true`
-- Indentation: 4 spaces for Rust, 2 spaces for everything else (see .editorconfig)
+- Indentation: 4 spaces for Rust and Swift, 2 spaces for everything else (see .editorconfig)
 - Terminal output: `console` crate for colors, `indicatif` for spinners
 - HTTP requests: `ureq` crate for GitHub API calls (updater)
 - File locking: `fs2` crate for exclusive flock on registry
 - Checksums: `sha2` crate for SHA-256 binary validation
 - Extended attributes: `xattr` crate for Time Machine exclusion management
+
+## Rules
+
+Read the matching file under `.agents/rules/` before starting the work it covers:
+
+| When | Read |
+|---|---|
+| Adding or moving Swift files, or adding a Swift target | `.agents/rules/project-structure.md` |
 
 ## Issue tracker
 

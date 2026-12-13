@@ -20,15 +20,17 @@ jobs:
           targets: x86_64-apple-darwin
 
       - name: Build arm64
+        working-directory: rust
         run: cargo build --release
 
       - name: Build x64
+        working-directory: rust
         run: cargo build --release --target x86_64-apple-darwin
 
       - name: Prepare binaries
         run: |
-          cp target/release/veiled veiled-macos-arm64
-          cp target/x86_64-apple-darwin/release/veiled veiled-macos-x64
+          cp rust/target/release/veiled veiled-macos-arm64
+          cp rust/target/x86_64-apple-darwin/release/veiled veiled-macos-x64
 
       - name: Compute checksums
         id: hashes
