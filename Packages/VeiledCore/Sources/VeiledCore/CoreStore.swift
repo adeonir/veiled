@@ -112,7 +112,11 @@ public struct CoreStore: Sendable {
     /// Loads the registry. On the first run it imports the legacy `registry.json` into the
     /// core file. A missing or empty legacy file gives an empty registry.
     public func loadRegistry() throws -> Registry {
-        if let registry = try existingRegistry() { return registry }
+        do {
+            if let registry = try existingRegistry() { return registry }
+        } catch is CorruptRegistry {
+            return try locked { try existingOrRecoveredRegistry() ?? Registry() }
+        }
         guard legacyRegistry() != nil else { return Registry() }
         return try locked {
             if let registry = try existingRegistry() { return registry }
@@ -130,15 +134,71 @@ public struct CoreStore: Sendable {
     /// Reads the registry, applies `body`, and writes the result, all under the exclusive lock.
     public func updateRegistry(_ body: (inout Registry) throws -> Void) throws {
         try locked {
-            var registry = try existingRegistry() ?? importedRegistry()
+            var registry = try existingOrRecoveredRegistry() ?? importedRegistry()
             try body(&registry)
             try saveRegistryUnlocked(registry)
         }
     }
 
+    /// Marks a core registry file that cannot be parsed.
+    private struct CorruptRegistry: Error {}
+
     private func existingRegistry() throws -> Registry? {
-        guard let text = try read(coreRegistryURL) else { return nil }
-        return try wrap(coreRegistryURL) { try Registry(table: Self.table(json: text)) }
+        guard fileManager.fileExists(atPath: coreRegistryURL.path) else { return nil }
+        let data = try Data(contentsOf: coreRegistryURL)
+        guard let text = String(data: data, encoding: .utf8),
+              let registry = try? Registry(table: Self.table(json: text)) else { throw CorruptRegistry() }
+        return registry
+    }
+
+    /// Under the lock: the registry, or when the file is corrupt, the registry rebuilt from the xattrs.
+    private func existingOrRecoveredRegistry() throws -> Registry? {
+        do { return try existingRegistry() } catch is CorruptRegistry { return try recoverRegistry() }
+    }
+
+    /// Copies the corrupt file unchanged to `diagnostics`, then rebuilds the registry from the
+    /// exclusion xattrs of the paths it can still name: those the corrupt file still shows as
+    /// complete strings and those in the legacy `registry.json`. Fails, leaving the file in
+    /// place, when the copy cannot be made.
+    private func recoverRegistry() throws -> Registry {
+        let folder = directory.appendingPathComponent("diagnostics")
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "registry-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json"
+        try fileManager.copyItem(at: coreRegistryURL, to: folder.appendingPathComponent(name))
+
+        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
+        if let legacy = try? importedRegistry() { candidates += legacy.paths }
+        var seen = Set<String>()
+        let registry = Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
+        try saveRegistryUnlocked(registry)
+        return registry
+    }
+
+    /// The absolute paths among the complete JSON strings of a damaged file, in order.
+    private func salvagedPaths(from data: Data) -> [String] {
+        let text = String(decoding: data, as: UTF8.self)
+        guard let pattern = try? NSRegularExpression(pattern: #""(?:[^"\\]|\\.)*""#) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        return pattern.matches(in: text, range: range).compactMap { match in
+            guard let literal = Range(match.range, in: text),
+                  let decoded = try? JSONDecoder().decode(String.self, from: Data(text[literal].utf8)),
+                  decoded.hasPrefix("/") else { return nil }
+            return decoded
+        }
+    }
+
+    /// Excludes each path from Time Machine and registers the ones that succeed, returning one
+    /// result per path in the order received. A corrupt registry is reconciled with the xattrs
+    /// first, so nothing is applied when that fails.
+    public func exclude(_ paths: [String]) throws -> [Result<Void, any Error>] {
+        var results: [Result<Void, any Error>] = []
+        try updateRegistry { registry in
+            results = TimeMachine.add(paths)
+            for (path, result) in zip(paths, results) {
+                if case .success = result, !registry.paths.contains(path) { registry.paths.append(path) }
+            }
+        }
+        return results
     }
 
     private func legacyRegistry() -> (url: URL, text: String)? {
