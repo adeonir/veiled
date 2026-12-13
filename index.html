@@ -14,19 +14,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#110f18);
---band:light-dark(#efeaf9,#1a1724);
---card:light-dark(#ffffff,#1f1b2b);
---ink:light-dark(#15121d,#ece9f4);
---mute:light-dark(#5b5668,#a39fb3);
---line:light-dark(#dcd5ea,#2e2940);
---acc:light-dark(#6d28d9,#a78bfa);
---acc-ink:light-dark(#ffffff,#15121d);
---veil:light-dark(rgba(109,40,217,.13),rgba(167,139,250,.16));
---keep:light-dark(#0f7a4a,#5fd49a);
---skip:light-dark(#8a8598,#6f6a80)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;
+--bg:#110f18;
+--band:#1a1724;
+--card:#1f1b2b;
+--ink:#ece9f4;
+--mute:#a39fb3;
+--line:#2e2940;
+--acc:#a78bfa;
+--acc-ink:#15121d;
+--veil:rgba(167,139,250,.16);
+--keep:#5fd49a;
+--skip:#6f6a80}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:88px;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
@@ -41,7 +40,7 @@ code{font-size:.9em;overflow-wrap:anywhere}
 .band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 .alt{background:var(--band)}
-#commands{background:light-dark(#e3d9f7,#231c36)}
+#commands{background:#231c36}
 .lead{color:var(--mute);font-size:17px;max-width:62ch}
 
 nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-inline:max(5vw,16px)}
@@ -50,7 +49,8 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:7
 .logo i{width:22px;height:22px;border-radius:6px;background:repeating-linear-gradient(135deg,var(--acc) 0 3px,transparent 3px 6px);border:2px solid var(--acc)}
 nav ul{display:flex;align-items:center;gap:28px;list-style:none;margin:0;padding:0;font-size:15px}
 nav ul a{text-decoration:none;color:var(--mute)}
-nav ul a:hover{color:var(--ink)}
+nav ul a,footer.site a{transition:color 180ms ease}
+nav ul a:hover,footer.site a:hover{color:var(--acc)}
 nav ul a.ghost{color:var(--acc)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-weight:600;text-decoration:none;border:0;font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}
 .btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
@@ -166,6 +166,9 @@ pre.viz.mini{margin:0 0 22px;padding:12px 14px;border-radius:10px;background:#0d
 .line{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.22);border-radius:14px;padding:10px 10px 10px 20px}
 .line code{flex:1;font-size:15px;color:inherit}
 .line .copy{border-color:currentColor;color:inherit;min-height:44px}
+.btn,.line .copy,nav ul a.btn{transition:background-color 180ms ease,color 180ms ease}
+.btn:hover{background-color:color-mix(in srgb,var(--acc) 82%,white)}
+.btn.ghost:hover,.line .copy:hover{background-color:color-mix(in srgb,currentColor 10%,transparent)}
 .req{margin-top:12px;font-size:14px;opacity:.8}
 
 footer.site{padding:28px max(5vw,16px);background:hsl(255 38% 17%);color:#fff}
@@ -272,7 +275,10 @@ footer.site a{text-decoration:none}
 
 <footer class="site">
   <div class="wrap">
-    <span class="logo"><i></i>veiled</span>
+    <div class="links" style="align-items:center;column-gap:10px">
+      <span class="logo"><i></i>veiled</span>
+      <span>by <a href="https://adeonir.dev" style="text-decoration:underline;text-underline-offset:3px">Adeonir Kohl</a></span>
+    </div>
     <div class="links">
       <a href="https://github.com/adeonir/veiled">GitHub</a>
       <a href="https://github.com/adeonir/veiled/releases">Releases</a>
