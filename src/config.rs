@@ -364,12 +364,8 @@ fn indentation(prefix: &str, fallback: &str) -> String {
 /// comments of a removed item, so they are moved above `~`.
 fn replace_with_home(array: &mut Array, keep: &[&str]) {
     let keep: Vec<PathBuf> = keep.iter().map(|p| expand_tilde(p)).collect();
-    let first_prefix = array
-        .get(0)
-        .map(decor_prefix)
-        .unwrap_or_default()
-        .to_string();
-    let last_suffix = array.iter().last().map(decor_suffix).unwrap_or_default();
+    let first_prefix = array.get(0).map_or("", decor_prefix).to_string();
+    let last_suffix = array.iter().last().map_or("", decor_suffix);
     let closes_on_new_line = last_suffix.contains('\n');
 
     let mut comments = Vec::new();
