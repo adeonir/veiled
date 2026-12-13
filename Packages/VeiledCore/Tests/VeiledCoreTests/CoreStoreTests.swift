@@ -106,6 +106,17 @@ private struct Fixture {
         #expect(try f.store.loadRegistry() == Registry())
     }
 
+    @Test func emptyCoreConfigFallsBackToImportOrDefaults() throws {
+        let f = try Fixture()
+        try FileManager.default.createDirectory(at: f.directory.appendingPathComponent("core"), withIntermediateDirectories: true)
+        try f.put("core/config.json", " \n")
+        #expect(try f.store.loadConfig().version == nil)
+
+        try f.put("config.toml", "config_version = 2\nsearch_paths = [\"/a\"]")
+        #expect(try f.store.loadConfig().searchPaths == ["/a"])
+        #expect(!f.exists("config.toml"))
+    }
+
     @Test func importRemovesLegacyFiles() throws {
         let f = try Fixture()
         try f.put("config.toml", "search_paths = [\"~/Projects\", \"~/Developer\"]\nignore_paths = []\n")

@@ -61,7 +61,8 @@ public struct CoreStore: Sendable {
     }
 
     private func existingConfig() throws -> Config? {
-        guard let text = try read(coreConfigURL) else { return nil }
+        guard let text = try read(coreConfigURL),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return try wrap(coreConfigURL) { try RawConfig(table: Self.table(json: text)).resolved(home: home) }
     }
 
