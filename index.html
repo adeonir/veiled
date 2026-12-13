@@ -175,6 +175,20 @@ footer.site{padding:28px max(5vw,16px);background:hsl(255 38% 17%);color:#fff}
 footer.site .wrap{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;font-size:14px;color:hsl(255 85% 85%)}
 footer.site .links{display:flex;flex-wrap:wrap;gap:8px 24px}
 footer.site a{text-decoration:none}
+@keyframes enter{
+  from{opacity:0;transform:translateY(var(--distance,16px))}
+}
+@media(prefers-reduced-motion:no-preference){
+  .hero > :where(:first-child) > *,.hero > .tree,.entering{animation:enter 500ms cubic-bezier(.23,1,.32,1) backwards}
+  .hero h1{animation-delay:100ms}
+  .hero .lead{animation-delay:200ms}
+  .hero .lead + .lead{animation-delay:300ms}
+  .hero .cta{animation-delay:400ms}
+  .hero > .tree{animation-delay:500ms}
+  .waiting:not(:focus-within){opacity:0}
+  .entering{animation-delay:var(--delay,0ms)}
+  .entering:focus-within{animation:none}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -379,6 +393,34 @@ const copy=(b,text)=>{
 };
 document.querySelectorAll(".copy").forEach(b=>b.addEventListener("click",()=>copy(b,document.getElementById(b.dataset.copy).textContent)));
 document.querySelectorAll(".copy-btn").forEach(b=>b.addEventListener("click",()=>copy(b,b.dataset.text)));
+}
+
+if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+  function stagger(section, selector) {
+    let nextStart = 0;
+    const observer = new IntersectionObserver(entries => {
+      const now = performance.now();
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        observer.unobserve(element);
+        nextStart = Math.max(now, nextStart);
+        const cardDelay = element.matches(".feat") ? 100 : 0;
+        element.style.setProperty("--delay", (nextStart - now + cardDelay) + "ms");
+        element.classList.replace("waiting", "entering");
+        nextStart += 100;
+      }
+    });
+    document.querySelector(section).querySelectorAll(selector).forEach(element => {
+      element.classList.add("waiting");
+      observer.observe(element);
+    });
+  }
+
+  stagger("#features", "h2, .feat");
+  stagger("#commands", "h2, .lead, .term, .cmd, .more");
+  stagger("#rules", "h2, .lead, .filter, #rulelist");
+  stagger("#install", "h2, p, .line");
 }
 </script>
 </body>
