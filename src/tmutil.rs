@@ -32,18 +32,9 @@ pub fn remove_exclusion(path: &Path) -> Result<(), String> {
     }
 }
 
-pub fn remove_exclusions(paths: &[PathBuf]) -> Result<(), String> {
-    let mut errors = Vec::new();
-    for path in paths {
-        if let Err(e) = remove_exclusion(path) {
-            errors.push(e);
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+/// Removes every path, returning one result per path in the same order.
+pub fn remove_exclusions(paths: &[PathBuf]) -> Vec<Result<(), String>> {
+    paths.iter().map(|p| remove_exclusion(p)).collect()
 }
 
 pub fn are_excluded(paths: &[PathBuf]) -> Vec<bool> {
@@ -131,8 +122,9 @@ mod tests {
         let dir2 = tempfile::tempdir().unwrap();
 
         add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
-        remove_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
+        let results = remove_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
 
+        assert_eq!(results, vec![Ok(()), Ok(())]);
         assert!(!is_excluded(dir1.path()));
         assert!(!is_excluded(dir2.path()));
     }

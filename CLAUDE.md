@@ -31,7 +31,7 @@ src/
   registry.rs      # Tracks managed exclusions in ~/.config/veiled/registry.json (add/remove/list/contains) with exclusive file locking via LockedRegistry
   disksize.rs      # Parallel directory size calculation and human-readable formatting (KB/MB/GB)
   scanner.rs       # Scans search paths (git-ignored dirs + name search with sibling check + home protections) and finds exclusions to return to the backup
-  tmutil.rs        # Manages Time Machine exclusions via xattr (add/remove/check), with one result per path on batch add
+  tmutil.rs        # Manages Time Machine exclusions via xattr (add/remove/check), with one result per path on batch add and remove
   updater.rs       # GitHub Releases version check, binary download with SHA-256 checksum validation and atomic replacement
   commands/
     mod.rs          # Re-exports all command modules
