@@ -1,0 +1,79 @@
+import Foundation
+
+/// Keeps the registered exclusions honest: entries that no rule confirms return to the backup,
+/// and folders that lost the attribute get it again.
+public enum Reconfirmation {
+    public struct Outcome: Equatable, Sendable {
+        /// Paths returned to the backup and unregistered.
+        public var returned: [String] = []
+        /// Paths whose attribute was rewritten.
+        public var reapplied: [String] = []
+        /// One message per attribute change that failed; the entry stays registered.
+        public var failures: [String] = []
+    }
+
+    /// Returns unconfirmed entries to the backup, then re-applies the attribute to registered folders
+    /// that lost it. `home` is the folder whose `.gitignore` is not applied.
+    public static func run(registry: inout Registry, config: Config, home: String = NSHomeDirectory()) -> Outcome {
+        var outcome = Outcome()
+        for path in unconfirmed(registry.paths, config: config, home: home) {
+            do {
+                try TimeMachine.remove(path)
+                registry.paths.removeAll { $0 == path }
+                outcome.returned.append(path)
+            } catch {
+                outcome.failures.append("\(path): \(error.localizedDescription)")
+            }
+        }
+        let lost = registry.paths.filter { !TimeMachine.isExcluded($0) }
+        for (path, result) in zip(lost, TimeMachine.add(lost)) {
+            switch result {
+            case .success: outcome.reapplied.append(path)
+            case .failure(let error): outcome.failures.append("\(path): \(error.localizedDescription)")
+            }
+        }
+        return outcome
+    }
+
+    /// The registered paths the scan would no longer confirm: a name that needs a sibling, or `tmp`
+    /// and `.tmp`, with no sibling, no extra exclusion, and no git rule behind it. A path that cannot
+    /// be evaluated, including one whose repository git cannot read, is not listed.
+    static func unconfirmed(_ paths: [String], config: Config, home: String) -> [String] {
+        let extra = Set(config.extraExclusions)
+        var ignoredByRepository: [String: [String]?] = [:]
+        return paths.filter { path in
+            guard !extra.contains(path), lacksSibling(path, rules: config.rules) else { return false }
+            // The home repository's .gitignore is not applied, as in the scan.
+            guard let repository = nearestRepository(above: path), repository != home else { return true }
+            if ignoredByRepository[repository] == nil {
+                ignoredByRepository[repository] = .some(try? GitScanner.ignoredDirectories(in: repository))
+            }
+            guard let ignored = ignoredByRepository[repository] ?? nil else { return false }
+            return !ignored.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+    }
+
+    private static func nearestRepository(above path: String) -> String? {
+        var directory = (path as NSString).deletingLastPathComponent
+        while true {
+            if GitScanner.isRepository(directory) { return directory }
+            let parent = (directory as NSString).deletingLastPathComponent
+            if parent == directory { return nil }
+            directory = parent
+        }
+    }
+
+    private static func lacksSibling(_ path: String, rules: [Rule]) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        let parent = (path as NSString).deletingLastPathComponent
+        let siblings: [String]
+        switch Builtins.siblings(for: name, rules: rules) {
+        case let listed? where !listed.isEmpty: siblings = listed
+        case nil where name == "tmp" || name == ".tmp": siblings = []
+        default: return false
+        }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent) else { return false }
+        // No accepted sibling means nothing confirms, unlike an empty list in a rule.
+        return siblings.isEmpty || !siblings.contains { pattern in names.contains { ArtifactScanner.matches(pattern, $0) } }
+    }
+}
