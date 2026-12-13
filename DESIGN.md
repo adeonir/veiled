@@ -17,6 +17,7 @@ colors:
   error: "#ff3b30"
   on-error: "#ffffff"
   warning: "#ff9500"
+  separator-strong: "#d2d2d6"
 
 typography:
   title:
@@ -127,6 +128,27 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.full}"
     padding: "{spacing.xs}"
+  badge-neutral:
+    backgroundColor: "rgba(111, 106, 128, 0.16)"
+    rounded: "{rounded.full}"
+  search-field:
+    backgroundColor: "{colors.content}"
+    textColor: "{colors.text-muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    height: 28px
+  switch-on:
+    backgroundColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+    height: 22px
+  switch-off:
+    backgroundColor: "{colors.separator-strong}"
+    rounded: "{rounded.full}"
+    height: 22px
+  banner-warning:
+    backgroundColor: "{colors.content}"
+    textColor: "{colors.on-surface}"
+    rounded: "{rounded.md}"
   path:
     backgroundColor: "{colors.content}"
     textColor: "{colors.text-muted}"
@@ -181,6 +203,7 @@ The identity palette comes from the Veiled site and keeps the same value in ligh
 - **Veil Tint** (`primary-tint`): the violet at 16% opacity, for the selected sidebar row and for badges. It composites over the system surface, so it reads lighter in light mode and deeper in dark mode.
 - **Mint** (`success`): content kept in the backup and the success state. `#5fd49a`.
 - **Dusk Grey** (`inactive`): the remaining share of the backup meter and other neutral data that is neither excluded nor kept. `#6f6a80`.
+- **Dusk Hairline Strong** (`separator-strong`): the border of tables and fields and the off switch track, one step stronger than the hairline. Light `#d2d2d6`, dark `#48484c`.
 
 Depth in dark mode comes from the system: the window background goes lighter than the content background, the opposite of light mode, and the violet and mint stay the same value on both.
 
@@ -208,19 +231,26 @@ Corners follow three tiers. Controls, sidebar rows, and fields take 6px. Cards a
 - **sidebar**: the darker sidebar column at the window's leading edge, full height, with no border against the content column.
 - **card**: content background, 1px separator border, 10px corners; holds grouped rows split by dividers.
 - **text-secondary**: secondary label for captions and supporting values inside cards.
-- **button-primary**: violet fill with night ink text, 28px tall. Hover darkens the fill by 8% lightness; pressed darkens by 14%; focus uses the system focus ring tinted with the accent (3px outline, 3px offset); disabled drops to 40% opacity. One per view.
+- **button-primary**: violet fill with night ink text, 28px tall. Hover darkens the fill by 8% lightness; pressed darkens by 14%; focus uses the system focus ring tinted with the accent (3px outline, 3px offset); disabled drops to 40% opacity. One per view. The update check reuses it across its states: the initial label, a checking state that holds the button while the check runs, and an up-to-date state that reads in the disabled appearance.
 - **button-secondary**: content background, 1px separator border, system label text; hover and pressed follow the system push-button behavior.
 - **sidebar-item-selected**: veil tint behind the row; the row's SF Symbol takes the violet, the label stays system text.
 - **badge**: veil tint pill with caption text, for small status labels.
+- **badge-neutral**: dusk tint pill for the re-applied state. Light text is Dusk Grey darkened for contrast (`#4b4759`), dark text is the content tone (`#ececef`).
+- **search-field**: content background, 1px `separator-strong` border, 28px tall, 6px corners; a system magnifying glass at the leading edge in secondary label, placeholder in secondary label.
+- **switch-on, switch-off**: 36x22 pill track, 11px thumb. On takes the violet; the thumb is white in light and the content tone in dark. Off takes `separator-strong` with a light thumb. The transition is the system toggle's own.
+- **banner-warning**: content card with a 1px System Orange border, a warning SF Symbol, an emphasized headline with a caption under it, and one primary action button. Used for missing disk access, where the popover and the dashboard show it together.
 - **path**: SF Mono caption in secondary label color, truncating in the middle.
 - **meter-excluded**, **meter-kept**, **meter-other**: segments of one 6px bar with pill ends, in violet, mint, and dusk grey; a legend dot of the same color sits before each value.
 - **error-message**: caption text in system red under the field it concerns; the field border also turns system red.
 - **divider**: 1px separator hairline between rows and popover sections.
 
+The app menu is the system menu: body-size items with system icons, no custom styling; it carries the entry that opens the dashboard. The applied-scan result view repeats the preview's change groups and closes with a single primary action.
+
 ## Do's and Don'ts
 
 - Do resolve every background, text, and separator color from the macOS semantic colors, so the window changes with the appearance setting.
 - Don't paint a window, sidebar, or section in violet, or use the violet for body text and links; the accent marks actions and state only.
+- Don't paint attention or failure states in the accent; they use the system orange and red on a content card with a system-colored border.
 
 ## Motion
 
