@@ -12,7 +12,7 @@
 git clone https://github.com/adeonir/veiled.git
 cd veiled
 lefthook install
-cargo build
+cd rust && cargo build
 ```
 
 ## Contributing
@@ -24,6 +24,8 @@ cargo build
 5. Push to your fork and open a pull request against `main`
 
 ## Running
+
+The Rust crate lives in `rust/`; run the `cargo` commands below from that folder.
 
 ```bash
 cargo run -- <command>       # Run in debug mode

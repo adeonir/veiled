@@ -2,11 +2,14 @@ pre-commit:
   parallel: true
   jobs:
     - name: fmt
+      root: rust/
       glob: '*.rs'
       run: cargo fmt -- --check
     - name: clippy
+      root: rust/
       glob: '*.rs'
       run: cargo clippy --all-targets -- -D warnings
     - name: test
+      root: rust/
       glob: '*.rs'
       run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE cargo test --bin veiled

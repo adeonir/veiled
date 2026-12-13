@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "VeiledCore",
+    name: "Veiled",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "VeiledCore", targets: ["VeiledCore"]),

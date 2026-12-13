@@ -10,6 +10,10 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+defaults:
+  run:
+    working-directory: rust
+
 jobs:
   check:
     runs-on: macos-latest
@@ -19,6 +23,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
 
       - name: Check formatting
         run: cargo fmt -- --check
