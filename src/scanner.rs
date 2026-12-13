@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -7,7 +7,7 @@ use std::thread;
 use console::style;
 
 use crate::builtins;
-use crate::config::Config;
+use crate::config::{Config, Rule};
 use crate::verbose;
 
 pub fn scan(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
@@ -24,10 +24,14 @@ pub fn scan(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
 }
 
 fn collect_paths(config: &Config, on_found: &dyn Fn(usize)) -> Vec<PathBuf> {
-    let mut paths: HashSet<PathBuf> =
-        traverse(&config.search_paths, &config.ignore_paths, on_found)
-            .into_iter()
-            .collect();
+    let mut paths: HashSet<PathBuf> = traverse(
+        &config.search_paths,
+        &config.ignore_paths,
+        &config.rules,
+        on_found,
+    )
+    .into_iter()
+    .collect();
 
     for extra in &config.extra_exclusions {
         let path = PathBuf::from(extra);
@@ -60,6 +64,16 @@ pub fn parse_git_ignored(repo_path: &Path, output: &str) -> Vec<PathBuf> {
 }
 
 pub fn scan_git_repo(repo_path: &Path) -> Vec<PathBuf> {
+    git_ignored(repo_path).unwrap_or_else(|e| {
+        if verbose() {
+            eprintln!("{} {e}", style("verbose:").dim());
+        }
+        vec![]
+    })
+}
+
+/// The folders that git ignores in a repository.
+fn git_ignored(repo_path: &Path) -> Result<Vec<PathBuf>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(repo_path)
@@ -71,44 +85,94 @@ pub fn scan_git_repo(repo_path: &Path) -> Vec<PathBuf> {
             "--directory",
             "-z",
         ])
-        .output();
-
-    let Ok(output) = output else {
-        if verbose() {
-            eprintln!(
-                "{} git command failed in {}",
-                style("verbose:").dim(),
-                repo_path.display()
-            );
-        }
-        return vec![];
-    };
+        .output()
+        .map_err(|e| format!("git command failed in {}: {e}", repo_path.display()))?;
 
     if !output.status.success() {
-        if verbose() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            eprintln!(
-                "{} git ls-files failed in {}: {}",
-                style("verbose:").dim(),
-                repo_path.display(),
-                stderr.trim()
-            );
-        }
-        return vec![];
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "git ls-files failed in {}: {}",
+            repo_path.display(),
+            stderr.trim()
+        ));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    parse_git_ignored(repo_path, &stdout)
+    Ok(parse_git_ignored(repo_path, &stdout))
+}
+
+/// The managed paths that the scan would no longer confirm: a name that needs a
+/// sibling, or `tmp` and `.tmp`, with no sibling, no extra exclusion, and no
+/// git rule behind it. A path that cannot be evaluated is not listed.
+pub fn unconfirmed(paths: &[String], config: &Config) -> Vec<PathBuf> {
+    let extra: HashSet<&Path> = config.extra_exclusions.iter().map(Path::new).collect();
+    let home = dirs::home_dir();
+    let mut repos = HashMap::new();
+
+    paths
+        .iter()
+        .map(PathBuf::from)
+        .filter(|path| !extra.contains(path.as_path()) && lacks_sibling(path, &config.rules))
+        .filter(|path| {
+            let repo = path
+                .ancestors()
+                .skip(1)
+                .find(|dir| dir.join(".git").exists());
+            // The home repository's .gitignore is not applied, as in the scan.
+            let Some(repo) = repo.filter(|repo| home.as_deref() != Some(*repo)) else {
+                return true;
+            };
+            repos
+                .entry(repo.to_path_buf())
+                .or_insert_with(|| {
+                    git_ignored(repo)
+                        .inspect_err(|e| {
+                            if verbose() {
+                                eprintln!("{} {e}", style("verbose:").dim());
+                            }
+                        })
+                        .ok()
+                })
+                .as_ref()
+                .is_some_and(|ignored| !ignored.iter().any(|dir| path.starts_with(dir)))
+        })
+        .collect()
+}
+
+/// Whether the name of `path` needs a sibling that its parent folder does not have.
+fn lacks_sibling(path: &Path, rules: &[Rule]) -> bool {
+    let (Some(name), Some(parent)) = (path.file_name().and_then(|n| n.to_str()), path.parent())
+    else {
+        return false;
+    };
+    // `tmp` and `.tmp` left the list, so only a custom rule can confirm them.
+    let siblings = match builtins::siblings_for(name, rules) {
+        Some(siblings) if !siblings.is_empty() => siblings,
+        None if name == "tmp" || name == ".tmp" => Vec::new(),
+        _ => return false,
+    };
+    let Ok(entries) = fs::read_dir(parent) else {
+        return false;
+    };
+    let names: Vec<String> = entries
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    // No accepted sibling means nothing confirms, unlike an empty list in a rule.
+    siblings.is_empty() || !builtins::is_confirmed(&siblings, &names)
 }
 
 pub fn traverse(
     search_paths: &[String],
     ignore_paths: &[String],
+    rules: &[Rule],
     on_found: &dyn Fn(usize),
 ) -> Vec<PathBuf> {
     let ignore_set: HashSet<PathBuf> = ignore_paths.iter().map(PathBuf::from).collect();
     let mut results = Vec::new();
     let mut git_repos = Vec::new();
+    let mut refused = Vec::new();
+    let home = dirs::home_dir();
     let mut stack: Vec<PathBuf> = search_paths.iter().map(PathBuf::from).collect();
 
     while let Some(dir) = stack.pop() {
@@ -127,7 +191,8 @@ pub fn traverse(
             continue;
         }
 
-        if dir.join(".git").is_dir() {
+        // A dotfiles repository ignores personal data, so its .gitignore is not applied.
+        if home.as_ref() != Some(&dir) && dir.join(".git").exists() {
             git_repos.push(dir.clone());
         }
 
@@ -142,7 +207,13 @@ pub fn traverse(
             continue;
         };
 
-        for entry in entries.flatten() {
+        let entries: Vec<fs::DirEntry> = entries.flatten().collect();
+        let names: Vec<String> = entries
+            .iter()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+
+        for (entry, name) in entries.iter().zip(&names) {
             let Ok(ft) = entry.file_type() else {
                 continue;
             };
@@ -150,13 +221,19 @@ pub fn traverse(
                 continue;
             }
             let path = entry.path();
-            if let Some(name) = path.file_name()
-                && builtins::is_builtin(&name.to_string_lossy())
-            {
-                results.push(path);
-                on_found(results.len());
-            } else {
-                stack.push(path);
+            if home.as_ref() == Some(&dir) && is_unlisted_hidden(&path, search_paths) {
+                continue;
+            }
+            match builtins::siblings_for(name, rules) {
+                Some(siblings) if builtins::is_confirmed(&siblings, &names) => {
+                    results.push(path);
+                    on_found(results.len());
+                }
+                Some(siblings) => {
+                    refused.push((path.clone(), siblings));
+                    stack.push(path);
+                }
+                None => stack.push(path),
             }
         }
     }
@@ -179,14 +256,48 @@ pub fn traverse(
         })
         .collect();
 
+    let mut git_ignored = Vec::new();
     for handle in handles {
         if let Ok(paths) = handle.join() {
-            results.extend(paths);
-            on_found(results.len());
+            git_ignored.extend(paths);
+            on_found(results.len() + git_ignored.len());
         }
     }
+    results.extend(git_ignored.iter().cloned());
+
+    settle_refused(&refused, &git_ignored, &mut results);
 
     results
+}
+
+/// A refused folder that git ignores is excluded after all, so nothing inside it
+/// is listed on its own. The others are reported.
+fn settle_refused(
+    refused: &[(PathBuf, Vec<&str>)],
+    git_ignored: &[PathBuf],
+    results: &mut Vec<PathBuf>,
+) {
+    for (dir, siblings) in refused {
+        if git_ignored.iter().any(|ignored| dir.starts_with(ignored)) {
+            results.retain(|path| path == dir || !path.starts_with(dir));
+        } else if verbose() {
+            eprintln!(
+                "{} refused {}: expected a sibling named {}",
+                style("verbose:").dim(),
+                dir.display(),
+                siblings.join(", ")
+            );
+        }
+    }
+}
+
+/// A hidden directory is walked only when a search path is it or lies inside it.
+fn is_unlisted_hidden(dir: &Path, search_paths: &[String]) -> bool {
+    dir.file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
+        && !search_paths
+            .iter()
+            .any(|search| Path::new(search).starts_with(dir))
 }
 
 #[cfg(test)]
@@ -225,7 +336,7 @@ mod tests {
         let repo = Path::new("/Users/dev/project");
         let results = parse_git_ignored(repo, "");
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
@@ -314,7 +425,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let results = scan_git_repo(dir.path());
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
@@ -328,7 +439,12 @@ mod tests {
         fs::create_dir(repo.join("node_modules")).unwrap();
         fs::write(repo.join("node_modules/pkg.json"), "{}").unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert!(results.iter().any(|p| p.ends_with("node_modules")));
     }
@@ -340,7 +456,12 @@ mod tests {
         fs::create_dir(&project).unwrap();
         fs::create_dir(project.join("node_modules")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert!(results.iter().any(|p| p.ends_with("node_modules")));
     }
@@ -355,17 +476,18 @@ mod tests {
         let results = traverse(
             &[dir.path().to_string_lossy().into_owned()],
             &[ignored.to_string_lossy().into_owned()],
+            &[],
             &|_| {},
         );
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]
     fn traverse_skips_nonexistent_search_path() {
-        let results = traverse(&["/nonexistent/search/path".to_string()], &[], &|_| {});
+        let results = traverse(&["/nonexistent/search/path".to_string()], &[], &[], &|_| {});
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[cfg(unix)]
@@ -378,7 +500,12 @@ mod tests {
 
         std::os::unix::fs::symlink(&project, project.join("link")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert_eq!(results.len(), 1);
         assert!(results[0].ends_with("node_modules"));
@@ -394,7 +521,12 @@ mod tests {
         // nested builtin inside node_modules should not appear separately
         fs::create_dir(nm.join("target")).unwrap();
 
-        let results = traverse(&[dir.path().to_string_lossy().into_owned()], &[], &|_| {});
+        let results = traverse(
+            &[dir.path().to_string_lossy().into_owned()],
+            &[],
+            &[],
+            &|_| {},
+        );
 
         assert_eq!(results.len(), 1);
         assert!(results[0].ends_with("node_modules"));
@@ -410,6 +542,8 @@ mod tests {
             ignore_paths,
             extra_exclusions,
             auto_update: false,
+            version: None,
+            rules: vec![],
         }
     }
 
@@ -451,7 +585,7 @@ mod tests {
 
         let results = collect_paths(&config, &|_| {});
 
-        assert!(results.is_empty());
+        assert_eq!(results, [] as [PathBuf; 0]);
     }
 
     #[test]

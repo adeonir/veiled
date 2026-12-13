@@ -1,10 +1,17 @@
+use std::collections::HashSet;
 use std::fs;
 use std::io::{Read as _, Seek, Write as _};
 use std::path::{Path, PathBuf};
 
-use console::style;
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
+use toml_edit::{Array, DocumentMut, Value};
+
+use crate::builtins;
+
+const CONFIG_VERSION: i64 = 2;
+const OLD_SEARCH_PATHS: [&str; 2] = ["~/Projects", "~/Developer"];
+const MEDIA_PATHS: [&str; 3] = ["~/Music", "~/Movies", "~/Pictures"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -13,52 +20,53 @@ pub struct Config {
     pub extra_exclusions: Vec<String>,
     pub ignore_paths: Vec<String>,
     pub auto_update: bool,
+    /// Migration marker. An existing file without it must stay without it.
+    #[serde(rename = "config_version", skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+    // Last field: TOML writes tables after plain values.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+}
+
+/// A folder name the person adds to the known artifact names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub name: String,
+    #[serde(default)]
+    pub siblings: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            search_paths: vec!["~/Projects".to_string(), "~/Developer".to_string()],
+            search_paths: vec!["~".to_string()],
             extra_exclusions: vec![],
-            ignore_paths: vec![
-                "~/.Trash".to_string(),
-                "~/Library".to_string(),
-                "~/Downloads".to_string(),
-            ],
+            ignore_paths: ["~/.Trash", "~/Library", "~/Downloads"]
+                .into_iter()
+                .chain(MEDIA_PATHS)
+                .map(String::from)
+                .collect(),
             auto_update: true,
+            version: None,
+            rules: vec![],
         }
     }
 }
 
-#[derive(Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// Keys absent from the JSON stay absent from the TOML, so the same defaults and
+/// migration rules apply to both formats.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all(deserialize = "camelCase"))]
 struct LegacyConfig {
-    search_paths: Vec<String>,
-    extra_exclusions: Vec<String>,
-    ignore_paths: Vec<String>,
-    auto_update: bool,
-}
-
-impl Default for LegacyConfig {
-    fn default() -> Self {
-        Self {
-            search_paths: vec![],
-            extra_exclusions: vec![],
-            ignore_paths: vec![],
-            auto_update: true,
-        }
-    }
-}
-
-impl From<LegacyConfig> for Config {
-    fn from(legacy: LegacyConfig) -> Self {
-        Self {
-            search_paths: legacy.search_paths,
-            extra_exclusions: legacy.extra_exclusions,
-            ignore_paths: legacy.ignore_paths,
-            auto_update: legacy.auto_update,
-        }
-    }
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search_paths: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extra_exclusions: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ignore_paths: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    auto_update: Option<bool>,
 }
 
 fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
@@ -119,23 +127,88 @@ fn expand_paths(config: &mut Config) {
     }
 }
 
-fn migrate_json(json_path: &Path, toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let content = fs::read_to_string(json_path)?;
-    let legacy: LegacyConfig = match serde_json::from_str(&content) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!(
-                "{} failed to parse {}: {e}",
-                style("warning:").yellow().bold(),
-                json_path.display()
-            );
-            return Ok(());
-        }
-    };
-    let config: Config = legacy.into();
-    save_to(&config, toml_path)?;
-    fs::remove_file(json_path)?;
+fn parse_error(path: &Path, error: &dyn std::fmt::Display) -> Box<dyn std::error::Error> {
+    format!("failed to parse {}: {error}", path.display()).into()
+}
+
+fn parse(path: &Path, content: &str) -> Result<Config, Box<dyn std::error::Error>> {
+    let config: Config = toml::from_str(content).map_err(|e| parse_error(path, &e))?;
+    for rule in &config.rules {
+        let problem = if rule.name.is_empty() {
+            "has an empty name"
+        } else if rule.name.contains('/') {
+            "has a slash in its name"
+        } else if builtins::siblings_of(&rule.name).is_some() {
+            "uses a name already on the Veiled list"
+        } else {
+            continue;
+        };
+        let error = format!("rule {:?} {problem}", rule.name);
+        return Err(parse_error(path, &error));
+    }
+    Ok(config)
+}
+
+/// Reads a `config.json`, returning `None` when it is missing or empty.
+fn read_json(path: &Path) -> Result<Option<LegacyConfig>, Box<dyn std::error::Error>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(path)?;
+    if content.trim().is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str(&content)
+        .map(Some)
+        .map_err(|e| parse_error(path, &e))
+}
+
+/// Validates the config on disk without creating, converting, or writing any file.
+pub fn check() -> Result<(), Box<dyn std::error::Error>> {
+    let path = config_path()?;
+    if path.exists() {
+        parse(&path, &fs::read_to_string(&path)?)?;
+    } else {
+        read_json(&path.with_file_name("config.json"))?;
+    }
     Ok(())
+}
+
+/// Converts a `config.json` into `toml_path` when the latter does not exist yet.
+fn migrate_json(toml_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let json_path = toml_path.with_file_name("config.json");
+    if toml_path.exists() {
+        return Ok(());
+    }
+    let Some(content) = converted_json(&json_path)? else {
+        return Ok(());
+    };
+    if let Some(parent) = toml_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(toml_path, content)?;
+    fs::remove_file(&json_path)?;
+    Ok(())
+}
+
+/// The TOML content of a `config.json`, or `None` when it is missing or empty.
+fn converted_json(json_path: &Path) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let Some(mut legacy) = read_json(json_path)? else {
+        return Ok(None);
+    };
+    for paths in [
+        &mut legacy.search_paths,
+        &mut legacy.extra_exclusions,
+        &mut legacy.ignore_paths,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        for path in paths {
+            *path = collapse_tilde(path);
+        }
+    }
+    Ok(Some(toml::to_string_pretty(&legacy)?))
 }
 
 pub fn save_to(config: &Config, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -148,45 +221,236 @@ pub fn save_to(config: &Config, path: &Path) -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
+fn create_if_missing(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if path.exists() {
+        return Ok(());
+    }
+    let config = Config {
+        version: Some(CONFIG_VERSION),
+        ..Config::default()
+    };
+    save_to(&config, path)
+}
+
+/// The config that `load` would return after `migrate`, without writing any file.
+pub fn preview() -> Result<Config, Box<dyn std::error::Error>> {
+    preview_from(&config_path()?)
+}
+
+fn preview_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
+    let content = if path.exists() {
+        Some(fs::read_to_string(path)?)
+    } else {
+        converted_json(&path.with_file_name("config.json"))?
+    };
+    let mut config = match content {
+        Some(content) => {
+            let migrated = migrated_content(path, &content)?;
+            parse(path, migrated.as_deref().unwrap_or(&content))?
+        }
+        None => Config::default(),
+    };
+    expand_paths(&mut config);
+    Ok(config)
+}
+
+/// Moves a config on the old default scope to the home folder and marks it.
+pub fn migrate() -> Result<(), Box<dyn std::error::Error>> {
+    migrate_file(&config_path()?)
+}
+
+fn migrate_file(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    migrate_json(path)?;
+    // A missing file is created already marked. Reading before locking keeps a
+    // read-only file that needs no migration usable.
+    if !path.exists() || migrated_content(path, &fs::read_to_string(path)?)?.is_none() {
+        return Ok(());
+    }
+
+    let mut guard = LockedConfig::acquire(path)
+        .map_err(|e| format!("failed to migrate {}: {e}", path.display()))?;
+    let original = guard.read()?;
+    let Some(content) = migrated_content(path, &original)? else {
+        return Ok(());
+    };
+    if let Err(e) = guard.write(&content) {
+        // Best effort: the write error is the one worth reporting.
+        let _ = guard.write(&original);
+        return Err(format!("failed to migrate {}: {e}", path.display()).into());
+    }
+    Ok(())
+}
+
+/// Returns the migrated file content, or `None` when the file is already marked.
+/// The document is edited in place to keep comments and unknown keys.
+fn migrated_content(
+    path: &Path,
+    content: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let config = parse(path, content)?;
+    if config.version.is_some() {
+        return Ok(None);
+    }
+    let mut document: DocumentMut = content.parse().map_err(|e| parse_error(path, &e))?;
+
+    let has_search_paths = document.contains_key("search_paths");
+    let scope: HashSet<PathBuf> = config
+        .search_paths
+        .iter()
+        .map(|p| expand_tilde(p))
+        .collect();
+    let old_scope: HashSet<PathBuf> = OLD_SEARCH_PATHS.map(expand_tilde).into();
+
+    if !has_search_paths || scope == old_scope {
+        let linked: Vec<&str> = OLD_SEARCH_PATHS
+            .into_iter()
+            .filter(|p| links_outside_home(&expand_tilde(p)))
+            .collect();
+
+        if let Some(array) = document
+            .get_mut("search_paths")
+            .and_then(|item| item.as_array_mut())
+        {
+            replace_with_home(array, &linked);
+        } else if !linked.is_empty() {
+            let paths: Array = std::iter::once("~").chain(linked).collect();
+            document["search_paths"] = toml_edit::value(paths);
+        }
+
+        if let Some(array) = document
+            .get_mut("ignore_paths")
+            .and_then(|item| item.as_array_mut())
+        {
+            add_missing_paths(array, &MEDIA_PATHS);
+        }
+    }
+
+    document["config_version"] = toml_edit::value(CONFIG_VERSION);
+    Ok(Some(document.to_string()))
+}
+
+fn links_outside_home(path: &Path) -> bool {
+    // The home folder is resolved too: it may itself sit behind a link.
+    let Some(Ok(home)) = dirs::home_dir().map(fs::canonicalize) else {
+        return false;
+    };
+    path.is_symlink() && fs::canonicalize(path).is_ok_and(|target| !target.starts_with(home))
+}
+
+fn decor_prefix(value: &Value) -> &str {
+    value
+        .decor()
+        .prefix()
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+}
+
+fn decor_suffix(value: &Value) -> &str {
+    value
+        .decor()
+        .suffix()
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+}
+
+/// The line break and indentation before a value, or `fallback` on a single line.
+fn indentation(prefix: &str, fallback: &str) -> String {
+    prefix
+        .rfind('\n')
+        .map_or_else(|| fallback.to_string(), |i| prefix[i..].to_string())
+}
+
+/// Replaces every item not listed in `keep` with `~`. `toml_edit` drops the
+/// comments of a removed item, so they are moved above `~`.
+fn replace_with_home(array: &mut Array, keep: &[&str]) {
+    let keep: Vec<PathBuf> = keep.iter().map(|p| expand_tilde(p)).collect();
+    let first_prefix = array.get(0).map_or("", decor_prefix).to_string();
+    let last_suffix = array.iter().last().map_or("", decor_suffix);
+    let closes_on_new_line = last_suffix.contains('\n');
+
+    let mut comments = Vec::new();
+    let mut index = 0;
+    while index < array.len() {
+        let kept = array
+            .get(index)
+            .and_then(Value::as_str)
+            .is_some_and(|p| keep.contains(&expand_tilde(p)));
+        if kept {
+            index += 1;
+            continue;
+        }
+        let removed = array.remove(index);
+        comments.extend(
+            [decor_prefix(&removed), decor_suffix(&removed)]
+                .into_iter()
+                .flat_map(str::lines)
+                .map(str::trim)
+                .filter(|line| line.starts_with('#'))
+                .map(String::from),
+        );
+    }
+
+    let prefix = if comments.is_empty() {
+        indentation(&first_prefix, "")
+    } else {
+        let indent = indentation(&first_prefix, "\n    ");
+        let lines = comments.join(&indent);
+        format!("{indent}{lines}{indent}")
+    };
+    let suffix = if array.is_empty() && closes_on_new_line {
+        "\n"
+    } else {
+        ""
+    };
+    array.insert_formatted(0, Value::from("~").decorated(prefix, suffix));
+    if let Some(next) = array.get_mut(1)
+        && decor_prefix(next).is_empty()
+    {
+        next.decor_mut().set_prefix(" ");
+    }
+}
+
+fn add_missing_paths(array: &mut Array, paths: &[&str]) {
+    for path in paths {
+        let expanded = expand_tilde(path);
+        if array
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|p| expand_tilde(p) == expanded)
+        {
+            continue;
+        }
+
+        let trailing_comma = array.trailing_comma();
+        let mut prefix = String::new();
+        let mut suffix = String::new();
+        if let Some(last) = array.len().checked_sub(1).and_then(|i| array.get_mut(i)) {
+            prefix = indentation(decor_prefix(last), " ");
+            // Without a trailing comma, the last suffix holds that line's comment
+            // and the break before `]`: the comment stays on its line.
+            let old_suffix = decor_suffix(last).to_string();
+            if !trailing_comma && old_suffix.contains('\n') {
+                last.decor_mut().set_suffix("");
+                if old_suffix.contains('#') {
+                    prefix = format!("{}{prefix}", old_suffix.trim_end());
+                }
+                suffix = "\n".to_string();
+            }
+        }
+        array.push_formatted(Value::from(*path).decorated(prefix, suffix));
+    }
+}
+
 pub fn load() -> Result<Config, Box<dyn std::error::Error>> {
     load_from(&config_path()?)
 }
 
 pub fn load_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
-    if let Some(parent) = path.parent() {
-        let json_path = parent.join("config.json");
-        if json_path.exists()
-            && !path.exists()
-            && let Err(e) = migrate_json(&json_path, path)
-        {
-            eprintln!(
-                "{} failed to migrate config.json: {e}",
-                style("warning:").yellow().bold()
-            );
-        }
-    }
+    migrate_json(path)?;
 
-    let mut config = if path.exists() {
-        let content = fs::read_to_string(path)?;
-        match toml::from_str(&content) {
-            Ok(config) => config,
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse {}: {e}",
-                    style("warning:").yellow().bold(),
-                    path.display()
-                );
-                Config::default()
-            }
-        }
-    } else {
-        let config = Config::default();
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(path, toml::to_string_pretty(&config)?)?;
-        config
-    };
+    create_if_missing(path)?;
+    let content = fs::read_to_string(path)?;
+    let mut config = parse(path, &content)?;
 
     expand_paths(&mut config);
     Ok(config)
@@ -195,6 +459,9 @@ pub fn load_from(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
 pub struct LockedConfig {
     file: fs::File,
     path: PathBuf,
+    /// Set for an unmarked file without `search_paths`: saving the default there
+    /// would make the next migration take it for a custom scope.
+    omit_search_paths: bool,
 }
 
 impl LockedConfig {
@@ -202,65 +469,38 @@ impl LockedConfig {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let file = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)?;
+        // Before opening: `create(true)` would leave an empty config.toml behind.
+        migrate_json(path)?;
+        create_if_missing(path)?;
+        let file = fs::OpenOptions::new().read(true).write(true).open(path)?;
         file.lock_exclusive()?;
         Ok(Self {
             file,
             path: path.to_path_buf(),
+            omit_search_paths: false,
         })
     }
 
-    pub fn load(&mut self) -> Result<Config, Box<dyn std::error::Error>> {
+    fn read(&mut self) -> Result<String, Box<dyn std::error::Error>> {
         self.file.rewind()?;
-        let metadata = self.file.metadata()?;
-
-        if metadata.len() == 0 {
-            if let Some(parent) = self.path.parent() {
-                let json_path = parent.join("config.json");
-                if json_path.exists() {
-                    let content = fs::read_to_string(&json_path)?;
-                    match serde_json::from_str::<LegacyConfig>(&content) {
-                        Ok(legacy) => {
-                            let config: Config = legacy.into();
-                            self.save(&config)?;
-                            fs::remove_file(&json_path)?;
-                            let mut expanded = config;
-                            expand_paths(&mut expanded);
-                            return Ok(expanded);
-                        }
-                        Err(e) => {
-                            eprintln!(
-                                "{} failed to parse {}: {e}",
-                                style("warning:").yellow().bold(),
-                                json_path.display()
-                            );
-                        }
-                    }
-                }
-            }
-            let mut config = Config::default();
-            expand_paths(&mut config);
-            return Ok(config);
-        }
-
         let mut content = String::new();
         self.file.read_to_string(&mut content)?;
-        let mut config: Config = match toml::from_str(&content) {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse {}: {e}",
-                    style("warning:").yellow().bold(),
-                    self.path.display()
-                );
-                Config::default()
-            }
-        };
+        Ok(content)
+    }
+
+    fn write(&mut self, content: &str) -> Result<(), Box<dyn std::error::Error>> {
+        self.file.set_len(0)?;
+        self.file.rewind()?;
+        self.file.write_all(content.as_bytes())?;
+        self.file.sync_data()?;
+        Ok(())
+    }
+
+    pub fn load(&mut self) -> Result<Config, Box<dyn std::error::Error>> {
+        let content = self.read()?;
+        let mut config = parse(&self.path, &content)?;
+        let document: DocumentMut = content.parse().map_err(|e| parse_error(&self.path, &e))?;
+        self.omit_search_paths = config.version.is_none() && !document.contains_key("search_paths");
         expand_paths(&mut config);
         Ok(config)
     }
@@ -268,12 +508,13 @@ impl LockedConfig {
     pub fn save(&mut self, config: &Config) -> Result<(), Box<dyn std::error::Error>> {
         let mut collapsed = config.clone();
         collapse_paths(&mut collapsed);
-        let content = toml::to_string_pretty(&collapsed)?;
-        self.file.set_len(0)?;
-        self.file.rewind()?;
-        self.file.write_all(content.as_bytes())?;
-        self.file.sync_data()?;
-        Ok(())
+        let mut content = toml::to_string_pretty(&collapsed)?;
+        if self.omit_search_paths {
+            let mut document: DocumentMut = content.parse()?;
+            document.remove("search_paths");
+            content = document.to_string();
+        }
+        self.write(&content)
     }
 }
 
@@ -301,7 +542,7 @@ mod tests {
         let config = load_from(&path).unwrap();
 
         assert!(path.exists());
-        assert_eq!(config.search_paths.len(), 2);
+        assert_eq!(config.search_paths.len(), 1);
         assert!(config.auto_update);
     }
 
@@ -372,16 +613,14 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_defaults_on_malformed_config() {
+    fn rejects_malformed_config() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
         fs::write(&path, "{{invalid toml").unwrap();
 
-        let config = load_from(&path).unwrap();
-
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(load_from(&path).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{{invalid toml");
     }
 
     #[test]
@@ -389,8 +628,10 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
-        let mut config = Config::default();
-        config.extra_exclusions = vec!["/Users/dev/cache".to_string()];
+        let config = Config {
+            extra_exclusions: vec!["/Users/dev/cache".to_string()],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let loaded = load_from(&path).unwrap();
@@ -420,8 +661,8 @@ mod tests {
         let config = load_from(&path).unwrap();
 
         assert!(!config.auto_update);
-        assert_eq!(config.search_paths.len(), 2);
-        assert_eq!(config.ignore_paths.len(), 3);
+        assert_eq!(config.search_paths.len(), 1);
+        assert_eq!(config.ignore_paths.len(), 6);
     }
 
     #[test]
@@ -473,8 +714,10 @@ mod tests {
         let path = dir.path().join("config.toml");
         let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
 
-        let mut config = Config::default();
-        config.search_paths = vec![format!("{home}/Projects")];
+        let config = Config {
+            search_paths: vec![format!("{home}/Projects")],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let content = fs::read_to_string(&path).unwrap();
@@ -488,8 +731,10 @@ mod tests {
         let path = dir.path().join("config.toml");
         let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
 
-        let mut config = Config::default();
-        config.extra_exclusions = vec![format!("{home}/cache")];
+        let config = Config {
+            extra_exclusions: vec![format!("{home}/cache")],
+            ..Config::default()
+        };
         save_to(&config, &path).unwrap();
 
         let content = fs::read_to_string(&path).unwrap();
@@ -541,22 +786,21 @@ mod tests {
         let mut guard = Config::locked_at(&path).unwrap();
         let config = guard.load().unwrap();
 
-        assert_eq!(config.search_paths.len(), 2);
+        assert_eq!(config.search_paths.len(), 1);
         assert!(config.auto_update);
     }
 
     #[test]
-    fn locked_handles_malformed_toml() {
+    fn locked_rejects_malformed_toml() {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("config.toml");
 
         fs::write(&path, "{{invalid toml").unwrap();
 
         let mut guard = Config::locked_at(&path).unwrap();
-        let config = guard.load().unwrap();
 
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(guard.load().is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{{invalid toml");
     }
 
     #[test]
@@ -583,34 +827,29 @@ mod tests {
     }
 
     #[test]
-    fn malformed_json_preserved_on_migration() {
+    fn rejects_malformed_json() {
         let dir = TempDir::new().unwrap();
         let json_path = dir.path().join("config.json");
         let toml_path = dir.path().join("config.toml");
 
         fs::write(&json_path, "{{not valid json").unwrap();
 
-        let config = load_from(&toml_path).unwrap();
-
+        assert!(load_from(&toml_path).is_err());
         assert!(json_path.exists());
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(!toml_path.exists());
     }
 
     #[test]
-    fn locked_malformed_json_preserved_on_migration() {
+    fn locked_rejects_malformed_json() {
         let dir = TempDir::new().unwrap();
         let json_path = dir.path().join("config.json");
         let toml_path = dir.path().join("config.toml");
 
         fs::write(&json_path, "{{not valid json").unwrap();
 
-        let mut guard = Config::locked_at(&toml_path).unwrap();
-        let config = guard.load().unwrap();
-
+        assert!(Config::locked_at(&toml_path).is_err());
         assert!(json_path.exists());
-        assert_eq!(config.search_paths.len(), 2);
-        assert!(config.auto_update);
+        assert!(!toml_path.exists());
     }
 }
 

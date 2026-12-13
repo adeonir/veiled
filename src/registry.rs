@@ -23,6 +23,22 @@ fn registry_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(home.join(".config/veiled/registry.json"))
 }
 
+fn parse(file: &fs::File) -> Result<Registry, Box<dyn std::error::Error>> {
+    if file.metadata()?.len() == 0 {
+        return Ok(Registry::default());
+    }
+    match serde_json::from_reader(BufReader::new(file)) {
+        Ok(registry) => Ok(registry),
+        Err(e) => {
+            eprintln!(
+                "{} failed to parse registry: {e}",
+                style("warning:").yellow().bold()
+            );
+            Ok(Registry::default())
+        }
+    }
+}
+
 pub struct LockedRegistry {
     file: fs::File,
 }
@@ -44,21 +60,7 @@ impl LockedRegistry {
 
     pub fn load(&mut self) -> Result<Registry, Box<dyn std::error::Error>> {
         self.file.rewind()?;
-        let metadata = self.file.metadata()?;
-        if metadata.len() == 0 {
-            return Ok(Registry::default());
-        }
-        let reader = BufReader::new(&self.file);
-        match serde_json::from_reader(reader) {
-            Ok(registry) => Ok(registry),
-            Err(e) => {
-                eprintln!(
-                    "{} failed to parse registry: {e}",
-                    style("warning:").yellow().bold()
-                );
-                Ok(Registry::default())
-            }
-        }
+        parse(&self.file)
     }
 
     pub fn save(&mut self, registry: &Registry) -> Result<(), Box<dyn std::error::Error>> {
@@ -73,6 +75,17 @@ impl LockedRegistry {
 impl Registry {
     pub fn locked() -> Result<LockedRegistry, Box<dyn std::error::Error>> {
         LockedRegistry::acquire(&registry_path()?)
+    }
+
+    /// Reads the registry without creating the file or its folder.
+    pub fn read() -> Result<Registry, Box<dyn std::error::Error>> {
+        let file = match fs::File::open(registry_path()?) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(e.into()),
+        };
+        FileExt::lock_shared(&file)?;
+        parse(&file)
     }
 
     #[cfg(test)]
@@ -114,7 +127,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let registry = guard.load().unwrap();
 
-        assert!(registry.paths.is_empty());
+        assert_eq!(registry.paths, [] as [String; 0]);
     }
 
     #[test]
@@ -153,7 +166,7 @@ mod tests {
 
         assert!(registry.remove("/Users/dev/project/node_modules"));
         assert!(!registry.contains("/Users/dev/project/node_modules"));
-        assert!(registry.list().is_empty());
+        assert_eq!(registry.list(), [] as [String; 0]);
     }
 
     #[test]
@@ -240,7 +253,7 @@ mod tests {
 
         let mut guard = Registry::locked_at(&path).unwrap();
         let mut reg = guard.load().unwrap();
-        assert!(reg.paths.is_empty());
+        assert_eq!(reg.paths, [] as [String; 0]);
 
         reg.add("/Users/dev/project/node_modules");
         reg.saved_bytes = Some(500_000_000);
@@ -265,7 +278,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let reg = guard.load().unwrap();
 
-        assert!(reg.paths.is_empty());
+        assert_eq!(reg.paths, [] as [String; 0]);
         assert!(path.exists());
     }
 
@@ -285,7 +298,7 @@ mod tests {
         let mut guard = Registry::locked_at(&path).unwrap();
         let loaded = guard.load().unwrap();
 
-        assert!(loaded.paths.is_empty());
+        assert_eq!(loaded.paths, [] as [String; 0]);
         assert!(loaded.saved_bytes.is_none());
         assert!(loaded.last_update_check.is_none());
     }

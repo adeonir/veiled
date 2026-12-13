@@ -6,6 +6,9 @@ use console::style;
 use crate::{config, registry, tmutil};
 
 pub fn execute(yes: bool) -> Result<(), Box<dyn std::error::Error>> {
+    // An invalid config stops the command even when there is nothing to remove.
+    config::load()?;
+
     let snapshot = {
         let mut guard = registry::Registry::locked()?;
         let reg = guard.load()?;
@@ -52,21 +55,15 @@ pub fn execute(yes: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut removed = missing.len();
     let mut failed: Vec<String> = Vec::new();
 
-    if let Err(e) = tmutil::remove_exclusions(&existing_paths) {
-        eprintln!(
-            "{} batch removal failed, retrying individually: {e}",
-            style("warning:").yellow().bold()
-        );
-        for path in &existing {
-            if let Err(e) = tmutil::remove_exclusion(path.as_ref()) {
+    let results = tmutil::remove_exclusions(&existing_paths);
+    for (path, result) in existing.iter().zip(&results) {
+        match result {
+            Ok(()) => removed += 1,
+            Err(e) => {
                 eprintln!("{} {path}: {e}", style("warning:").yellow().bold());
                 failed.push((*path).clone());
-            } else {
-                removed += 1;
             }
         }
-    } else {
-        removed += existing.len();
     }
 
     if !cfg.extra_exclusions.is_empty() {

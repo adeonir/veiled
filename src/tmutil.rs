@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const XATTR_KEY: &str = "com.apple.metadata:com_apple_backup_excludeItem";
 
@@ -12,38 +11,14 @@ const XATTR_VALUE: [u8; 61] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1C,
 ];
 
-pub fn check_access() -> Result<(), String> {
-    let output = Command::new("tmutil")
-        .arg("isexcluded")
-        .arg("/")
-        .output()
-        .map_err(|e| format!("failed to run tmutil: {e}"))?;
-
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(stderr.trim().to_string())
-    }
-}
-
 pub fn add_exclusion(path: &Path) -> Result<(), String> {
     xattr::set(path, XATTR_KEY, &XATTR_VALUE)
         .map_err(|e| format!("failed to set exclusion on {}: {e}", path.display()))
 }
 
-pub fn add_exclusions(paths: &[PathBuf]) -> Result<(), String> {
-    let mut errors = Vec::new();
-    for path in paths {
-        if let Err(e) = add_exclusion(path) {
-            errors.push(e);
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+/// Excludes every path, returning one result per path in the same order.
+pub fn add_exclusions(paths: &[PathBuf]) -> Vec<Result<(), String>> {
+    paths.iter().map(|p| add_exclusion(p)).collect()
 }
 
 pub fn remove_exclusion(path: &Path) -> Result<(), String> {
@@ -57,18 +32,9 @@ pub fn remove_exclusion(path: &Path) -> Result<(), String> {
     }
 }
 
-pub fn remove_exclusions(paths: &[PathBuf]) -> Result<(), String> {
-    let mut errors = Vec::new();
-    for path in paths {
-        if let Err(e) = remove_exclusion(path) {
-            errors.push(e);
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+/// Removes every path, returning one result per path in the same order.
+pub fn remove_exclusions(paths: &[PathBuf]) -> Vec<Result<(), String>> {
+    paths.iter().map(|p| remove_exclusion(p)).collect()
 }
 
 pub fn are_excluded(paths: &[PathBuf]) -> Vec<bool> {
@@ -142,8 +108,9 @@ mod tests {
         let dir1 = tempfile::tempdir().unwrap();
         let dir2 = tempfile::tempdir().unwrap();
 
-        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
+        let results = add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
 
+        assert_eq!(results, vec![Ok(()), Ok(())]);
         assert!(is_excluded(dir1.path()));
         assert!(is_excluded(dir2.path()));
     }
@@ -154,9 +121,10 @@ mod tests {
         let dir1 = tempfile::tempdir().unwrap();
         let dir2 = tempfile::tempdir().unwrap();
 
-        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
-        remove_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]).unwrap();
+        add_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
+        let results = remove_exclusions(&[dir1.path().to_path_buf(), dir2.path().to_path_buf()]);
 
+        assert_eq!(results, vec![Ok(()), Ok(())]);
         assert!(!is_excluded(dir1.path()));
         assert!(!is_excluded(dir2.path()));
     }

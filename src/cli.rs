@@ -17,7 +17,11 @@ pub enum Commands {
     /// Deactivate daemon and remove plist
     Stop,
     /// Run a scan manually
-    Run,
+    Run {
+        /// Show what would change without changing anything
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// List all paths excluded by veiled
     List,
     /// Remove all exclusions managed by veiled

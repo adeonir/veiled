@@ -26,29 +26,10 @@ fn main() {
 
     let _ = VERBOSE.set(cli.verbose);
 
-    if matches!(
-        cli.command,
-        cli::Commands::Start
-            | cli::Commands::Run
-            | cli::Commands::Add { .. }
-            | cli::Commands::Remove { .. }
-            | cli::Commands::Reset { .. }
-            | cli::Commands::Status { .. }
-    ) && let Err(detail) = tmutil::check_access()
-    {
-        eprintln!(
-            "{} Full Disk Access may be required. Grant access to your terminal in System Settings > Privacy & Security > Full Disk Access.",
-            style("warning:").yellow().bold()
-        );
-        if verbose() {
-            eprintln!("{} {detail}", style("detail:").yellow());
-        }
-    }
-
     let result = match cli.command {
         cli::Commands::Start => commands::start::execute(),
         cli::Commands::Stop => commands::stop::execute(),
-        cli::Commands::Run => commands::run::execute(),
+        cli::Commands::Run { dry_run } => commands::run::execute(dry_run),
         cli::Commands::List => commands::list::execute(),
         cli::Commands::Reset { yes } => commands::reset::execute(yes),
         cli::Commands::Add { ref path } => commands::add::execute(path),

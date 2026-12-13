@@ -8,7 +8,12 @@ use crate::{config, daemon, disksize, registry, scanner, tmutil, updater, verbos
 
 const UPDATE_COOLDOWN_SECS: i64 = 86_400; // 24 hours
 
-pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
+pub fn execute(dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
+    if dry_run {
+        return preview();
+    }
+
+    config::migrate()?;
     let config = config::load()?;
 
     if config.auto_update {
@@ -23,21 +28,24 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     spinner.enable_steady_tick(Duration::from_millis(80));
 
     let stale_count = prune_stale(&mut reg);
+    let returned_count = return_unconfirmed(&mut reg, &config);
     let re_applied = reapply_lost(&reg);
 
     let candidates = scanner::scan(&config, &|_| {});
     let added_paths = reconcile(&mut reg, candidates);
 
-    if stale_count > 0 || !added_paths.is_empty() {
+    let removed_count = stale_count + returned_count;
+    if removed_count > 0 || !added_paths.is_empty() {
         let total = disksize::calculate_total_size(reg.list());
         reg.saved_bytes = if total > 0 { Some(total) } else { None };
     }
-    if stale_count > 0 || re_applied > 0 || !added_paths.is_empty() {
+    if removed_count > 0 || re_applied > 0 || !added_paths.is_empty() {
         guard.save(&reg)?;
     }
 
     spinner.finish_and_clear();
     print_summary(
+        returned_count,
         re_applied,
         added_paths.len(),
         reg.list().len(),
@@ -45,6 +53,46 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     Ok(())
+}
+
+/// Prints what `execute` would change. Writes nothing: no migration, no
+/// auto-update, and no attribute, registry, or config change.
+fn preview() -> Result<(), Box<dyn std::error::Error>> {
+    let config = config::preview()?;
+    let mut reg = registry::Registry::read()?;
+
+    let spinner = ProgressBar::new_spinner();
+    spinner.set_message("Scanning...");
+    spinner.enable_steady_tick(Duration::from_millis(80));
+
+    reg.paths.retain(|entry| Path::new(entry).exists());
+    let returned = scanner::unconfirmed(reg.list(), &config);
+    for path in &returned {
+        reg.remove(&path.to_string_lossy());
+    }
+    let lost = lost_exclusions(&reg);
+    let new = unregistered(&reg, scanner::scan(&config, &|_| {}));
+
+    spinner.finish_and_clear();
+
+    if new.is_empty() && lost.is_empty() && returned.is_empty() {
+        println!("{}", style("Nothing would change.").dim());
+    }
+    print_group("Would exclude:", &new);
+    print_group("Would re-apply:", &lost);
+    print_group("Would return to backup:", &returned);
+
+    Ok(())
+}
+
+fn print_group(heading: &str, paths: &[PathBuf]) {
+    if paths.is_empty() {
+        return;
+    }
+    println!("{}", style(heading).bold());
+    for path in paths {
+        println!("  {}", path.display());
+    }
 }
 
 fn prune_stale(reg: &mut registry::Registry) -> usize {
@@ -61,42 +109,54 @@ fn prune_stale(reg: &mut registry::Registry) -> usize {
     count
 }
 
-fn reapply_lost(reg: &registry::Registry) -> usize {
-    let entries: Vec<String> = reg.list().to_vec();
-    if entries.is_empty() {
-        return 0;
-    }
-
-    let paths: Vec<PathBuf> = entries.iter().map(PathBuf::from).collect();
-    let status = tmutil::are_excluded(&paths);
-
-    let lost: Vec<PathBuf> = paths
-        .into_iter()
-        .zip(status.iter())
-        .filter(|(_, excluded)| !**excluded)
-        .map(|(path, _)| path)
-        .collect();
-
-    if lost.is_empty() {
-        return 0;
-    }
-
-    let count = lost.len();
-    if let Err(e) = tmutil::add_exclusions(&lost) {
-        eprintln!(
-            "{} batch re-apply failed: {e}",
-            style("warning:").yellow().bold()
-        );
-        return 0;
+fn return_unconfirmed(reg: &mut registry::Registry, config: &config::Config) -> usize {
+    let mut count = 0usize;
+    for path in scanner::unconfirmed(reg.list(), config) {
+        if warn_on_failure(tmutil::remove_exclusion(&path)).is_none() {
+            continue;
+        }
+        if verbose() {
+            eprintln!(
+                "{} returned to backup: {}",
+                style("verbose:").dim(),
+                path.display()
+            );
+        }
+        reg.remove(&path.to_string_lossy());
+        count += 1;
     }
     count
 }
 
-fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<String> {
-    let new_candidates: Vec<PathBuf> = candidates
+fn reapply_lost(reg: &registry::Registry) -> usize {
+    tmutil::add_exclusions(&lost_exclusions(reg))
         .into_iter()
-        .filter(|p| !reg.contains(&p.to_string_lossy()))
-        .collect();
+        .filter_map(warn_on_failure)
+        .count()
+}
+
+/// The registered paths that no longer carry the exclusion attribute.
+fn lost_exclusions(reg: &registry::Registry) -> Vec<PathBuf> {
+    let entries: Vec<String> = reg.list().to_vec();
+    let paths: Vec<PathBuf> = entries.iter().map(PathBuf::from).collect();
+    let status = tmutil::are_excluded(&paths);
+
+    paths
+        .into_iter()
+        .zip(status.iter())
+        .filter(|(_, excluded)| !**excluded)
+        .map(|(path, _)| path)
+        .collect()
+}
+
+fn warn_on_failure(result: Result<(), String>) -> Option<()> {
+    result
+        .map_err(|e| eprintln!("{} {e}", style("warning:").yellow().bold()))
+        .ok()
+}
+
+fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<String> {
+    let new_candidates = unregistered(reg, candidates);
 
     if new_candidates.is_empty() {
         return vec![];
@@ -120,13 +180,9 @@ fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<Stri
 
     if !to_exclude.is_empty() {
         let exclude_paths: Vec<PathBuf> = to_exclude.iter().map(|(p, _)| p.clone()).collect();
-        if let Err(e) = tmutil::add_exclusions(&exclude_paths) {
-            eprintln!(
-                "{} batch exclusion failed: {e}",
-                style("warning:").yellow().bold()
-            );
-        } else {
-            for (_, s) in to_exclude {
+        let results = tmutil::add_exclusions(&exclude_paths);
+        for ((_, s), result) in to_exclude.into_iter().zip(results) {
+            if warn_on_failure(result).is_some() {
                 reg.add(&s);
                 added.push(s);
             }
@@ -136,12 +192,33 @@ fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<Stri
     added
 }
 
+fn unregistered(reg: &registry::Registry, candidates: Vec<PathBuf>) -> Vec<PathBuf> {
+    candidates
+        .into_iter()
+        .filter(|p| !reg.contains(&p.to_string_lossy()))
+        .collect()
+}
+
 fn print_summary(
+    returned: usize,
     re_applied: usize,
     total_added: usize,
     total_managed: usize,
     saved_bytes: Option<u64>,
 ) {
+    if returned > 0 {
+        println!(
+            "{} {} {}",
+            style("Returned to backup:").bold(),
+            returned,
+            if returned == 1 {
+                "exclusion"
+            } else {
+                "exclusions"
+            }
+        );
+    }
+
     if re_applied > 0 {
         println!(
             "{} {} lost {}",

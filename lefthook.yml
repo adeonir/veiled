@@ -6,7 +6,7 @@ pre-commit:
       run: cargo fmt -- --check
     - name: clippy
       glob: '*.rs'
-      run: cargo clippy -- -D warnings
+      run: cargo clippy --all-targets -- -D warnings
     - name: test
       glob: '*.rs'
-      run: cargo test --bin veiled
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE cargo test --bin veiled
