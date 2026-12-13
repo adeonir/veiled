@@ -4,10 +4,10 @@ import Foundation
 ///
 /// The core files live in a `core` folder inside the data directory, so the legacy
 /// `config.toml`, `config.json`, and `registry.json` beside it are only read, never rewritten.
-public struct CoreStore {
+public struct CoreStore: Sendable {
     public let directory: URL
     let home: String
-    private let fileManager = FileManager.default
+    private var fileManager: FileManager { .default }
 
     public init(directory: URL, home: String = NSHomeDirectory()) {
         self.directory = directory
@@ -34,16 +34,46 @@ public struct CoreStore {
     /// applies the scope migration, and writes the core file. Without any file it returns
     /// the defaults and writes nothing.
     public func loadConfig() throws -> Config {
-        if let text = try read(coreConfigURL) {
-            return try wrap(coreConfigURL) { try RawConfig(table: Self.table(json: text)).resolved(home: home) }
+        if let config = try existingConfig() { return config }
+        guard hasLegacyConfig else { return RawConfig().resolved(home: home) }
+        return try locked {
+            if let config = try existingConfig() { return config }
+            guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
+            raw.migrate(home: home, fileManager: fileManager)
+            try write(encode(raw), to: coreConfigURL)
+            return raw.resolved(home: home)
         }
-        guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
-        raw.migrate(home: home, fileManager: fileManager)
-        try write(encode(raw), to: coreConfigURL)
-        return raw.resolved(home: home)
     }
 
     public func saveConfig(_ config: Config) throws {
+        try locked { try saveConfigUnlocked(config) }
+    }
+
+    /// Reads the config, applies `body`, and writes the result, all under the exclusive lock.
+    public func updateConfig(_ body: (inout Config) throws -> Void) throws {
+        try locked {
+            var config = try existingConfig() ?? loadConfigImporting()
+            try body(&config)
+            try saveConfigUnlocked(config)
+        }
+    }
+
+    private func existingConfig() throws -> Config? {
+        guard let text = try read(coreConfigURL) else { return nil }
+        return try wrap(coreConfigURL) { try RawConfig(table: Self.table(json: text)).resolved(home: home) }
+    }
+
+    private var hasLegacyConfig: Bool {
+        ["config.toml", "config.json"].contains { fileManager.fileExists(atPath: directory.appendingPathComponent($0).path) }
+    }
+
+    private func loadConfigImporting() throws -> Config {
+        guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
+        raw.migrate(home: home, fileManager: fileManager)
+        return raw.resolved(home: home)
+    }
+
+    private func saveConfigUnlocked(_ config: Config) throws {
         var raw = RawConfig()
         raw.searchPaths = config.searchPaths
         raw.extraExclusions = config.extraExclusions
@@ -82,19 +112,107 @@ public struct CoreStore {
     /// Loads the registry. On the first run it imports the legacy `registry.json` into the
     /// core file. A missing or empty legacy file gives an empty registry.
     public func loadRegistry() throws -> Registry {
-        if let text = try read(coreRegistryURL) {
-            return try wrap(coreRegistryURL) { try Registry(table: Self.table(json: text)) }
+        do {
+            if let registry = try existingRegistry() { return registry }
+        } catch is CorruptRegistry {
+            return try locked { try existingOrRecoveredRegistry() ?? Registry() }
         }
-        let legacy = directory.appendingPathComponent("registry.json")
-        guard let text = try read(legacy), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return Registry()
+        guard legacyRegistry() != nil else { return Registry() }
+        return try locked {
+            if let registry = try existingRegistry() { return registry }
+            guard let legacy = legacyRegistry() else { return Registry() }
+            let registry = try wrap(legacy.url) { try Registry(table: Self.table(json: legacy.text)) }
+            try saveRegistryUnlocked(registry)
+            return registry
         }
-        let registry = try wrap(legacy) { try Registry(table: Self.table(json: text)) }
-        try saveRegistry(registry)
-        return registry
     }
 
     public func saveRegistry(_ registry: Registry) throws {
+        try locked { try saveRegistryUnlocked(registry) }
+    }
+
+    /// Reads the registry, applies `body`, and writes the result, all under the exclusive lock.
+    public func updateRegistry(_ body: (inout Registry) throws -> Void) throws {
+        try locked {
+            var registry = try existingOrRecoveredRegistry() ?? importedRegistry()
+            try body(&registry)
+            try saveRegistryUnlocked(registry)
+        }
+    }
+
+    /// Marks a core registry file that cannot be parsed.
+    private struct CorruptRegistry: Error {}
+
+    private func existingRegistry() throws -> Registry? {
+        guard fileManager.fileExists(atPath: coreRegistryURL.path) else { return nil }
+        let data = try Data(contentsOf: coreRegistryURL)
+        guard let text = String(data: data, encoding: .utf8),
+              let registry = try? Registry(table: Self.table(json: text)) else { throw CorruptRegistry() }
+        return registry
+    }
+
+    /// Under the lock: the registry, or when the file is corrupt, the registry rebuilt from the xattrs.
+    private func existingOrRecoveredRegistry() throws -> Registry? {
+        do { return try existingRegistry() } catch is CorruptRegistry { return try recoverRegistry() }
+    }
+
+    /// Copies the corrupt file unchanged to `diagnostics`, then rebuilds the registry from the
+    /// exclusion xattrs of the paths it can still name: those the corrupt file still shows as
+    /// complete strings and those in the legacy `registry.json`. Fails, leaving the file in
+    /// place, when the copy cannot be made.
+    private func recoverRegistry() throws -> Registry {
+        let folder = directory.appendingPathComponent("diagnostics")
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "registry-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json"
+        try fileManager.copyItem(at: coreRegistryURL, to: folder.appendingPathComponent(name))
+
+        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
+        if let legacy = try? importedRegistry() { candidates += legacy.paths }
+        var seen = Set<String>()
+        let registry = Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
+        try saveRegistryUnlocked(registry)
+        return registry
+    }
+
+    /// The absolute paths among the complete JSON strings of a damaged file, in order.
+    private func salvagedPaths(from data: Data) -> [String] {
+        let text = String(decoding: data, as: UTF8.self)
+        guard let pattern = try? NSRegularExpression(pattern: #""(?:[^"\\]|\\.)*""#) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        return pattern.matches(in: text, range: range).compactMap { match in
+            guard let literal = Range(match.range, in: text),
+                  let decoded = try? JSONDecoder().decode(String.self, from: Data(text[literal].utf8)),
+                  decoded.hasPrefix("/") else { return nil }
+            return decoded
+        }
+    }
+
+    /// Excludes each path from Time Machine and registers the ones that succeed, returning one
+    /// result per path in the order received. A corrupt registry is reconciled with the xattrs
+    /// first, so nothing is applied when that fails.
+    public func exclude(_ paths: [String]) throws -> [Result<Void, any Error>] {
+        var results: [Result<Void, any Error>] = []
+        try updateRegistry { registry in
+            results = TimeMachine.add(paths)
+            for (path, result) in zip(paths, results) {
+                if case .success = result, !registry.paths.contains(path) { registry.paths.append(path) }
+            }
+        }
+        return results
+    }
+
+    private func legacyRegistry() -> (url: URL, text: String)? {
+        let url = directory.appendingPathComponent("registry.json")
+        guard let text = try? read(url), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return (url, text)
+    }
+
+    private func importedRegistry() throws -> Registry {
+        guard let legacy = legacyRegistry() else { return Registry() }
+        return try wrap(legacy.url) { try Registry(table: Self.table(json: legacy.text)) }
+    }
+
+    private func saveRegistryUnlocked(_ registry: Registry) throws {
         var object: [String: Any] = ["paths": registry.paths]
         object["saved_bytes"] = registry.savedBytes
         object["last_update_check"] = registry.lastUpdateCheck
@@ -108,9 +226,47 @@ public struct CoreStore {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
+    /// Runs `body` while holding an exclusive `flock` on a lock file beside the core files.
+    /// The lock is on a separate file because every write replaces the data file's inode.
+    private func locked<T>(_ body: () throws -> T) throws -> T {
+        let folder = coreConfigURL.deletingLastPathComponent()
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = folder.appendingPathComponent(".lock").path
+        let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw CoreError("failed to open \(path): \(String(cString: strerror(errno)))") }
+        defer { close(descriptor) }
+        while flock(descriptor, LOCK_EX) != 0 {
+            guard errno == EINTR else { throw CoreError("failed to lock \(path): \(String(cString: strerror(errno)))") }
+        }
+        defer { flock(descriptor, LOCK_UN) }
+        return try body()
+    }
+
+    /// Writes to a temporary file in the same folder, syncs it, then renames it over `url`,
+    /// so a reader sees the previous complete content or the new one.
     private func write(_ data: Data, to url: URL) throws {
-        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
+        let folder = url.deletingLastPathComponent()
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let temporary = folder.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else { throw CoreError("failed to write \(url.path): \(String(cString: strerror(errno)))") }
+        var failure: String?
+        let written = data.withUnsafeBytes { buffer -> Bool in
+            var offset = 0
+            while offset < buffer.count {
+                let count = Darwin.write(descriptor, buffer.baseAddress! + offset, buffer.count - offset)
+                if count < 0 { if errno == EINTR { continue }; return false }
+                offset += count
+            }
+            return true
+        }
+        if !written || fsync(descriptor) != 0 { failure = String(cString: strerror(errno)) }
+        close(descriptor)
+        if failure == nil, rename(temporary.path, url.path) != 0 { failure = String(cString: strerror(errno)) }
+        if let failure {
+            unlink(temporary.path)
+            throw CoreError("failed to write \(url.path): \(failure)")
+        }
     }
 
     private func wrap<T>(_ url: URL, _ body: () throws -> T) throws -> T {
