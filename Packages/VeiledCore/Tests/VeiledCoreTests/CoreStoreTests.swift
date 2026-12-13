@@ -304,3 +304,73 @@ private struct Fixture {
         #expect(Builtins.siblings(for: "src", rules: []) == nil)
     }
 }
+
+@Suite struct LockingAndAtomicWriteTests {
+    @Test func secondWriterWaitsForTheFirst() async throws {
+        let f = try Fixture()
+        let events = EventLog()
+        let store = f.store
+
+        let first = Task.detached {
+            try store.updateRegistry { registry in
+                events.add("first holds")
+                Thread.sleep(forTimeInterval: 0.4)
+                events.add("first done")
+                registry.paths.append("/a")
+            }
+        }
+        while !events.all.contains("first holds") { try await Task.sleep(for: .milliseconds(5)) }
+        let second = Task.detached {
+            try store.updateRegistry { registry in
+                events.add("second start")
+                registry.paths.append("/b")
+            }
+        }
+        try await first.value
+        try await second.value
+
+        #expect(events.all == ["first holds", "first done", "second start"])
+        #expect(try f.store.loadRegistry().paths == ["/a", "/b"])
+    }
+
+    @Test func concurrentUpdatesLoseNothing() async throws {
+        let f = try Fixture()
+        let store = f.store
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<20 {
+                group.addTask { try store.updateRegistry { $0.paths.append("/p\(index)") } }
+            }
+            try await group.waitForAll()
+        }
+        #expect(Set(try f.store.loadRegistry().paths).count == 20)
+    }
+
+    @Test func failedWriteKeepsThePreviousContent() throws {
+        let f = try Fixture()
+        try f.store.saveRegistry(Registry(paths: ["/old"]))
+        let folder = f.directory.appendingPathComponent("core").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+
+        #expect(throws: (any Error).self) { try f.store.saveRegistry(Registry(paths: ["/new"])) }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        #expect(try f.store.loadRegistry().paths == ["/old"])
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: folder).filter { $0.hasSuffix(".tmp") }
+        #expect(leftovers.isEmpty)
+    }
+
+    @Test func writeReplacesContentWholly() throws {
+        let f = try Fixture()
+        try f.store.saveRegistry(Registry(paths: Array(repeating: "/long/path/to/something", count: 200)))
+        try f.store.saveRegistry(Registry(paths: ["/x"]))
+        #expect(try f.store.loadRegistry().paths == ["/x"])
+    }
+}
+
+private final class EventLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [String] = []
+    func add(_ event: String) { lock.lock(); events.append(event); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return events }
+}
