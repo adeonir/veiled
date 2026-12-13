@@ -43,7 +43,7 @@ These run automatically on every commit via lefthook:
 
 ```bash
 cargo fmt -- --check         # Check formatting
-cargo clippy -- -D warnings  # Lint (pedantic, warnings are errors)
+cargo clippy --all-targets -- -D warnings  # Lint (pedantic, warnings are errors)
 ```
 
 To auto-fix formatting:
