@@ -106,27 +106,47 @@ private struct Fixture {
         #expect(try f.store.loadRegistry() == Registry())
     }
 
-    @Test func importNeverRewritesOrRemovesLegacyFiles() throws {
+    @Test func importRemovesLegacyFiles() throws {
         let f = try Fixture()
-        let toml = "search_paths = [\"~/Projects\", \"~/Developer\"]\nignore_paths = []\n"
-        let json = #"{"searchPaths":["~/x"]}"#
-        let registry = #"{"paths":["/a"]}"#
-        try f.put("config.toml", toml)
-        try f.put("config.json", json)
-        try f.put("registry.json", registry)
+        try f.put("config.toml", "search_paths = [\"~/Projects\", \"~/Developer\"]\nignore_paths = []\n")
+        try f.put("config.json", #"{"searchPaths":["~/x"]}"#)
+        try f.put("registry.json", #"{"paths":["/a"]}"#)
 
-        var config = try f.store.loadConfig()
-        config.autoUpdate = false
-        try f.store.saveConfig(config)
-        var reg = try f.store.loadRegistry()
-        reg.paths.append("/b")
-        try f.store.saveRegistry(reg)
+        _ = try f.store.loadConfig()
+        #expect(try f.store.loadRegistry().paths == ["/a"])
 
-        #expect(try f.text("config.toml") == toml)
-        #expect(try f.text("config.json") == json)
-        #expect(try f.text("registry.json") == registry)
+        #expect(!f.exists("config.toml"))
+        #expect(!f.exists("config.json"))
+        #expect(!f.exists("registry.json"))
         #expect(f.exists("core/config.json"))
         #expect(f.exists("core/registry.json"))
+    }
+
+    @Test func importThroughUpdateRemovesLegacyFiles() throws {
+        let f = try Fixture()
+        try f.put("config.toml", "config_version = 2\nsearch_paths = [\"/a\"]")
+        try f.put("registry.json", #"{"paths":["/a"]}"#)
+
+        try f.store.updateConfig { $0.autoUpdate = false }
+        try f.store.updateRegistry { $0.paths.append("/b") }
+
+        #expect(!f.exists("config.toml"))
+        #expect(!f.exists("registry.json"))
+        #expect(try f.store.loadRegistry().paths == ["/a", "/b"])
+    }
+
+    @Test func failedImportKeepsLegacyFiles() throws {
+        let f = try Fixture()
+        try f.put("config.toml", "search_paths = 1")
+        try f.put("registry.json", #"{"paths":1}"#)
+
+        #expect(throws: (any Error).self) { try f.store.loadConfig() }
+        #expect(throws: (any Error).self) { try f.store.loadRegistry() }
+
+        #expect(f.exists("config.toml"))
+        #expect(f.exists("registry.json"))
+        #expect(!f.exists("core/config.json"))
+        #expect(!f.exists("core/registry.json"))
     }
 
     @Test func importHappensOnce() throws {

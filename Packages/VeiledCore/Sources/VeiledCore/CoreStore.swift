@@ -3,7 +3,8 @@ import Foundation
 /// Reads and writes the core's own JSON files, importing the legacy files once.
 ///
 /// The core files live in a `core` folder inside the data directory, so the legacy
-/// `config.toml`, `config.json`, and `registry.json` beside it are only read, never rewritten.
+/// `config.toml`, `config.json`, and `registry.json` beside it are never rewritten. Once the
+/// core file is written, the legacy files it replaces are removed.
 public struct CoreStore: Sendable {
     public let directory: URL
     let home: String
@@ -41,6 +42,7 @@ public struct CoreStore: Sendable {
             guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
             raw.migrate(home: home, fileManager: fileManager)
             try write(encode(raw), to: coreConfigURL)
+            removeLegacy(["config.toml", "config.json"])
             return raw.resolved(home: home)
         }
     }
@@ -82,6 +84,7 @@ public struct CoreStore: Sendable {
         raw.version = config.version
         raw.rules = config.rules
         try write(encode(raw), to: coreConfigURL)
+        removeLegacy(["config.toml", "config.json"])
     }
 
     private func legacyConfig() throws -> RawConfig? {
@@ -217,6 +220,15 @@ public struct CoreStore: Sendable {
         object["saved_bytes"] = registry.savedBytes
         object["last_update_check"] = registry.lastUpdateCheck
         try write(Self.json(object), to: coreRegistryURL)
+        removeLegacy(["registry.json"])
+    }
+
+    /// Removes legacy files once the core file that replaces them is written. A file that
+    /// cannot be removed stays; the core file already takes precedence over it.
+    private func removeLegacy(_ names: [String]) {
+        for name in names {
+            try? fileManager.removeItem(at: directory.appendingPathComponent(name))
+        }
     }
 
     // MARK: Files
