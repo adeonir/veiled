@@ -1,4 +1,5 @@
 import Foundation
+import VeiledCore
 
 enum CLICommand {
     case start
@@ -12,7 +13,7 @@ enum CLICommand {
     case update
 }
 
-func execute(_ invocation: CLIInvocation) throws {
+func execute(_ invocation: CLIInvocation) async throws {
     switch invocation.command {
     case .start: throw CommandUnavailable()
     case .stop: throw CommandUnavailable()
@@ -22,7 +23,17 @@ func execute(_ invocation: CLIInvocation) throws {
     case .add(let path): try ExclusionCommands().add(path)
     case .remove(let path): try ExclusionCommands().remove(path, verbose: invocation.verbose)
     case .status: throw CommandUnavailable()
-    case .update: throw CommandUnavailable()
+    case .update:
+        var endpoint = ReleaseChecker.latestReleaseURL
+        if let value = ProcessInfo.processInfo.environment["VEILED_RELEASES_URL"],
+           let url = URL(string: value), url.scheme == "http", url.host == "127.0.0.1" {
+            endpoint = url
+        }
+        if let latest = try await ReleaseChecker().latestVersion(comparedTo: veiledVersion, endpoint: endpoint) {
+            print("Update available: \(veiledVersion) → \(latest)")
+        } else {
+            print("Already up to date (\(veiledVersion)).")
+        }
     }
 }
 

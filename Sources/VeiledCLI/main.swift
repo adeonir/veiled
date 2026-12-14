@@ -8,7 +8,7 @@ do {
     case .output(let text):
         print(text)
     case .execute(let invocation):
-        try execute(invocation)
+        try await execute(invocation)
     }
 } catch let error as CLIUsageError {
     FileHandle.standardError.write(Data("error: \(error.message)\n".utf8))
