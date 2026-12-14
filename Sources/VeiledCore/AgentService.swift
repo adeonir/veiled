@@ -59,7 +59,7 @@ public struct AgentService {
     public func unregister() throws {
         do {
             try service.unregister()
-        } catch let error as NSError where error.domain == "SMErrorDomain" && error.code == kSMErrorJobNotFound {
+        } catch let error as NSError where error.domain == "SMAppServiceErrorDomain" && error.code == kSMErrorJobNotFound {
             return
         }
     }
