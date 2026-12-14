@@ -1,3 +1,4 @@
+import Darwin
 import XCTest
 
 /// The app's interface observed through the dashboard window and the app menu.
@@ -76,6 +77,164 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.descendants(matching: .any)["status.nextScan"].exists)
     }
 
+    // Searching filters the exclusions by name or path.
+    func testSearchFiltersExclusionsByNameOrPath() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let alpha = try fixture.folder("alpha-project")
+        let beta = try fixture.folder("beta-project")
+        try fixture.seedRegistry(paths: [alpha, beta])
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "the seeded exclusion should be listed")
+        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+
+        let search = dashboard.textFields["exclusions.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the pane should offer a search field")
+        search.click()
+        search.typeText("beta")
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[alpha])
+        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+
+        search.typeKey("a", modifierFlags: .command)
+        search.typeText("veiled-ui-")
+        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "a path match should list the exclusion again")
+        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+    }
+
+    // MARK: Removing an individual exclusion
+
+    // Removing an individual exclusion updates the list, the registry, and the attribute.
+    func testRemovingAnExclusionUpdatesTheListRegistryAndAttribute() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let alpha = try fixture.folder("alpha-project")
+        let beta = try fixture.folder("beta-project")
+        fixture.markExcluded(alpha)
+        fixture.markExcluded(beta)
+        try fixture.seedRegistry(paths: [alpha, beta], savedBytes: 2048, measuredAt: 1_765_000_000)
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        let alphaRow = dashboard.descendants(matching: .any)[alpha]
+        XCTAssertTrue(alphaRow.waitForExistence(timeout: 5))
+        let removeButton = alphaRow.buttons["exclusions.remove"]
+        XCTAssertTrue(removeButton.exists, "each row should offer a remove action")
+        removeButton.click()
+
+        Self.awaitDisappearance(of: alphaRow)
+        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists, "the other exclusion should stay")
+        XCTAssertFalse(fixture.isExcluded(alpha), "the attribute should be cleared")
+        XCTAssertTrue(fixture.isExcluded(beta), "the other attribute should stay")
+        let registry = try XCTUnwrap(fixture.readRegistry())
+        XCTAssertEqual(registry["paths"] as? [String], [beta])
+    }
+
+    // MARK: Remove All
+
+    // Remove All asks for confirmation before removing every exclusion.
+    func testRemoveAllAsksForConfirmationAndRemovesEveryExclusion() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let alpha = try fixture.folder("alpha-project")
+        let beta = try fixture.folder("beta-project")
+        fixture.markExcluded(alpha)
+        fixture.markExcluded(beta)
+        try fixture.seedRegistry(paths: [alpha, beta])
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        let removeAll = dashboard.buttons["exclusions.removeAll"]
+        XCTAssertTrue(removeAll.waitForExistence(timeout: 5))
+        removeAll.click()
+
+        let confirm = app.descendants(matching: .any)["exclusions.confirmRemoveAll"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Remove All should ask for confirmation")
+
+        app.descendants(matching: .any)["exclusions.cancelRemoveAll"].click()
+        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "cancelling should keep the exclusions")
+        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+        XCTAssertTrue(fixture.isExcluded(alpha), "cancelling should keep the attribute")
+
+        removeAll.click()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.click()
+
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[alpha])
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[beta])
+        XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.empty"].waitForExistence(timeout: 5))
+        XCTAssertFalse(fixture.isExcluded(alpha))
+        XCTAssertFalse(fixture.isExcluded(beta))
+        let registry = try XCTUnwrap(fixture.readRegistry())
+        XCTAssertEqual(registry["paths"] as? [String], [])
+    }
+
+    // MARK: Saved space measurement
+
+    // The pane shows the last measurement and Recalculate recomputes the saved space.
+    func testPaneShowsTheLastMeasurementAndRecalculateRecomputesIt() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let alpha = try fixture.folder("alpha-project")
+        let beta = try fixture.folder("beta-project")
+        try fixture.seedRegistry(paths: [alpha, beta], savedBytes: 999, measuredAt: nil)
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        let saved = dashboard.descendants(matching: .any)["exclusions.saved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the pane should show the saved space")
+        XCTAssertEqual(saved.label, "999 B")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.unmeasured"].exists, "without a measurement the pane says so")
+
+        let recalculate = dashboard.buttons["exclusions.recalculate"]
+        XCTAssertTrue(recalculate.exists, "the pane should offer Recalculate")
+        XCTAssertTrue(recalculate.isEnabled)
+        recalculate.click()
+
+        // Each folder holds one 8-byte file: 16 bytes together.
+        let measured = NSPredicate(format: "label == %@", "16 B")
+        let updated = XCTNSPredicateExpectation(predicate: measured, object: saved)
+        XCTAssertEqual(XCTWaiter().wait(for: [updated], timeout: 10), .completed, "Recalculate should show the measured space")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.measured"].exists, "the pane should show the last measurement time")
+        let registry = try XCTUnwrap(fixture.readRegistry())
+        XCTAssertEqual(registry["saved_bytes"] as? Int, 16)
+        XCTAssertNotNil(registry["saved_bytes_measured_at"])
+    }
+
+    // MARK: Adding a folder
+
+    // Adding a folder through the selection dialog applies the attribute and registers it.
+    func testAddFolderThroughTheSelectionDialogRegistersIt() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let fresh = try fixture.folder("fresh-project")
+        try fixture.seedRegistry(paths: [])
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.empty"].exists)
+
+        dashboard.buttons["exclusions.add"].click()
+        XCTAssertTrue(Self.chooseInOpenPanel(app, path: fresh), "the dialog should let the test pick a folder")
+
+        let row = dashboard.descendants(matching: .any)[fresh]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the chosen folder should appear in the list")
+        XCTAssertTrue(fixture.isExcluded(fresh), "the folder should carry the exclusion attribute")
+        let registry = try XCTUnwrap(fixture.readRegistry())
+        XCTAssertEqual(registry["paths"] as? [String], [fresh])
+    }
+
     // MARK: Helpers
 
     /// Launches the app with the dashboard window open, since the menu bar item
@@ -88,6 +247,77 @@ final class VeiledUITests: XCTestCase {
         }
         app.launch()
         return app
+    }
+
+    private static func awaitDisappearance(of element: XCUIElement, timeout: TimeInterval = 5) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: timeout), .completed)
+    }
+
+    /// Picks a folder in the open panel: the Go to Folder sheet, the path, and the
+    /// panel's confirm button. Returns false when the panel is unreachable.
+    private static func chooseInOpenPanel(_ app: XCUIApplication, path: String) -> Bool {
+        let sheet = app.sheets.firstMatch
+        guard sheet.waitForExistence(timeout: 10) else { return false }
+        app.typeKey("g", modifierFlags: .command)
+        let field = app.textFields.firstMatch
+        guard field.waitForExistence(timeout: 5) else { return false }
+        field.typeText("\(path)\r")
+        let open = sheet.buttons["Open"].exists ? sheet.buttons["Open"] : sheet.buttons["Choose"]
+        guard open.waitForExistence(timeout: 5) else { return false }
+        open.click()
+        return true
+    }
+}
+
+/// A redirected data directory with seeded exclusions, so the tests never touch
+/// the person's own registry or backups.
+private final class ExclusionFixture {
+    let configPath: String
+    private let root: URL
+
+    init() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("veiled-ui-\(UUID().uuidString)", isDirectory: true)
+        let config = root.appendingPathComponent("config", isDirectory: true)
+        try FileManager.default.createDirectory(at: config.appendingPathComponent("core"), withIntermediateDirectories: true)
+        configPath = config.path
+    }
+
+    func folder(_ name: String) throws -> String {
+        let url = root.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data("contents".utf8).write(to: url.appendingPathComponent("file.txt"))
+        return url.path
+    }
+
+    func seedRegistry(paths: [String], savedBytes: Int? = nil, measuredAt: Int? = nil) throws {
+        var registry: [String: Any] = ["paths": paths]
+        registry["saved_bytes"] = savedBytes
+        registry["saved_bytes_measured_at"] = measuredAt
+        let data = try JSONSerialization.data(withJSONObject: registry)
+        try data.write(to: URL(fileURLWithPath: configPath).appendingPathComponent("core/registry.json"))
+    }
+
+    /// The registry file as the app left it.
+    func readRegistry() throws -> [String: Any]? {
+        let url = URL(fileURLWithPath: configPath).appendingPathComponent("core/registry.json")
+        let data = try Data(contentsOf: url)
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    /// Marks the path with the exclusion attribute, the way a registered exclusion stands.
+    func markExcluded(_ path: String) {
+        let value = Array("com.apple.backupd".utf8)
+        setxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", value, value.count, 0, 0)
+    }
+
+    func isExcluded(_ path: String) -> Bool {
+        getxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) >= 0
+    }
+
+    func cleanUp() {
+        try? FileManager.default.removeItem(at: root)
     }
 }
 

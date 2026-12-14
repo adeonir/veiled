@@ -9,7 +9,8 @@ struct DashboardView: View {
             Text("Dashboard")
                 .font(.system(size: 22, weight: .bold))
             ScanStatusSection()
-            Spacer()
+            Divider()
+            ExclusionsPane()
         }
         .padding(24)
         .frame(minWidth: 640, minHeight: 400)

@@ -13,9 +13,11 @@
 		3EDAC1F6E6C9B64FA72147D3 /* PreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEAF7A55BCC289584865FC7F /* PreviewView.swift */; };
 		49C53E31137A5610C717D316 /* RunTimeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05F2F9F67F5F0D34B14BDA05 /* RunTimeFormat.swift */; };
 		4B9E7CB3E3411D6391B9BB54 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5D5BA5D9427C1AC32D33EE /* AppState.swift */; };
+		8FEFDA2F08C8069E3B261F7B /* ExclusionsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56A05071D5D00E0954404BC5 /* ExclusionsPane.swift */; };
 		97B4E7184C3299364ACD597C /* VeiledCore in Frameworks */ = {isa = PBXBuildFile; productRef = 064604A33C13B36487B705FB /* VeiledCore */; };
 		ADB92D559C38A73595EF48DE /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C83126117B2B2F0C906AB9 /* PopoverView.swift */; };
 		B8C31786F4D7A20F4C61F154 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDF6DF49CFAB2449B5B9A97 /* DashboardView.swift */; };
+		C677F9ECC151D227805397F3 /* ExclusionsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3053F2CD2949B33F89106A34 /* ExclusionsModel.swift */; };
 		D247132E8D1239F05DE3B89B /* VeiledUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D8684F5CF968C64A3100F3 /* VeiledUITests.swift */; };
 /* End PBXBuildFile section */
 
@@ -32,10 +34,12 @@
 /* Begin PBXFileReference section */
 		05F2F9F67F5F0D34B14BDA05 /* RunTimeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTimeFormat.swift; sourceTree = "<group>"; };
 		2BE81DC25857210CF377D6A4 /* VeiledApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeiledApp.swift; sourceTree = "<group>"; };
+		3053F2CD2949B33F89106A34 /* ExclusionsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExclusionsModel.swift; sourceTree = "<group>"; };
 		3754554F2BEA73AA8E3709B4 /* Veiled.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Veiled.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		410790B8787B22A6CC571E82 /* adk-417 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "adk-417"; path = ..; sourceTree = SOURCE_ROOT; };
 		4B8065F2CEA16ECE813E414B /* ImpactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactView.swift; sourceTree = "<group>"; };
 		4F5D5BA5D9427C1AC32D33EE /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
-		6770CA1ED18559D32AC7A9E6 /* adk-415 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "adk-415"; path = ..; sourceTree = SOURCE_ROOT; };
+		56A05071D5D00E0954404BC5 /* ExclusionsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExclusionsPane.swift; sourceTree = "<group>"; };
 		7753FF7041CD88925F2C5C8C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A8C83126117B2B2F0C906AB9 /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
 		ABDF6DF49CFAB2449B5B9A97 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
@@ -60,7 +64,7 @@
 		2BFE03AEA16501443732C74F /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				6770CA1ED18559D32AC7A9E6 /* adk-415 */,
+				410790B8787B22A6CC571E82 /* adk-417 */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -80,6 +84,8 @@
 			children = (
 				4F5D5BA5D9427C1AC32D33EE /* AppState.swift */,
 				ABDF6DF49CFAB2449B5B9A97 /* DashboardView.swift */,
+				3053F2CD2949B33F89106A34 /* ExclusionsModel.swift */,
+				56A05071D5D00E0954404BC5 /* ExclusionsPane.swift */,
 				4B8065F2CEA16ECE813E414B /* ImpactView.swift */,
 				7753FF7041CD88925F2C5C8C /* Info.plist */,
 				A8C83126117B2B2F0C906AB9 /* PopoverView.swift */,
@@ -204,6 +210,8 @@
 			files = (
 				4B9E7CB3E3411D6391B9BB54 /* AppState.swift in Sources */,
 				B8C31786F4D7A20F4C61F154 /* DashboardView.swift in Sources */,
+				C677F9ECC151D227805397F3 /* ExclusionsModel.swift in Sources */,
+				8FEFDA2F08C8069E3B261F7B /* ExclusionsPane.swift in Sources */,
 				159D5B91FB34284CA2C46032 /* ImpactView.swift in Sources */,
 				ADB92D559C38A73595EF48DE /* PopoverView.swift in Sources */,
 				3EDAC1F6E6C9B64FA72147D3 /* PreviewView.swift in Sources */,
