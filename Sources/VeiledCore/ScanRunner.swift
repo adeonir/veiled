@@ -72,6 +72,7 @@ public enum ScanRunner {
             if registry.paths != pathsBeforeScan || registry.savedBytes == nil {
                 let bytes = DiskSize.totalSize(of: registry.paths)
                 registry.savedBytes = bytes > 0 ? bytes : nil
+                registry.savedBytesMeasuredAt = bytes > 0 ? Int64(Date.now.timeIntervalSince1970) : nil
             }
             applied.totalExclusions = registry.paths.count
             applied.savedBytes = registry.savedBytes
