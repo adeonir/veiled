@@ -68,7 +68,6 @@ fn is_service_error(error: &NSError, code: NSInteger) -> bool {
 /// Registers the agent so launchd runs it on the schedule the bundled plist defines. The plist
 /// must be inside the running bundle; without it the framework refuses the registration.
 pub fn register() -> Result<(), Box<dyn std::error::Error>> {
-    remove_legacy_agent();
     // SAFETY: plain ObjC call; the returned NSError is a managed handle.
     unsafe { service().registerAndReturnError() }.map_err(|error| {
         format!(
@@ -79,34 +78,9 @@ pub fn register() -> Result<(), Box<dyn std::error::Error>> {
     })
 }
 
-/// Removes the launchctl-based agent the released versions installed under the user's
-/// `LaunchAgents` directory: the job is booted out and its plist file deleted, so the
-/// `SMAppService` registration stays the only scheduling source. A missing legacy job,
-/// or a launchctl that refuses to boot it out, is not an error.
-pub fn remove_legacy_agent() {
-    let Some(home) = std::env::var_os("HOME") else {
-        return;
-    };
-    let legacy_plist = PathBuf::from(home)
-        .join("Library/LaunchAgents")
-        .join(PLIST_NAME);
-    if !legacy_plist.is_file() {
-        return;
-    }
-    // SAFETY: plain libc call for the user identifier launchctl scopes the job to.
-    let target = format!("gui/{}/{}", unsafe { libc::getuid() }, "com.veiled.agent");
-    let _ = Command::new("launchctl")
-        .args(["bootout", &target])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let _ = std::fs::remove_file(legacy_plist);
-}
-
 /// Unregisters the agent so launchd stops scheduling it. A registration that is already gone
 /// clears nothing and succeeds.
 pub fn unregister() -> Result<(), Box<dyn std::error::Error>> {
-    remove_legacy_agent();
     // SAFETY: plain ObjC call; the returned NSError is a managed handle.
     let result = unsafe { service().unregisterAndReturnError() };
     match result {
@@ -137,7 +111,6 @@ pub fn launch_program(arguments: &[&str]) -> Result<(), Box<dyn std::error::Erro
 /// Unregisters and registers the agent again, so a replaced bundle takes over the scheduling.
 /// Returns `false` when nothing was registered.
 pub fn restart() -> Result<bool, Box<dyn std::error::Error>> {
-    remove_legacy_agent();
     if !is_registered() {
         return Ok(false);
     }

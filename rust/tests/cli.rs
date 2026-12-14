@@ -340,62 +340,6 @@ fn status_reports_a_missing_plist_without_checking_the_daemon() {
         .stderr(predicate::str::is_empty());
 }
 
-fn stub_launchctl(dir: &Path) -> PathBuf {
-    let stub = dir.join("launchctl");
-    fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    dir.to_path_buf()
-}
-
-fn plant_legacy_plist(sandbox: &Sandbox) -> PathBuf {
-    let legacy = sandbox
-        .home
-        .path()
-        .join("Library/LaunchAgents/com.veiled.agent.plist");
-    fs::create_dir_all(legacy.parent().unwrap()).unwrap();
-    fs::write(&legacy, "<plist version=\"1.0\"></plist>\n").unwrap();
-    legacy
-}
-
-#[test]
-fn stop_removes_the_legacy_launchctl_agent_when_nothing_is_registered() {
-    let sandbox = Sandbox::new();
-    let stub_dir = TempDir::new().unwrap();
-    let legacy = plant_legacy_plist(&sandbox);
-
-    sandbox
-        .veiled()
-        .env("PATH", stub_launchctl(stub_dir.path()))
-        .arg("stop")
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("Daemon is not running."));
-
-    assert!(!legacy.exists());
-}
-
-#[test]
-fn start_removes_the_legacy_launchctl_agent_before_its_own_registration() {
-    let sandbox = Sandbox::new();
-    let stub_dir = TempDir::new().unwrap();
-    let legacy = plant_legacy_plist(&sandbox);
-
-    // No bundle carries the plist here, so the registration itself fails; the legacy
-    // job must still be gone so it never schedules alongside a later registration.
-    sandbox
-        .veiled()
-        .env("PATH", stub_launchctl(stub_dir.path()))
-        .arg("start")
-        .assert()
-        .failure();
-
-    assert!(!legacy.exists());
-}
-
 #[test]
 fn run_warns_when_the_pinned_disk_access_is_missing() {
     let sandbox = Sandbox::new();
