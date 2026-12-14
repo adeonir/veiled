@@ -37,6 +37,12 @@ struct UpdatesSection: View {
                     )
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    if let error = model.pathLinkError {
+                        Text(error)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.red)
+                            .accessibilityIdentifier("updates.pathLinkError")
+                    }
                 }
                 Spacer()
                 Toggle("", isOn: Binding(

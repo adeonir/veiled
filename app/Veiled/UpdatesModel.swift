@@ -19,6 +19,7 @@ enum UpdateCheckState: Equatable {
 final class UpdatesModel {
     private(set) var check = UpdateCheckState.initial
     private(set) var pathLinkActive: Bool
+    private(set) var pathLinkError: String?
 
     private let link: PathLink
     private let environment: [String: String]
@@ -46,12 +47,18 @@ final class UpdatesModel {
     }
 
     /// Activates or deactivates the `veiled` command link in PATH that the app
-    /// creates. A failed change leaves the toggle following the link.
+    /// creates. A failed change leaves the toggle following the link and surfaces
+    /// the reason, the way the sibling panes report their errors.
     func setPathLink(_ active: Bool) {
-        if active {
-            try? link.activate()
-        } else {
-            try? link.deactivate()
+        do {
+            if active {
+                try link.activate()
+            } else {
+                try link.deactivate()
+            }
+            pathLinkError = nil
+        } catch {
+            pathLinkError = error.localizedDescription
         }
         pathLinkActive = link.isActive
     }
