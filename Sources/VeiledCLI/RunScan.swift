@@ -14,7 +14,24 @@ enum RunScan {
 
     private static func apply(_ store: CoreStore, report: ((String) -> Void)?) throws {
         let applied = try ScanRunner.apply(store: store, warn: warn, report: report)
+        saveSummary(applied, store: store)
         print(scanSummary(applied))
+    }
+
+    /// Replaces the summary in the state file, so the dashboard's last scan reflects the
+    /// scheduled runs the agent performs too. A failed write keeps the scan's own output
+    /// as the record of the run.
+    private static func saveSummary(_ applied: ScanRunner.Applied, store: CoreStore) {
+        let summary = ScanSummary(
+            date: .now,
+            applied: applied.excluded.count + applied.reapplied.count,
+            returned: applied.returned.count,
+            error: applied.failures.isEmpty ? nil : applied.failures.joined(separator: "; "))
+        do {
+            try store.saveScanSummary(summary)
+        } catch {
+            warn("could not save the scan summary: \(error.localizedDescription)")
+        }
     }
 
     private static func scanSummary(_ applied: ScanRunner.Applied) -> String {
