@@ -39,21 +39,22 @@ func showStatus(refresh: Bool) {
 }
 
 private func printAgentStatus() {
-    let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
-    let agent = LaunchAgent(home: home)
-    guard agent.isInstalled else {
+    let agent = AgentService()
+    guard FileManager.default.fileExists(atPath: agent.plistURL.path) else {
         print("Plist: not installed")
         return
     }
 
     print("Plist: installed")
-    print("Daemon: \(agent.isLoaded ? "loaded" : "not loaded")")
-    guard let path = agent.binaryPath else {
-        print("Binary: unknown")
-        return
+    let daemon: String
+    switch agent.state {
+    case .enabled: daemon = "registered"
+    case .requiresApproval: daemon = "requires approval"
+    case .notRegistered, .notFound: daemon = "not registered"
+    @unknown default: daemon = "not registered"
     }
-
-    let binary = URL(fileURLWithPath: path).resolvingSymlinksInPath()
-    let values = try? binary.resourceValues(forKeys: [.isRegularFileKey])
+    print("Daemon: \(daemon)")
+    let path = agent.programURL.path
+    let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isRegularFileKey])
     print("Binary: \(values?.isRegularFile == true ? "found" : "missing") \(path)")
 }

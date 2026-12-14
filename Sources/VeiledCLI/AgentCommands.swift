@@ -1,37 +1,25 @@
 import Foundation
 import VeiledCore
 
-private func currentAgent() -> LaunchAgent {
-    LaunchAgent(home: ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory())
-}
-
-/// The running executable, not `argv[0]`: a bare command name resolves against the working directory.
-private func currentBinary() -> URL {
-    let path = Bundle.main.executableURL?.path ?? CommandLine.arguments[0]
-    return URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-}
-
 func startAgent() throws {
-    let agent = currentAgent()
-    guard !agent.isInstalled else {
+    let agent = AgentService()
+    guard !agent.isRegistered else {
         print("Daemon is already running.")
         return
     }
-    let binary = currentBinary()
-    let directory = CoreStore.dataDirectory()
-    try agent.install(binary: binary.path, logDirectory: directory)
+    try agent.register()
     print("Daemon activated.")
-    if try CoreStore(directory: directory).loadRegistry().paths.isEmpty {
-        try agent.runNow()
+    if try CoreStore(directory: CoreStore.dataDirectory()).loadRegistry().paths.isEmpty {
+        try agent.launchProgram(arguments: ["run"])
     }
 }
 
 func stopAgent() throws {
-    let agent = currentAgent()
-    guard agent.isInstalled else {
+    let agent = AgentService()
+    guard agent.isRegistered else {
         print("Daemon is not running.")
         return
     }
-    try agent.uninstall()
+    try agent.unregister()
     print("Daemon deactivated.")
 }

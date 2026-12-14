@@ -30,7 +30,7 @@ rust/src/
   cli.rs           # clap derive structs: Cli (Parser with global --verbose flag) and Commands (Subcommand enum)
   builtins.rs      # Known artifact directory names with the sibling files that confirm each one; merges custom rules
   config.rs        # Config load/validate/save from ~/.config/veiled/config.toml with tilde expansion, custom rules, scope migration, and exclusive file locking
-  daemon.rs        # launchd plist generation, install/uninstall, loaded state, and plist binary path for the daily agent
+  daemon.rs        # SMAppService registration for the daily agent (register/unregister, state, bundled plist and program paths)
   registry.rs      # Tracks managed exclusions in ~/.config/veiled/registry.json (add/remove/list/contains) with exclusive file locking via LockedRegistry
   disksize.rs      # Parallel directory size calculation and human-readable formatting (KB/MB/GB)
   scanner.rs       # Scans search paths (git-ignored dirs + name search with sibling check + home protections) and finds exclusions to return to the backup
@@ -40,12 +40,12 @@ rust/src/
     mod.rs          # Re-exports all command modules
     run.rs          # Migrate, auto-update (24h cooldown), prune, return, re-apply, and scan; --dry-run previews without writing
     list.rs         # Print all managed exclusion paths
-    status.rs       # Diagnostics (plist, daemon loaded, binary, config validity), exclusion count, and saved space
+    status.rs       # Diagnostics (bundled plist, registration state, program, config validity), exclusion count, and saved space
     add.rs          # Add custom directory to exclusions (validates path, updates config + registry + tmutil)
     remove.rs       # Remove a directory from exclusions (unregisters from registry + config + tmutil)
     reset.rs        # Remove all exclusions (confirmation prompt, --yes to bypass)
-    start.rs        # Activate the launchd daemon (runs initial scan only if registry is empty)
-    stop.rs         # Deactivate daemon and remove the launch agent plist
+    start.rs        # Activate the agent via SMAppService (runs initial scan only if registry is empty)
+    stop.rs         # Deactivate the agent registration
     update.rs       # Check for updates, install the latest version, and restart/activate the daemon
 rust/tests/
   cli.rs           # Integration tests using assert_cmd + predicates (runs the compiled binary)
@@ -67,7 +67,7 @@ Home protections: hidden directories directly under the home folder are skipped 
 
 `run` returns a registered exclusion to the backup (`scanner::unconfirmed`) when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. `run --dry-run` uses the config that migration would produce, writes nothing, and skips auto-update.
 
-`status` shows whether the plist is installed; if so, whether `launchd` has the daemon loaded and the target binary exists; and whether the config is valid. It exits successfully when it finds problems, and does not migrate.
+`status` shows whether the bundled plist is in place; if so, what registration state SMAppService reports and whether the program inside the bundle exists; and whether the config is valid. It exits successfully when it finds problems, and does not migrate.
 
 Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `registry.json` (managed exclusions, cached saved bytes, and last update check timestamp). Both Config and Registry use exclusive file locking and a `load_from`/`save_to` pattern that accepts a `&Path` argument, allowing unit tests to use `tempfile::TempDir` instead of touching the real config directory. Integration tests in `rust/tests/cli.rs` use `assert_cmd` with `cargo_bin_cmd!("veiled")` to run the compiled binary.
 
