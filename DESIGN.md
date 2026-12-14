@@ -184,6 +184,42 @@ The trade-off is a weak signature. Most pixels come from the system, so the iden
 
 **The Native Canvas Rule.** Every window, panel, text, and separator color resolves from the macOS semantic colors at runtime; the identity colors never paint a background larger than a control.
 
+## Product
+
+Veiled is a macOS menu bar app for reviewing and managing development folders excluded from Time Machine backups. Its overview shows the exclusions, saved space, and the state of the daily scan and configuration. The app also offers a preview before a manual scan applies changes.
+
+## Audience and voice
+
+The app serves people who use Time Machine without the terminal and developers who want a quick view of the same information. When their needs differ, the app prioritizes people who do not use the terminal. Interface language should make actions and their effects clear.
+
+## Mood
+
+Keep the interface clean and avoid crowding information. Use the spacing and density of a native macOS utility.
+
+## Brand
+
+Use the macOS system palette and controls, with Veiled's violet and mint identity as described below.
+
+## References
+
+- Linear: use its clean presentation and avoid crowded information; avoid collapsible sidebar sections.
+- Finder: use its sidebar as a reference; avoid its top toolbar.
+- Setapp: use its sidebar as a reference; do not put the user name in Veiled's sidebar.
+- Copilot Runway: use its distribution of information and segmented bar as references; avoid its semicircular progress indicator.
+- Timing: use its clean presentation; graphs may be considered. Avoid its timeline.
+
+## Constraints
+
+The app runs on macOS, supports light and dark appearances, and uses native system controls and motion. The product does not send usage data off the machine.
+
+## Decisions log
+
+- 2026-12-14: Record the reference preferences above for future design work.
+
+## Open questions
+
+- Which graphs, if any, should the app show?
+
 ## Colors
 
 The window palette is the macOS semantic palette. The frontmatter records its light values so tokens can be checked; at runtime each one maps to the system color of the same job and follows the appearance setting.
