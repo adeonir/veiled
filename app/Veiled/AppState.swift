@@ -85,6 +85,12 @@ final class AppState {
         overview.exclusions = registry.paths.map { path in
             ExclusionRow(path: path, savedBytes: measurements[path])
         }
+        // Rebuilds the segments from the cached measurements, so a reload that adds
+        // exclusions does not leave the bar with the previous distribution.
+        impact.segments = Self.segments(
+            from: registry.paths.compactMap { path in
+                measurements[path].map { FolderMeasurement(path: path, bytes: $0) }
+            })
         automation = await Self.automationStatus(agent: agent, now: Date())
     }
 
