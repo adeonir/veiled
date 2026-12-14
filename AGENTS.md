@@ -105,7 +105,3 @@ Read the matching file under `.agents/rules/` before starting the work it covers
 | When | Read |
 |---|---|
 | Adding or moving Swift files, or adding a Swift target | `.agents/rules/project-structure.md` |
-
-## Issue tracker
-
-Tracker: Linear; team Development; project Veiled.
