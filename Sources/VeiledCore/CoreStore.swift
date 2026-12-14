@@ -187,6 +187,19 @@ public struct CoreStore: Sendable {
         }
     }
 
+    /// Updates the custom exclusions and registry under the same exclusive lock.
+    public func updateExclusions(_ body: (inout Config, inout Registry) throws -> Void) throws {
+        try locked {
+            let originalConfig = try existingConfig() ?? loadConfigImporting()
+            let originalRegistry = try existingOrRecoveredRegistry() ?? importedRegistry()
+            var config = originalConfig
+            var registry = originalRegistry
+            try body(&config, &registry)
+            if config != originalConfig { try saveConfigUnlocked(config) }
+            if registry != originalRegistry { try saveRegistryUnlocked(registry) }
+        }
+    }
+
     /// Excludes each path from Time Machine and registers the ones that succeed, returning one
     /// result per path in the order received. A corrupt registry is reconciled with the xattrs
     /// first, so nothing is applied when that fails.
