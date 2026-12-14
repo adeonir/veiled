@@ -48,6 +48,20 @@ struct TerminalContractTests {
     }
 
     @Test
+    func commandFailureCarriesTheCoreErrorMessage() throws {
+        let config = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: config.appending(path: "core"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: config) }
+        try Data(#"{"search_paths":42}"#.utf8).write(to: config.appending(path: "core/config.json"))
+
+        let result = try invoke(["run", "--dry-run"], configDirectory: config)
+
+        #expect(result.status == 1)
+        #expect(result.stdout.isEmpty)
+        #expect(result.stderr.contains("search_paths must be an array of strings"))
+    }
+
+    @Test
     func versionPrintsTheCurrentRelease() throws {
         let result = try invoke(["--version"])
         #expect(result.status == 0)
@@ -69,7 +83,7 @@ struct TerminalContractTests {
     }
 }
 
-private func invoke(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
+private func invoke(_ arguments: [String], configDirectory: URL? = nil) throws -> (status: Int32, stdout: String, stderr: String) {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -78,7 +92,7 @@ private func invoke(_ arguments: [String]) throws -> (status: Int32, stdout: Str
     process.currentDirectoryURL = directory
     process.environment = [
         "HOME": directory.path,
-        "VEILED_CONFIG_DIR": directory.appending(path: "config").path,
+        "VEILED_CONFIG_DIR": (configDirectory ?? directory.appending(path: "config")).path,
     ]
     let productsDirectory = Bundle(for: TestBundleMarker.self).bundleURL.deletingLastPathComponent()
     process.executableURL = productsDirectory.appending(path: "veiled")

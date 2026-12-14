@@ -71,6 +71,9 @@ struct ManagedStateTests {
         #expect(result.stdout.contains("Daemon: not loaded"))
         #expect(result.stdout.contains("Binary: missing \(missingBinary.path)"))
         #expect(result.stdout.contains("Config: \(validity)"))
+        if validity == "invalid" {
+            #expect(result.stdout.contains("search_paths must be an array of strings"))
+        }
         #expect(result.stdout.contains("No exclusions managed by veiled."))
         let original = fixture.config.appending(path: path)
         #expect(try String(contentsOf: original, encoding: .utf8) == contents)
