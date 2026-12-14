@@ -72,6 +72,22 @@ struct AgentCommandTests {
         if mode == "retry" { #expect(try fixture.calls().contains("kill SIGTERM gui/")) }
     }
 
+    @Test
+    func startRecordsTheRunningBinaryWhenInvokedFromThePath() throws {
+        let fixture = try AgentFixture()
+        let directory = fixture.home.appending(path: "bin")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let binary = directory.appending(path: "veiled")
+        try FileManager.default.copyItem(at: fixture.binary, to: binary)
+
+        let result = try fixture.invokeFromPath("start", directory: directory)
+
+        #expect(result.status == 0)
+        #expect(result.stderr.isEmpty)
+        let data = try Data(contentsOf: fixture.plist)
+        let properties = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        #expect(properties["ProgramArguments"] as? [String] == [binary.resolvingSymlinksInPath().path, "run"])
+    }
 }
 
 private struct AgentFixture {
@@ -104,6 +120,27 @@ private struct AgentFixture {
 
     func calls() throws -> String {
         try String(contentsOf: home.appending(path: "launchctl.calls"), encoding: .utf8)
+    }
+
+    /// Runs the binary through `PATH`, so `argv[0]` is the bare command name as a shell passes it.
+    func invokeFromPath(_ command: String, directory: URL) throws -> (status: Int32, stdout: String, stderr: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["veiled", command]
+        process.environment = [
+            "HOME": home.path,
+            "VEILED_CONFIG_DIR": config.path,
+            "PATH": "\(directory.path):\(home.path)",
+        ]
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        try process.run()
+        let stdout = output.fileHandleForReading.readDataToEndOfFile()
+        let stderr = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, String(decoding: stdout, as: UTF8.self), String(decoding: stderr, as: UTF8.self))
     }
 
     func invoke(_ command: String) throws -> (status: Int32, stdout: String, stderr: String) {
