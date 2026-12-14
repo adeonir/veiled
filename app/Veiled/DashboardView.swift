@@ -12,6 +12,10 @@ struct DashboardView: View {
                 DiskAccessWarning()
             }
             ScanStatusSection()
+            ScanStatusSection()
+            UpdatesSection()
+            Divider()
+            RulesPane()
             Divider()
             ExclusionsPane()
         }

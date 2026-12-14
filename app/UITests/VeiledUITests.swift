@@ -77,6 +77,79 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.descendants(matching: .any)["status.nextScan"].exists)
     }
 
+    // Creating a rule validates the name inline: required, no slash, not a
+    // builtin name; an invalid rule cannot be saved, a valid one without
+    // siblings is saved and listed.
+    func testRulesPaneValidatesTheNameInlineWhileCreating() throws {
+        let app = Self.launchApp()
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+
+        let new = dashboard.buttons["rules.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "the rules pane should offer creating a rule")
+        new.click()
+
+        let nameField = dashboard.textFields["rules.nameField"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "A name is required")
+        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+
+        Self.setField(nameField, to: "node_modules")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "This name is already on the Veiled list")
+        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+
+        Self.setField(nameField, to: "a/b")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "The name may not contain a slash")
+        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+
+        Self.setField(nameField, to: "tmp")
+        XCTAssertFalse(dashboard.staticTexts["rules.nameProblem"].exists)
+        XCTAssertTrue(dashboard.buttons["rules.save"].isEnabled)
+
+        dashboard.buttons["rules.save"].click()
+        let row = dashboard.descendants(matching: .any)["rules.name.0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the saved rule should be listed")
+        XCTAssertEqual(row.label, "tmp")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].label, "the name decides")
+    }
+
+    // Editing a rule validates the name inline with the same reasons.
+    func testRulesPaneValidatesTheNameInlineWhileEditing() throws {
+        let root = Self.seedConfig([["name": "gen", "siblings": ["a.txt"]]])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": root])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+
+        let edit = dashboard.buttons["rules.edit.0"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "the listed rule should offer editing")
+        edit.click()
+
+        let nameField = dashboard.textFields["rules.nameField"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        XCTAssertEqual(nameField.value as? String, "gen")
+
+        Self.setField(nameField, to: "node_modules")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "This name is already on the Veiled list")
+        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+
+        Self.setField(nameField, to: "a/b")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "The name may not contain a slash")
+
+        Self.setField(nameField, to: "tmp2")
+        XCTAssertFalse(dashboard.staticTexts["rules.nameProblem"].exists)
+
+        dashboard.buttons["rules.save"].click()
+        let row = dashboard.descendants(matching: .any)["rules.name.0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the edited rule should replace the old name")
+        XCTAssertEqual(row.label, "tmp2")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].label, "a.txt")
+    }
+
     // Without disk access, the dashboard shows the warning with the shortcut
     // to System Settings, instead of a silently incomplete scan.
     func testMissingDiskAccessShowsTheWarningWithTheSystemSettingsShortcut() throws {
@@ -289,6 +362,25 @@ final class VeiledUITests: XCTestCase {
         guard open.waitForExistence(timeout: 5) else { return false }
         open.click()
         return true
+    }
+
+    /// Writes a core config with the given rules to a temporary data directory
+    /// the app reads through `VEILED_CONFIG_DIR`.
+    private static func seedConfig(_ rules: [[String: Any]]) -> String {
+        let root = NSTemporaryDirectory() + "veiled-uitests-\(UUID().uuidString)"
+        try? FileManager.default.createDirectory(atPath: root + "/core", withIntermediateDirectories: true)
+        let object: [String: Any] = ["config_version": 2, "rules": rules]
+        if let data = try? JSONSerialization.data(withJSONObject: object) {
+            try? data.write(to: URL(fileURLWithPath: root + "/core/config.json"))
+        }
+        return root
+    }
+
+    /// Replaces a text field's content.
+    private static func setField(_ field: XCUIElement, to value: String) {
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(value)
     }
 }
 
