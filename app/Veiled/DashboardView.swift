@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The dashboard window: the scan status, and the management panes.
+/// The dashboard window: the Overview pane, and the management panes.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
 
@@ -11,7 +11,7 @@ struct DashboardView: View {
             if state.diskAccess == .missing {
                 DiskAccessWarning()
             }
-            ScanStatusSection()
+            OverviewView()
             ScanStatusSection()
             UpdatesSection()
             Divider()
@@ -22,7 +22,13 @@ struct DashboardView: View {
         .padding(24)
         .frame(minWidth: 640, minHeight: 400)
         .task {
-            await state.loadIfNeeded()
+            await state.load()
+        }
+        .onAppear {
+            state.setDashboardVisible(true)
+        }
+        .onDisappear {
+            state.setDashboardVisible(false)
         }
         .accessibilityIdentifier("dashboard.frame")
     }
