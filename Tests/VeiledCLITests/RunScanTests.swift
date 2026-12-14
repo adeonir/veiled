@@ -107,6 +107,37 @@ struct RunScanTests {
     }
 
     @Test
+    func verboseReportsReturnedPathsAndRefusedFolders() throws {
+        let fixture = try RunFixture()
+        defer { fixture.cleanUp() }
+        let returned = try fixture.folder("tmp")
+        let refused = try fixture.folder("build")
+        try markExcluded(returned)
+        try fixture.writeConfig(extraExclusions: [])
+        try fixture.writeRegistry(paths: [returned])
+
+        let result = try fixture.run("--verbose")
+
+        #expect(result.status == 0)
+        #expect(result.stderr.contains("verbose: returned to backup: \(returned)"))
+        #expect(result.stderr.contains("verbose: refused \(refused): expected a sibling named"))
+    }
+
+    @Test
+    func aPlainRunPrintsNoDiagnostics() throws {
+        let fixture = try RunFixture()
+        defer { fixture.cleanUp() }
+        _ = try fixture.folder("build")
+        try fixture.writeConfig(extraExclusions: [])
+        try fixture.writeRegistry(paths: [])
+
+        let result = try fixture.run()
+
+        #expect(result.status == 0)
+        #expect(!result.stderr.contains("verbose:"))
+    }
+
+    @Test
     func runMigratesACoreConfigWithoutTheMarker() throws {
         let fixture = try RunFixture()
         defer { fixture.cleanUp() }

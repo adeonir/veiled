@@ -5,27 +5,42 @@ import Foundation
 public enum ArtifactScanner {
     /// The deduplicated, sorted union of the repository results, the name search results, and the
     /// extra exclusions that are existing directories. `home` is the folder the home protections apply to.
-    public static func scan(config: Config, home: String = NSHomeDirectory()) -> [String] {
+    /// `report` receives the diagnostic lines `--verbose` prints.
+    public static func scan(
+        config: Config, home: String = NSHomeDirectory(), report: ((String) -> Void)? = nil
+    ) -> [String] {
         let traversal = traverse(
-            searchPaths: config.searchPaths, ignorePaths: config.ignorePaths, rules: config.rules, home: home)
+            searchPaths: config.searchPaths, ignorePaths: config.ignorePaths, rules: config.rules, home: home,
+            report: report)
         var paths = Set(traversal)
         for extra in config.extraExclusions where isDirectory(extra) { paths.insert(extra) }
+        if paths.isEmpty { report?("scan found no paths to evaluate") }
         return paths.sorted()
     }
 
-    static func traverse(searchPaths: [String], ignorePaths: [String], rules: [Rule], home: String) -> [String] {
+    static func traverse(
+        searchPaths: [String], ignorePaths: [String], rules: [Rule], home: String,
+        report: ((String) -> Void)? = nil
+    ) -> [String] {
         let ignored = Set(ignorePaths)
         var results: [String] = []
         var repositories: [String] = []
-        var refused: [String] = []
+        var refused: [(path: String, siblings: [String])] = []
         var stack = searchPaths
         let manager = FileManager.default
 
         while let directory = stack.popLast() {
-            guard isDirectory(directory), !ignored.contains(directory) else { continue }
+            guard isDirectory(directory) else {
+                report?("skipping non-existent path: \(directory)")
+                continue
+            }
+            guard !ignored.contains(directory) else { continue }
             // A dotfiles repository ignores personal data, so its .gitignore is not applied.
             if directory != home, GitScanner.isRepository(directory) { repositories.append(directory) }
-            guard let names = try? manager.contentsOfDirectory(atPath: directory) else { continue }
+            guard let names = try? manager.contentsOfDirectory(atPath: directory) else {
+                report?("cannot read directory: \(directory)")
+                continue
+            }
 
             for name in names {
                 let path = (directory as NSString).appendingPathComponent(name)
@@ -38,17 +53,21 @@ public enum ArtifactScanner {
                 if siblings.isEmpty || siblings.contains(where: { pattern in names.contains { matches(pattern, $0) } }) {
                     results.append(path)
                 } else {
-                    refused.append(path)
+                    refused.append((path, siblings))
                     stack.append(path)
                 }
             }
         }
 
-        let ignoredByGit = GitScanner.scan(repositories: repositories)
+        let ignoredByGit = GitScanner.scan(repositories: repositories, report: report)
         results += ignoredByGit
         // A refused folder that git ignores is excluded after all, so nothing inside it is listed on its own.
-        for folder in refused where ignoredByGit.contains(where: { folder == $0 || folder.hasPrefix($0 + "/") }) {
-            results.removeAll { $0.hasPrefix(folder + "/") }
+        for folder in refused {
+            if ignoredByGit.contains(where: { folder.path == $0 || folder.path.hasPrefix($0 + "/") }) {
+                results.removeAll { $0.hasPrefix(folder.path + "/") }
+            } else {
+                report?("refused \(folder.path): expected a sibling named \(folder.siblings.joined(separator: ", "))")
+            }
         }
         return results
     }

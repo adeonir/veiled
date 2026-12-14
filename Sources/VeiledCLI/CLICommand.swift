@@ -17,7 +17,7 @@ func execute(_ invocation: CLIInvocation) async throws {
     switch invocation.command {
     case .start: try startAgent()
     case .stop: try stopAgent()
-    case .run(let dryRun): try RunScan.execute(dryRun: dryRun)
+    case .run(let dryRun): try RunScan.execute(dryRun: dryRun, verbose: invocation.verbose)
     case .list: try listExclusions()
     case .reset(let yes): try ExclusionCommands().reset(yes: yes)
     case .add(let path): try ExclusionCommands().add(path)

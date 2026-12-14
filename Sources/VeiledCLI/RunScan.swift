@@ -2,24 +2,26 @@ import Foundation
 import VeiledCore
 
 enum RunScan {
-    static func execute(dryRun: Bool) throws {
+    static func execute(dryRun: Bool, verbose: Bool) throws {
         let store = CoreStore(directory: CoreStore.dataDirectory())
+        let report: ((String) -> Void)? = verbose ? { note($0) } : nil
         if dryRun {
-            try preview(store)
+            try preview(store, report: report)
         } else {
-            try apply(store)
+            try apply(store, report: report)
         }
     }
 
-    private static func apply(_ store: CoreStore) throws {
+    private static func apply(_ store: CoreStore, report: ((String) -> Void)?) throws {
         let config = try store.loadConfig()
         var summary = ""
         try store.updateRegistry { registry in
             let pathsBeforeScan = registry.paths
-            prune(&registry)
+            prune(&registry, report: report)
             let outcome = Reconfirmation.run(registry: &registry, config: config)
             outcome.failures.forEach(warn)
-            let candidates = unregistered(ArtifactScanner.scan(config: config), registry: registry)
+            if let report { outcome.returned.forEach { report("returned to backup: \($0)") } }
+            let candidates = unregistered(ArtifactScanner.scan(config: config, report: report), registry: registry)
             let added = exclude(candidates, registry: &registry)
 
             if registry.paths != pathsBeforeScan || registry.savedBytes == nil {
@@ -69,14 +71,18 @@ enum RunScan {
         FileHandle.standardError.write(Data("warning: \(message)\n".utf8))
     }
 
-    private static func preview(_ store: CoreStore) throws {
+    private static func note(_ message: String) {
+        FileHandle.standardError.write(Data("verbose: \(message)\n".utf8))
+    }
+
+    private static func preview(_ store: CoreStore, report: ((String) -> Void)?) throws {
         let config = try store.previewScanConfig()
         var registry = try store.previewRegistry()
-        prune(&registry)
+        prune(&registry, report: report)
         let outcome = Reconfirmation.preview(registry: registry, config: config)
         let returning = Set(outcome.returned)
         registry.paths.removeAll { returning.contains($0) }
-        let paths = unregistered(ArtifactScanner.scan(config: config), registry: registry)
+        let paths = unregistered(ArtifactScanner.scan(config: config, report: report), registry: registry)
         if paths.isEmpty, outcome.reapplied.isEmpty, outcome.returned.isEmpty {
             print("Nothing would change.")
         }
@@ -85,10 +91,12 @@ enum RunScan {
         printGroup("Would return to backup:", outcome.returned)
     }
 
-    private static func prune(_ registry: inout Registry) {
+    private static func prune(_ registry: inout Registry, report: ((String) -> Void)? = nil) {
         registry.paths.removeAll { path in
             var directory: ObjCBool = false
-            return !FileManager.default.fileExists(atPath: path, isDirectory: &directory) || !directory.boolValue
+            let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
+            if !exists { report?("pruning stale entry: \(path)") }
+            return !exists
         }
     }
 
