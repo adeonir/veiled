@@ -397,6 +397,22 @@ fn start_removes_the_legacy_launchctl_agent_before_its_own_registration() {
 }
 
 #[test]
+fn run_warns_when_the_pinned_disk_access_is_missing() {
+    let sandbox = Sandbox::new();
+    fs::write(sandbox.file("config.toml"), "auto_update = false\n").unwrap();
+
+    sandbox
+        .veiled()
+        .env("VEILED_DISK_ACCESS", "missing")
+        .args(["run", "--dry-run"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "warning: full disk access is missing",
+        ));
+}
+
+#[test]
 fn status_reports_an_invalid_config_without_changes() {
     for (name, content) in [("config.toml", INVALID_TOML), ("config.json", INVALID_JSON)] {
         let sandbox = Sandbox::new();

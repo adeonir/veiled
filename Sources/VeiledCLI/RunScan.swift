@@ -3,6 +3,7 @@ import VeiledCore
 
 enum RunScan {
     static func execute(dryRun: Bool, verbose: Bool) throws {
+        checkDiskAccess()
         let store = CoreStore(directory: CoreStore.dataDirectory())
         let report: ((String) -> Void)? = verbose ? { note($0) } : nil
         if dryRun {
@@ -10,6 +11,29 @@ enum RunScan {
         } else {
             try apply(store, report: report)
         }
+    }
+
+    /// Reports the disk access the surface checks at run time, the way the app does
+    /// in its warning: a missing access must not turn into a silently incomplete scan.
+    /// The `VEILED_DISK_ACCESS` environment pins the result for tests (`granted` or
+    /// `missing`), following the app's pin.
+    private static func checkDiskAccess(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) {
+        switch environment["VEILED_DISK_ACCESS"] {
+        case "granted":
+            return
+        case "missing":
+            warnMissingAccess()
+        default:
+            if DiskAccess.check() == .missing {
+                warnMissingAccess()
+            }
+        }
+    }
+
+    private static func warnMissingAccess() {
+        warn("full disk access is missing; system folders may be missed - grant it in System Settings > Privacy & Security > Full Disk Access")
     }
 
     private static func apply(_ store: CoreStore, report: ((String) -> Void)?) throws {
