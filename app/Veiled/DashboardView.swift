@@ -13,6 +13,10 @@ struct DashboardView: View {
                 DiskAccessWarning()
             }
             OverviewView()
+            ScanStatusSection()
+            UpdatesSection()
+            Divider()
+            RulesPane()
             Spacer()
         }
         .padding(24)

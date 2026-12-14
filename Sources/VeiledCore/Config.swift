@@ -9,6 +9,32 @@ public struct Rule: Equatable, Sendable {
         self.name = name
         self.siblings = siblings
     }
+
+    /// Why the config would reject the rule, or nil when it would accept it.
+    /// One reason per check: the name is required, may not contain a slash, and
+    /// may not be a builtin name.
+    public var problem: RuleError? {
+        if name.isEmpty { return .emptyName }
+        if name.contains("/") { return .slashInName }
+        if Builtins.siblings(of: name) != nil { return .builtinName }
+        return nil
+    }
+}
+
+/// The reason a custom rule is invalid, one case per field check.
+public enum RuleError: Error, Equatable, Sendable {
+    case emptyName
+    case slashInName
+    case builtinName
+
+    /// The reason in the words the config parse reports.
+    var reason: String {
+        switch self {
+        case .emptyName: "has an empty name"
+        case .slashInName: "has a slash in its name"
+        case .builtinName: "uses a name already on the Veiled list"
+        }
+    }
 }
 
 /// The settings. Paths are absolute after load; save writes the `~` notation back.
@@ -107,9 +133,9 @@ struct RawConfig {
         guard let nameValue = table["name"] else { throw CoreError("a rule has no name") }
         guard case .string(let name) = nameValue else { throw CoreError("a rule name must be a string") }
         let siblings = try strings(table, "siblings") ?? []
-        if name.isEmpty { throw CoreError("rule \"\(name)\" has an empty name") }
-        if name.contains("/") { throw CoreError("rule \"\(name)\" has a slash in its name") }
-        if Builtins.siblings(of: name) != nil { throw CoreError("rule \"\(name)\" uses a name already on the Veiled list") }
+        if let problem = Rule(name: name, siblings: siblings).problem {
+            throw CoreError("rule \"\(name)\" \(problem.reason)")
+        }
         return Rule(name: name, siblings: siblings)
     }
 

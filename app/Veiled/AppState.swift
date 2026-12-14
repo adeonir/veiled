@@ -95,6 +95,12 @@ final class AppState {
         }
     }
 
+    /// Publishes the summary of a scan this process just completed; the state file
+    /// already holds it.
+    func record(_ summary: ScanSummary) {
+        scanSummary = .summary(summary)
+    }
+
     /// The app's own disk access, probed through the shared check. `VEILED_DISK_ACCESS`
     /// pins the status for UI tests; without it the shared check probes a
     /// system-protected path.
