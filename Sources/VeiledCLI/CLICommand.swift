@@ -15,8 +15,8 @@ enum CLICommand {
 
 func execute(_ invocation: CLIInvocation) async throws {
     switch invocation.command {
-    case .start: throw CommandUnavailable()
-    case .stop: throw CommandUnavailable()
+    case .start: try startAgent()
+    case .stop: try stopAgent()
     case .run(let dryRun): try RunScan.execute(dryRun: dryRun)
     case .list: try listExclusions()
     case .reset(let yes): try ExclusionCommands().reset(yes: yes)
@@ -35,8 +35,4 @@ func execute(_ invocation: CLIInvocation) async throws {
             print("Already up to date (\(veiledVersion)).")
         }
     }
-}
-
-private struct CommandUnavailable: LocalizedError {
-    var errorDescription: String? { "command is not available yet" }
 }
