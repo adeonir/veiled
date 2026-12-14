@@ -59,6 +59,19 @@ private struct RecoveryFixture {
         #expect(f.quarantined.count == 1)
     }
 
+    @Test func invalidSavedSpaceMeasurementCorruptsTheRegistry() throws {
+        let f = try RecoveryFixture()
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        let kept = try f.folder("kept", excluded: true)
+        try f.corrupt(#"{"paths": ["\#(kept)"], "saved_bytes_measured_at": -1}"#)
+
+        let registry = try f.store.loadRegistry()
+
+        #expect(registry.paths == [kept])
+        #expect(registry.savedBytesMeasuredAt == nil)
+        #expect(f.quarantined.count == 1)
+    }
+
     @Test func newExclusionsApplyOnlyAfterReconciliation() throws {
         let f = try RecoveryFixture()
         defer { try? FileManager.default.removeItem(at: f.root) }

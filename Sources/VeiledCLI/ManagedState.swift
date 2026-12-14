@@ -22,6 +22,7 @@ func showStatus(refresh: Bool) {
         if refresh && !registry.paths.isEmpty {
             try store.updateRegistry {
                 $0.savedBytes = DiskSize.totalSize(of: $0.paths)
+                $0.savedBytesMeasuredAt = Int64(Date.now.timeIntervalSince1970)
                 registry = $0
             }
         }

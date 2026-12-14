@@ -221,6 +221,22 @@ private struct Fixture {
         #expect(try f.store.loadRegistry() == registry)
     }
 
+    @Test func registryRoundTripsTheSavedSpaceMeasurement() throws {
+        let f = try Fixture()
+        let registry = Registry(paths: ["/a"], savedBytes: 10, lastUpdateCheck: 5, savedBytesMeasuredAt: 1_765_000_000)
+        try f.store.saveRegistry(registry)
+        #expect(try f.store.loadRegistry() == registry)
+        #expect(try f.text("core/registry.json").contains("saved_bytes_measured_at"))
+    }
+
+    @Test func registryReadsTheSavedSpaceMeasurementFromJson() throws {
+        let f = try Fixture()
+        try FileManager.default.createDirectory(at: f.directory.appendingPathComponent("core"), withIntermediateDirectories: true)
+        try f.put("core/registry.json", #"{"paths":["/a"],"saved_bytes":4096,"saved_bytes_measured_at":1765000000}"#)
+        let registry = try f.store.previewRegistry()
+        #expect(registry.savedBytesMeasuredAt == 1_765_000_000)
+    }
+
     @Test func dataDirectoryFollowsEnvironment() {
         let redirected = CoreStore.dataDirectory(environment: ["VEILED_CONFIG_DIR": "/tmp/veiled-x"], home: "/Users/a")
         #expect(redirected.path == "/tmp/veiled-x")

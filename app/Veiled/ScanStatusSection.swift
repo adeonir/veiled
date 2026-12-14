@@ -17,6 +17,28 @@ struct ScanStatusSection: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("status.noScan")
+                case .summary(let summary):
+                    Text(RunTimeFormat.label(for: summary.date, relativeTo: Date()))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                case .unreadable:
+                    Text("Could not read the last scan")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("status.scanError")
+                }
+            }
+
+            if case .summary(let summary) = state.scanSummary {
+                Text("\(summary.applied) applied, \(summary.returned) returned")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("status.lastScan")
+                if let error = summary.error {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("status.lastScanError")
                 }
             }
 
