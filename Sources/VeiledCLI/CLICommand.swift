@@ -17,11 +17,11 @@ func execute(_ invocation: CLIInvocation) throws {
     case .start: throw CommandUnavailable()
     case .stop: throw CommandUnavailable()
     case .run: throw CommandUnavailable()
-    case .list: throw CommandUnavailable()
+    case .list: try listExclusions()
     case .reset: throw CommandUnavailable()
     case .add: throw CommandUnavailable()
     case .remove: throw CommandUnavailable()
-    case .status: throw CommandUnavailable()
+    case .status(let refresh): showStatus(refresh: refresh)
     case .update: throw CommandUnavailable()
     }
 }

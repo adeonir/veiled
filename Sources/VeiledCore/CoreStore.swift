@@ -47,6 +47,12 @@ public struct CoreStore: Sendable {
         }
     }
 
+    public func validateConfig() throws {
+        if try existingConfig() == nil {
+            _ = try legacyConfig()
+        }
+    }
+
     public func saveConfig(_ config: Config) throws {
         try locked { try saveConfigUnlocked(config) }
     }
