@@ -83,6 +83,24 @@ struct ManagedStateTests {
     }
 
     @Test
+    func statusAndListLeaveTheLegacyRegistryInPlace() throws {
+        let fixture = try ManagedStateFixture()
+        let legacy = #"{"paths":["/tmp/registered"]}"#
+        try fixture.write(legacy, to: "registry.json")
+
+        let listed = try fixture.invoke(["list"])
+        #expect(listed.status == 0)
+        #expect(listed.stdout == "/tmp/registered\n")
+        #expect(try String(contentsOf: fixture.config.appending(path: "registry.json"), encoding: .utf8) == legacy)
+        #expect(!FileManager.default.fileExists(atPath: fixture.config.appending(path: "core").path))
+
+        let status = try fixture.invoke(["status"])
+        #expect(status.status == 0)
+        #expect(status.stdout.contains("1 path is excluded by veiled"))
+        #expect(!FileManager.default.fileExists(atPath: fixture.config.appending(path: "core").path))
+    }
+
+    @Test
     func listPrintsRegisteredPathsOnePerLine() throws {
         let fixture = try ManagedStateFixture()
         try fixture.write(

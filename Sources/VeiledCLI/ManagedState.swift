@@ -3,7 +3,7 @@ import VeiledCore
 
 func listExclusions() throws {
     let store = CoreStore(directory: CoreStore.dataDirectory())
-    for path in try store.loadRegistry().paths {
+    for path in try store.previewRegistry().paths {
         print(path)
     }
 }
@@ -18,7 +18,7 @@ func showStatus(refresh: Bool) {
         print("Config: invalid (\(error.localizedDescription))")
     }
     do {
-        var registry = try store.loadRegistry()
+        var registry = try store.previewRegistry()
         if refresh && !registry.paths.isEmpty {
             try store.updateRegistry {
                 $0.savedBytes = DiskSize.totalSize(of: $0.paths)
