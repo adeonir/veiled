@@ -36,12 +36,13 @@ func DashboardWindow(state: AppState) -> some Scene {
 }
 
 /// Opens the dashboard at launch in a UI test, since the menu bar item and the
-/// popover are not reachable from the test runner there.
+/// popover are not reachable from the test runner there. The window is tall
+/// enough for the pane cards the tests reach inside.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
         let window = NSWindow(
-            contentRect: NSRect(x: 80, y: 200, width: 720, height: 480),
+            contentRect: NSRect(x: 80, y: 200, width: 720, height: 760),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false

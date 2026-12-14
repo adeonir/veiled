@@ -9,10 +9,11 @@ import ServiceManagement
 /// the controller only queries, registers, unregisters, and launches the program.
 ///
 /// Once the bundle exists, the app side must place the plist named `com.veiled.agent.plist`
-/// inside `Contents/Library/LaunchAgents` with the label `com.veiled.agent`,
-/// `ProgramArguments` pointing at `Contents/MacOS/veiled` with the argument `run`,
-/// `StartCalendarInterval` at hour 3 and minute 0, `RunAtLoad` false, and the log paths inside
-/// the data directory (`~/.config/veiled`).
+/// inside `Contents/Library/LaunchAgents` with the label `com.veiled.agent`, `BundleProgram`
+/// and `ProgramArguments` pointing at `Contents/MacOS/veiled` with the argument `run`,
+/// `StartCalendarInterval` at hour 3 and minute 0, and `RunAtLoad` false. The plist carries no
+/// log paths: launchd refuses the home-relative ones the data directory needs (`EX_CONFIG`),
+/// and the absolute path is not known until the bundle is installed.
 public struct AgentService {
     public static let label = "com.veiled.agent"
     private static let plistName = "\(Self.label).plist"

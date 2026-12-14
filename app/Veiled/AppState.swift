@@ -12,11 +12,33 @@ final class AppState {
     private(set) var scanSummary: ScanSummaryState = .noScan
     private(set) var automation = AutomationState(isActive: false, nextRun: nil)
     private(set) var impact = ImpactState()
+    /// The failure of the last daily-scan toggle, shown by the automation pane.
+    private(set) var agentError: String?
+
+    /// The daily agent controller the automation pane drives.
+    private let agent: any DailyAgentControlling
 
     /// One state for the app, the popover, and the dashboard.
     static let shared = AppState()
 
     private var loaded = false
+
+    init(agent: (any DailyAgentControlling)? = nil) {
+        self.agent = agent ?? Self.makeAgentController()
+    }
+
+    /// The agent controller the pane drives. `VEILED_AUTOMATION` pins an
+    /// in-memory agent for UI tests; without it the shared agent service of the
+    /// running bundle is the controller.
+    static func makeAgentController(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> any DailyAgentControlling {
+        switch environment["VEILED_AUTOMATION"] {
+        case "on": StubDailyAgent(registered: true)
+        case "off": StubDailyAgent(registered: false)
+        default: LiveDailyAgent()
+        }
+    }
 
     /// Loads the state once, on the first popover or dashboard display.
     func loadIfNeeded() async {
@@ -28,29 +50,35 @@ final class AppState {
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
 
-        automation = await Self.automationStatus()
+        automation = await Self.automationStatus(agent: agent, now: Date())
         await measureImpact(registry.paths)
     }
 
     /// The automation status: whether the daily agent is registered and when the
-    /// next daily scan runs. `VEILED_AUTOMATION` pins the status for UI tests;
-    /// without it the shared agent service is queried.
+    /// next daily scan runs.
     static func automationStatus(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
+        agent: any DailyAgentControlling,
         now: Date = Date()
     ) async -> AutomationState {
-        switch environment["VEILED_AUTOMATION"] {
-        case "on":
-            return AutomationState(isActive: true, nextRun: nextDailyRun(after: now))
-        case "off":
-            return AutomationState(isActive: false, nextRun: nil)
-        default:
-            break
-        }
-        let isActive = await Task.detached(priority: .utility) {
-            AgentService().isRegistered
-        }.value
+        let isActive = await agent.isRegistered()
         return AutomationState(isActive: isActive, nextRun: isActive ? nextDailyRun(after: now) : nil)
+    }
+
+    /// Activates or deactivates the daily agent, then refreshes the automation
+    /// state from the agent service. A new activation is scheduled by the bundled
+    /// plist for the next daily time; deactivation only unregisters it.
+    func setAutomation(_ active: Bool) async {
+        do {
+            if active {
+                try await agent.register()
+            } else {
+                try await agent.unregister()
+            }
+            agentError = nil
+        } catch {
+            agentError = error.localizedDescription
+        }
+        automation = await Self.automationStatus(agent: agent, now: Date())
     }
 
     /// The next occurrence of the daily scan time, 03:00 local time.

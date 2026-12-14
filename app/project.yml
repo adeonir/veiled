@@ -18,9 +18,20 @@ targets:
     platform: macOS
     sources:
       - path: Veiled
+      - path: Support/com.veiled.agent.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
     dependencies:
       - package: VeiledPackage
         product: VeiledCore
+      - package: VeiledPackage
+        product: veiled
+        link: false
+        embed: true
+        copy:
+          destination: executables
     info:
       path: Veiled/Info.plist
       properties:
@@ -29,6 +40,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app
+        # The CLI inside the bundle occupies Contents/MacOS/veiled; on a
+        # case-insensitive filesystem that name collides with the app's own
+        # executable, so the app's executable carries a distinct name.
+        EXECUTABLE_NAME: VeiledApp
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
   VeiledUITests:
