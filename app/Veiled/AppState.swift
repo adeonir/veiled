@@ -3,33 +3,79 @@ import Observation
 import VeiledCore
 
 /// The state the popover and the dashboard show: the scan summary, the automation
-/// status, and the backup impact. It reads the package's data files without writing
-/// anything; the state file holding the scan summary is wired in by its own task,
-/// so `no scan` is the only reachable summary here.
+/// status, the backup impact, and the Overview pane's data. It reads the package's
+/// data files without writing anything; the state file holding the scan summary is
+/// wired in by its own task, so `no scan` is the only reachable summary here.
 @MainActor
 @Observable
 final class AppState {
     private(set) var scanSummary: ScanSummaryState = .noScan
     private(set) var automation = AutomationState(isActive: false, nextRun: nil)
     private(set) var impact = ImpactState()
+    private(set) var overview = OverviewState()
 
     /// One state for the app, the popover, and the dashboard.
     static let shared = AppState()
 
     private var loaded = false
+    private var dashboardVisible = false
+    private var popoverVisible = false
+    private var watcher: DataChangeWatcher?
+    /// The folder sizes measured on the first load, kept across reloads so a reload
+    /// never recalculates them.
+    private var measurements: [String: UInt64] = [:]
 
-    /// Loads the state once, on the first popover or dashboard display.
-    func loadIfNeeded() async {
-        guard !loaded else { return }
+    /// Loads the state for a popover or dashboard display: the first display loads
+    /// everything and measures the folders; the later ones reload the data without
+    /// measuring again.
+    func load() async {
+        let first = !loaded
         loaded = true
+        await reload()
+        if first {
+            await measureFolders()
+        }
+    }
 
+    /// Re-reads the registry, the config validity, the daemon state, and the
+    /// installed version, keeping the measured folder sizes.
+    func reload() async {
         let store = CoreStore(directory: CoreStore.dataDirectory())
         let registry = (try? store.previewRegistry()) ?? Registry()
+        let configValid: Bool
+        do {
+            try store.validateConfig()
+            configValid = true
+        } catch {
+            configValid = false
+        }
+
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
-
+        overview.configValid = configValid
+        overview.version = Self.installedVersion()
+        overview.exclusions = registry.paths.map { path in
+            ExclusionRow(path: path, savedBytes: measurements[path])
+        }
         automation = await Self.automationStatus()
-        await measureImpact(registry.paths)
+    }
+
+    /// Marks the dashboard's visibility. While a surface shows the data, changes to
+    /// the data files reload it.
+    func setDashboardVisible(_ visible: Bool) {
+        dashboardVisible = visible
+        updateWatching()
+    }
+
+    /// Marks the popover's visibility; see `setDashboardVisible`.
+    func setPopoverVisible(_ visible: Bool) {
+        popoverVisible = visible
+        updateWatching()
+    }
+
+    /// The version the running bundle reports.
+    static func installedVersion(bundle: Bundle = .main) -> String? {
+        bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
     /// The automation status: whether the daily agent is registered and when the
@@ -59,25 +105,52 @@ final class AppState {
         return calendar.nextDate(after: date, matching: components, matchingPolicy: .nextTime)
     }
 
-    /// Measures the saved space per excluded folder off the main thread and builds
-    /// the three impact segments: the two largest folders, then the remaining ones
-    /// grouped.
-    private func measureImpact(_ paths: [String]) async {
-        let measurements = await Task.detached(priority: .utility) {
+    /// Watches the data files for changes while the popover or the dashboard is
+    /// visible, and reloads the data on each one.
+    private func updateWatching() {
+        let visible = dashboardVisible || popoverVisible
+        if visible, watcher == nil {
+            let directory = CoreStore.dataDirectory()
+            watcher = DataChangeWatcher(paths: [directory, directory.appendingPathComponent("core")]) { [weak self] in
+                Task { @MainActor in
+                    await self?.reload()
+                }
+            }
+            watcher?.start()
+        } else if !visible, let watcher {
+            watcher.stop()
+            self.watcher = nil
+        }
+    }
+
+    /// Measures the saved space per excluded folder off the main thread, fills the
+    /// Overview rows, and builds the three impact segments: the two largest folders,
+    /// then the remaining ones grouped.
+    private func measureFolders() async {
+        let paths = overview.exclusions.map(\.path)
+        let collected = await Task.detached(priority: .utility) {
             await withTaskGroup(of: FolderMeasurement.self) { group in
                 for path in paths {
                     group.addTask {
                         FolderMeasurement(path: path, bytes: DiskSize.directorySize(at: path))
                     }
                 }
-                var measurements: [FolderMeasurement] = []
+                var collected: [FolderMeasurement] = []
                 for await measurement in group {
-                    measurements.append(measurement)
+                    collected.append(measurement)
                 }
-                return measurements
+                return collected
             }
         }.value
-        impact.segments = Self.segments(from: measurements)
+        for measurement in collected {
+            measurements[measurement.path] = measurement.bytes
+        }
+        overview.exclusions = overview.exclusions.map { row in
+            var row = row
+            row.savedBytes = measurements[row.path]
+            return row
+        }
+        impact.segments = Self.segments(from: collected)
     }
 
     /// The impact segments: the two largest folders first, the remaining folders
@@ -129,4 +202,24 @@ struct ImpactState {
     var folderCount = 0
     var savedBytes: UInt64?
     var segments: [ImpactSegment]?
+}
+
+/// The Overview pane's data: the managed exclusions with the measured saved space
+/// per folder, the config validity, and the installed version.
+struct OverviewState {
+    var exclusions: [ExclusionRow] = []
+    var configValid = true
+    var version: String?
+}
+
+/// One managed exclusion row: the folder and its measured saved space, `nil` while
+/// it has not been measured.
+struct ExclusionRow: Identifiable, Equatable {
+    let path: String
+    var savedBytes: UInt64?
+
+    var id: String { path }
+    var name: String {
+        (path as NSString).lastPathComponent
+    }
 }

@@ -76,6 +76,113 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.descendants(matching: .any)["status.nextScan"].exists)
     }
 
+    // The Overview lists the managed exclusions with the saved space per folder, the
+    // daemon state, the config validity, and the installed version.
+    func testOverviewListsExclusionsWithSavedSpaceAndStatus() throws {
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let folder = try Self.makeFolder(named: "node_modules", bytes: 2048, inside: base)
+        try Self.seedRegistry(base, paths: [folder], savedBytes: 2048)
+        try Self.seedConfig(base, json: "{}")
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path, "VEILED_AUTOMATION": "off"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.staticTexts["node_modules"].waitForExistence(timeout: 5), "the managed exclusion")
+        XCTAssertTrue(dashboard.staticTexts["2 KB"].exists, "the saved space per folder")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.daemon"].exists, "the daemon state row")
+        XCTAssertTrue(dashboard.staticTexts["Inactive"].exists, "the daemon state")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the config validity row")
+        XCTAssertTrue(dashboard.staticTexts["Valid"].exists, "the config validity")
+        let version = dashboard.staticTexts
+            .matching(NSPredicate(format: "label MATCHES %@", #"^\d+(\.\d+)*$"#)).firstMatch
+        XCTAssertTrue(version.waitForExistence(timeout: 5), "the installed version")
+    }
+
+    // An invalid config is reported in the Overview.
+    func testOverviewReportsAnInvalidConfig() throws {
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        try Self.seedRegistry(base, paths: [], savedBytes: 0)
+        try Self.seedConfig(base, json: #"{"search_paths": 42}"#)
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.staticTexts["Invalid"].exists, "the invalid config")
+    }
+
+    // Opening the dashboard reloads the data: a folder registered while it was
+    // closed shows when it opens again.
+    func testOpeningTheDashboardReloadsTheData() throws {
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let first = try Self.makeFolder(named: "node_modules", bytes: 2048, inside: base)
+        let second = try Self.makeFolder(named: "target", bytes: 0, inside: base)
+        try Self.seedRegistry(base, paths: [first], savedBytes: 2048)
+        try Self.seedConfig(base, json: "{}")
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.staticTexts["node_modules"].waitForExistence(timeout: 5))
+
+        // Close the dashboard so the change is not observed live, then register the folder.
+        app.typeKey("w", modifierFlags: .command)
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dashboard)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed, "the dashboard closes")
+        try Self.seedRegistry(base, paths: [first, second], savedBytes: 2048)
+
+        app.activate()
+        let dashboardMenu = app.menuBarItems["Dashboard"]
+        XCTAssertTrue(dashboardMenu.waitForExistence(timeout: 5))
+        dashboardMenu.click()
+        let item = app.menuItems["Open Dashboard"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.staticTexts["target"].waitForExistence(timeout: 5), "the reopened dashboard shows the change")
+    }
+
+    // While the dashboard is visible, a change to the registry reloads the data
+    // without recalculating the folder sizes: the new folder shows and the measured
+    // one keeps its earlier size even though its content grew on disk.
+    func testDetectedChangesReloadTheDataWithoutRecalculatingSizes() throws {
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let folder = try Self.makeFolder(named: "node_modules", bytes: 2048, inside: base)
+        let added = try Self.makeFolder(named: "target", bytes: 0, inside: base)
+        try Self.seedRegistry(base, paths: [folder], savedBytes: 2048)
+        try Self.seedConfig(base, json: "{}")
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.staticTexts["2 KB"].waitForExistence(timeout: 5), "the measured size")
+
+        // The folder grows on disk and the registry changes while the dashboard is visible.
+        let artifact = URL(fileURLWithPath: folder).appendingPathComponent("artifact.bin")
+        let handle = try FileHandle(forWritingTo: artifact)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(count: 2048))
+        try handle.close()
+        try Self.seedRegistry(base, paths: [folder, added], savedBytes: 4096)
+
+        XCTAssertTrue(dashboard.staticTexts["target"].waitForExistence(timeout: 5), "the change reloads the data")
+        XCTAssertTrue(dashboard.staticTexts["2 KB"].exists, "the measured size is kept")
+        XCTAssertFalse(dashboard.staticTexts["4 KB"].exists, "the size is not recalculated")
+    }
+
     // MARK: Helpers
 
     /// Launches the app with the dashboard window open, since the menu bar item
@@ -88,6 +195,34 @@ final class VeiledUITests: XCTestCase {
         }
         app.launch()
         return app
+    }
+
+    // MARK: Data seeding
+
+    /// A fresh data directory with an empty `core` folder, ready to be pointed at
+    /// with `VEILED_CONFIG_DIR`.
+    private static func makeDataDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("core"), withIntermediateDirectories: true)
+        return directory
+    }
+
+    /// A folder with one file of the given size, so measuring it has a known result.
+    private static func makeFolder(named name: String, bytes: Int, inside base: URL) throws -> String {
+        let folder = base.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(count: bytes).write(to: folder.appendingPathComponent("artifact.bin"))
+        return folder.path
+    }
+
+    private static func seedRegistry(_ directory: URL, paths: [String], savedBytes: UInt64) throws {
+        let object: [String: Any] = ["paths": paths, "saved_bytes": savedBytes]
+        let data = try JSONSerialization.data(withJSONObject: object)
+        try data.write(to: directory.appendingPathComponent("core/registry.json"), options: .atomic)
+    }
+
+    private static func seedConfig(_ directory: URL, json: String) throws {
+        try json.write(to: directory.appendingPathComponent("core/config.json"), atomically: true, encoding: .utf8)
     }
 }
 

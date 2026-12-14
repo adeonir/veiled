@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The dashboard window's skeleton: the scan status until the panes arrive.
+/// The dashboard window's first pane, the Overview; the other panes arrive with
+/// their own tasks.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
 
@@ -8,13 +9,19 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Dashboard")
                 .font(.system(size: 22, weight: .bold))
-            ScanStatusSection()
+            OverviewView()
             Spacer()
         }
         .padding(24)
         .frame(minWidth: 640, minHeight: 400)
         .task {
-            await state.loadIfNeeded()
+            await state.load()
+        }
+        .onAppear {
+            state.setDashboardVisible(true)
+        }
+        .onDisappear {
+            state.setDashboardVisible(false)
         }
         .accessibilityIdentifier("dashboard.frame")
     }

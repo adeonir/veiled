@@ -42,7 +42,13 @@ struct PopoverView: View {
         .padding(16)
         .frame(width: 300)
         .task {
-            await state.loadIfNeeded()
+            await state.load()
+        }
+        .onAppear {
+            state.setPopoverVisible(true)
+        }
+        .onDisappear {
+            state.setPopoverVisible(false)
         }
         .accessibilityIdentifier("popover.frame")
     }
