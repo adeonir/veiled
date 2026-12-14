@@ -8,7 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		02CD5A933E6F10E9E78B0761 /* VeiledApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE81DC25857210CF377D6A4 /* VeiledApp.swift */; };
-		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_7428AC03-1506-4D9E-83CD-651BE67E816D" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_B7A36D80-1900-4EDE-BDF5-8440068F7DC9" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		14CC8E4577871F1B9CB557EA /* ScanStatusSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC0FA3A5A92C9F39715D885 /* ScanStatusSection.swift */; };
 		159D5B91FB34284CA2C46032 /* ImpactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B8065F2CEA16ECE813E414B /* ImpactView.swift */; };
 		23C33B05F876E075DD6DE3F0 /* UpdatesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96673B50D3E8B3ABA243FDAC /* UpdatesModel.swift */; };
@@ -73,6 +73,7 @@
 /* Begin PBXFileReference section */
 		05F2F9F67F5F0D34B14BDA05 /* RunTimeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTimeFormat.swift; sourceTree = "<group>"; };
 		18D32D90FAB093F037470122 /* Automation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Automation.swift; sourceTree = "<group>"; };
+		1C75E3950C80CC3767ADF18D /* veiled */ = {isa = PBXFileReference; lastKnownFileType = folder; name = veiled; path = ..; sourceTree = SOURCE_ROOT; };
 		28E0B4822F1F356CBA4080F8 /* UpdatesPaneUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatesPaneUITests.swift; sourceTree = "<group>"; };
 		2925CE2B84DB3ADB4BCB2480 /* com.veiled.agent.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = com.veiled.agent.plist; sourceTree = "<group>"; };
 		2BE81DC25857210CF377D6A4 /* VeiledApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeiledApp.swift; sourceTree = "<group>"; };
@@ -87,7 +88,6 @@
 		65CA9BDE0BDD677915657549 /* UpdatesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatesSection.swift; sourceTree = "<group>"; };
 		6CF0D8A7EA8E15CA5FF9ADF2 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		7753FF7041CD88925F2C5C8C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		8322A161E01B000510E8C9E7 /* adk-420 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "adk-420"; path = ..; sourceTree = SOURCE_ROOT; };
 		96673B50D3E8B3ABA243FDAC /* UpdatesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatesModel.swift; sourceTree = "<group>"; };
 		A8C83126117B2B2F0C906AB9 /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
 		ABDF6DF49CFAB2449B5B9A97 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
@@ -117,7 +117,7 @@
 		2BFE03AEA16501443732C74F /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				8322A161E01B000510E8C9E7 /* adk-420 */,
+				1C75E3950C80CC3767ADF18D /* veiled */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -317,7 +317,7 @@
 /* Begin PBXTargetDependency section */
 		426FBC3366A27B33D6C946DF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_7428AC03-1506-4D9E-83CD-651BE67E816D" /* veiled */;
+			productRef = "TEMP_B7A36D80-1900-4EDE-BDF5-8440068F7DC9" /* veiled */;
 		};
 		855FB41D19F8A6E938D0D701 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -564,7 +564,7 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = VeiledCore;
 		};
-		"TEMP_7428AC03-1506-4D9E-83CD-651BE67E816D" /* veiled */ = {
+		"TEMP_B7A36D80-1900-4EDE-BDF5-8440068F7DC9" /* veiled */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = veiled;
 		};
