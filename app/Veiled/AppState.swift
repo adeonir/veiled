@@ -43,6 +43,12 @@ final class AppState {
         }
     }
 
+    /// Publishes the summary of a scan this process just completed; the state file
+    /// already holds it.
+    func record(_ summary: ScanSummary) {
+        scanSummary = .summary(summary)
+    }
+
     /// The automation status: whether the daily agent is registered and when the
     /// next daily scan runs. `VEILED_AUTOMATION` pins the status for UI tests;
     /// without it the shared agent service is queried.
