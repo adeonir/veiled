@@ -32,5 +32,10 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
-      - name: Test
-        run: cargo test
+      - name: Test Rust
+        working-directory: .
+        run: scripts/check-cli rust
+
+      - name: Test Swift
+        working-directory: .
+        run: scripts/check-cli swift
