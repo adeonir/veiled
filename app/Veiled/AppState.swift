@@ -3,9 +3,9 @@ import Observation
 import VeiledCore
 
 /// The state the popover and the dashboard show: the scan summary, the automation
-/// status, the backup impact, and the Overview pane's data. It reads the package's
-/// data files without writing anything; the state file holding the scan summary is
-/// wired in by its own task, so `no scan` is the only reachable summary here.
+/// status, the backup impact, the Overview pane's data, and the app's own disk
+/// access. It reads the package's data files without writing anything; the summary
+/// of a manual scan is written by the scan flow.
 @MainActor
 @Observable
 final class AppState {
@@ -13,6 +13,8 @@ final class AppState {
     private(set) var automation = AutomationState(isActive: false, nextRun: nil)
     private(set) var impact = ImpactState()
     private(set) var overview = OverviewState()
+    /// The app's own disk access, `nil` until the first check completes.
+    private(set) var diskAccess: DiskAccessStatus?
 
     /// One state for the app, the popover, and the dashboard.
     static let shared = AppState()
@@ -27,8 +29,10 @@ final class AppState {
 
     /// Loads the state for a popover or dashboard display: the first display loads
     /// everything and measures the folders; the later ones reload the data without
-    /// measuring again.
+    /// measuring again. The disk access is re-checked on every display, so a
+    /// granted access loses the warning on the next reload.
     func load() async {
+        await checkDiskAccess()
         let first = !loaded
         loaded = true
         await reload()
@@ -37,8 +41,8 @@ final class AppState {
         }
     }
 
-    /// Re-reads the registry, the config validity, the daemon state, and the
-    /// installed version, keeping the measured folder sizes.
+    /// Re-reads the registry, the scan summary, the config validity, the daemon
+    /// state, and the installed version, keeping the measured folder sizes.
     func reload() async {
         let store = CoreStore(directory: CoreStore.dataDirectory())
         let registry = (try? store.previewRegistry()) ?? Registry()
@@ -52,6 +56,8 @@ final class AppState {
 
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
+
+        scanSummary = Self.scanSummaryState(store: store)
         overview.configValid = configValid
         overview.version = Self.installedVersion()
         overview.exclusions = registry.paths.map { path in
@@ -76,6 +82,41 @@ final class AppState {
     /// The version the running bundle reports.
     static func installedVersion(bundle: Bundle = .main) -> String? {
         bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    }
+
+    /// The scan summary state: the summary from the state file, no scan when the
+    /// file is missing, and an unreadable file when the summary cannot be read.
+    static func scanSummaryState(store: CoreStore) -> ScanSummaryState {
+        do {
+            guard let summary = try store.loadScanSummary() else { return .noScan }
+            return .summary(summary)
+        } catch {
+            return .unreadable
+        }
+    }
+
+    /// The app's own disk access, probed through the shared check. `VEILED_DISK_ACCESS`
+    /// pins the status for UI tests; without it the shared check probes a
+    /// system-protected path.
+    static func diskAccessStatus(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) async -> DiskAccessStatus {
+        switch environment["VEILED_DISK_ACCESS"] {
+        case "granted":
+            return .granted
+        case "missing":
+            return .missing
+        default:
+            break
+        }
+        return await Task.detached(priority: .utility) {
+            DiskAccess.check()
+        }.value
+    }
+
+    /// Re-checks the app's own disk access off the main thread.
+    private func checkDiskAccess() async {
+        diskAccess = await Self.diskAccessStatus()
     }
 
     /// The automation status: whether the daily agent is registered and when the
@@ -171,10 +212,13 @@ final class AppState {
     }
 }
 
-/// The summary of the last completed scan. The state file is defined in the shared
-/// package by its own task; until then no scan can have run.
+/// The summary of the last completed scan, read from the state file the shared
+/// package defines. A missing file means no scan has run; an unreadable file is
+/// reported as an error in the summary section.
 enum ScanSummaryState: Equatable {
     case noScan
+    case summary(ScanSummary)
+    case unreadable
 }
 
 struct AutomationState: Equatable {

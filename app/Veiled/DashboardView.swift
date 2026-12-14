@@ -9,6 +9,9 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Dashboard")
                 .font(.system(size: 22, weight: .bold))
+            if state.diskAccess == .missing {
+                DiskAccessWarning()
+            }
             OverviewView()
             Spacer()
         }
