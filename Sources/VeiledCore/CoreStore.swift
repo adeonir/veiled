@@ -31,6 +31,12 @@ public struct CoreStore: Sendable {
 
     // MARK: Config
 
+    /// Reads the scope a scan would use after legacy migration, without persisting it.
+    public func previewScanConfig() throws -> Config {
+        if let config = try existingConfig() { return config }
+        return try loadConfigImporting()
+    }
+
     /// Loads the config. On the first run it imports `config.toml` or else `config.json`,
     /// applies the scope migration, and writes the core file. Without any file it returns
     /// the defaults and writes nothing.
@@ -130,6 +136,16 @@ public struct CoreStore: Sendable {
         }
     }
 
+    /// Reads the registry a scan would use without importing, recovering, or quarantining files on disk.
+    public func previewRegistry() throws -> Registry {
+        do {
+            if let registry = try existingRegistry() { return registry }
+        } catch is CorruptRegistry {
+            return registryFromAttributes(legacy: try? parseLegacyRegistry())
+        }
+        return (try? parseLegacyRegistry()) ?? Registry()
+    }
+
     public func saveRegistry(_ registry: Registry) throws {
         try locked { try saveRegistryUnlocked(registry) }
     }
@@ -166,12 +182,16 @@ public struct CoreStore: Sendable {
     private func recoverRegistry() throws -> Registry {
         try quarantine(coreRegistryURL)
 
-        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
-        if let legacy = try? importedRegistry() { candidates += legacy.paths }
-        var seen = Set<String>()
-        let registry = Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
+        let registry = registryFromAttributes(legacy: try? importedRegistry())
         try saveRegistryUnlocked(registry)
         return registry
+    }
+
+    private func registryFromAttributes(legacy: Registry?) -> Registry {
+        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
+        if let legacy { candidates += legacy.paths }
+        var seen = Set<String>()
+        return Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
     }
 
     /// The absolute paths among the complete JSON strings of a damaged file, in order.
@@ -205,6 +225,11 @@ public struct CoreStore: Sendable {
         let url = directory.appendingPathComponent("registry.json")
         guard let text = try? read(url), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return (url, text)
+    }
+
+    private func parseLegacyRegistry() throws -> Registry? {
+        guard let legacy = legacyRegistry() else { return nil }
+        return try Registry(table: Self.table(json: legacy.text))
     }
 
     /// The legacy registry, or an empty one when it is missing or malformed. A malformed file

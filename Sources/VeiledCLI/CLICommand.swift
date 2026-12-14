@@ -16,7 +16,7 @@ func execute(_ invocation: CLIInvocation) throws {
     switch invocation.command {
     case .start: throw CommandUnavailable()
     case .stop: throw CommandUnavailable()
-    case .run: throw CommandUnavailable()
+    case .run(let dryRun): try RunScan.execute(dryRun: dryRun)
     case .list: throw CommandUnavailable()
     case .reset: throw CommandUnavailable()
     case .add: throw CommandUnavailable()
