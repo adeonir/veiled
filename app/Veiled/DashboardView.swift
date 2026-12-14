@@ -13,6 +13,8 @@ struct DashboardView: View {
             }
             ScanStatusSection()
             UpdatesSection()
+            Divider()
+            RulesPane()
             Spacer()
         }
         .padding(24)
