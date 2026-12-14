@@ -72,8 +72,12 @@ enum CLIRequest {
         guard let argument = arguments.first else {
             return .output(CommandName.rootHelp)
         }
-        guard arguments.count == 1, let name = CommandName(rawValue: argument) else {
+        guard let name = CommandName(rawValue: argument) else {
             throw CLIUsageError(message: "unrecognized help topic '\(argument)'")
+        }
+        guard arguments.count == 1 else {
+            let extra = arguments[arguments.index(after: arguments.startIndex)]
+            throw CLIUsageError(message: "unexpected argument '\(extra)'")
         }
         return .output(name.help)
     }

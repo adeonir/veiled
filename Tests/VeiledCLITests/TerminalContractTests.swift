@@ -28,6 +28,7 @@ struct TerminalContractTests {
         (["unknown"], "unknown"), (["run", "--refresh"], "--refresh"),
         (["add"], "<path>"), (["remove"], "<path>"), (["add", "one", "two"], "two"),
         (["--", "list"], "list"), (["run", "--verbose", "--verbose", "--help"], "--verbose"),
+        (["help", "run", "extra"], "extra"),
     ])
     func invalidInvocationReportsAUsageError(arguments: [String], expected: String) throws {
         let result = try invoke(arguments)
