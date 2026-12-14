@@ -31,19 +31,49 @@ public struct CoreStore: Sendable {
 
     // MARK: Config
 
+    /// Reads the scope a scan would use after legacy migration, without persisting it.
+    public func previewScanConfig() throws -> Config {
+        if var raw = try existingRawConfig() {
+            raw.migrate(home: home, fileManager: fileManager)
+            return raw.resolved(home: home)
+        }
+        return try loadConfigImporting()
+    }
+
     /// Loads the config. On the first run it imports `config.toml` or else `config.json`,
     /// applies the scope migration, and writes the core file. Without any file it returns
-    /// the defaults and writes nothing.
+    /// the defaults and writes nothing. A core file without the marker is migrated here too,
+    /// so another command can store the config without taking the migration away from `run`.
     public func loadConfig() throws -> Config {
-        if let config = try existingConfig() { return config }
+        if let config = try existingConfig() {
+            guard config.version == nil else { return config }
+            return try locked { try migrateCoreConfig() ?? config }
+        }
         guard hasLegacyConfig else { return RawConfig().resolved(home: home) }
         return try locked {
-            if let config = try existingConfig() { return config }
+            if let config = try existingConfig() {
+                guard config.version == nil else { return config }
+                return try migrateCoreConfig() ?? config
+            }
             guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
             raw.migrate(home: home, fileManager: fileManager)
             try write(encode(raw), to: coreConfigURL)
             removeLegacy(["config.toml", "config.json"])
             return raw.resolved(home: home)
+        }
+    }
+
+    /// Under the lock: the core config migrated and written, or nil when it is absent or marked.
+    private func migrateCoreConfig() throws -> Config? {
+        guard var raw = try existingRawConfig(), raw.version == nil else { return nil }
+        raw.migrate(home: home, fileManager: fileManager)
+        try write(encode(raw), to: coreConfigURL)
+        return raw.resolved(home: home)
+    }
+
+    public func validateConfig() throws {
+        if try existingConfig() == nil {
+            _ = try legacyConfig()
         }
     }
 
@@ -61,9 +91,14 @@ public struct CoreStore: Sendable {
     }
 
     private func existingConfig() throws -> Config? {
+        guard let raw = try existingRawConfig() else { return nil }
+        return raw.resolved(home: home)
+    }
+
+    private func existingRawConfig() throws -> RawConfig? {
         guard let text = try read(coreConfigURL),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return try wrap(coreConfigURL) { try RawConfig(table: Self.table(json: text)).resolved(home: home) }
+        return try wrap(coreConfigURL) { try RawConfig(table: Self.table(json: text)) }
     }
 
     private var hasLegacyConfig: Bool {
@@ -73,6 +108,13 @@ public struct CoreStore: Sendable {
     private func loadConfigImporting() throws -> Config {
         guard var raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
         raw.migrate(home: home, fileManager: fileManager)
+        return raw.resolved(home: home)
+    }
+
+    /// The legacy config as it stands, without the scope migration, so a command that only
+    /// stores a setting leaves the migration to `run`.
+    private func unmigratedLegacyConfig() throws -> Config {
+        guard let raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
         return raw.resolved(home: home)
     }
 
@@ -106,7 +148,7 @@ public struct CoreStore: Sendable {
         object["extra_exclusions"] = collapsed(raw.extraExclusions)
         object["ignore_paths"] = collapsed(raw.ignorePaths)
         object["auto_update"] = raw.autoUpdate
-        object["config_version"] = raw.version
+        if let version = raw.version { object["config_version"] = version }
         object["rules"] = raw.rules.map { ["name": $0.name, "siblings": $0.siblings] as [String: Any] }
         return try Self.json(object)
     }
@@ -128,6 +170,16 @@ public struct CoreStore: Sendable {
             try saveRegistryUnlocked(registry)
             return registry
         }
+    }
+
+    /// Reads the registry a scan would use without importing, recovering, or quarantining files on disk.
+    public func previewRegistry() throws -> Registry {
+        do {
+            if let registry = try existingRegistry() { return registry }
+        } catch is CorruptRegistry {
+            return registryFromAttributes(legacy: try? parseLegacyRegistry())
+        }
+        return (try? parseLegacyRegistry()) ?? Registry()
     }
 
     public func saveRegistry(_ registry: Registry) throws {
@@ -166,12 +218,16 @@ public struct CoreStore: Sendable {
     private func recoverRegistry() throws -> Registry {
         try quarantine(coreRegistryURL)
 
-        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
-        if let legacy = try? importedRegistry() { candidates += legacy.paths }
-        var seen = Set<String>()
-        let registry = Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
+        let registry = registryFromAttributes(legacy: try? importedRegistry())
         try saveRegistryUnlocked(registry)
         return registry
+    }
+
+    private func registryFromAttributes(legacy: Registry?) -> Registry {
+        var candidates = salvagedPaths(from: (try? Data(contentsOf: coreRegistryURL)) ?? Data())
+        if let legacy { candidates += legacy.paths }
+        var seen = Set<String>()
+        return Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
     }
 
     /// The absolute paths among the complete JSON strings of a damaged file, in order.
@@ -184,6 +240,19 @@ public struct CoreStore: Sendable {
                   let decoded = try? JSONDecoder().decode(String.self, from: Data(text[literal].utf8)),
                   decoded.hasPrefix("/") else { return nil }
             return decoded
+        }
+    }
+
+    /// Updates the custom exclusions and registry under the same exclusive lock.
+    public func updateExclusions(_ body: (inout Config, inout Registry) throws -> Void) throws {
+        try locked {
+            let originalConfig = try existingConfig() ?? unmigratedLegacyConfig()
+            let originalRegistry = try existingOrRecoveredRegistry() ?? importedRegistry()
+            var config = originalConfig
+            var registry = originalRegistry
+            try body(&config, &registry)
+            if config != originalConfig { try saveConfigUnlocked(config) }
+            if registry != originalRegistry { try saveRegistryUnlocked(registry) }
         }
     }
 
@@ -205,6 +274,11 @@ public struct CoreStore: Sendable {
         let url = directory.appendingPathComponent("registry.json")
         guard let text = try? read(url), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return (url, text)
+    }
+
+    private func parseLegacyRegistry() throws -> Registry? {
+        guard let legacy = legacyRegistry() else { return nil }
+        return try Registry(table: Self.table(json: legacy.text))
     }
 
     /// The legacy registry, or an empty one when it is missing or malformed. A malformed file

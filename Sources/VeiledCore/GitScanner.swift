@@ -42,8 +42,8 @@ public enum GitScanner {
     }
 
     /// Scans the repositories in parallel chunks and returns the deduplicated, sorted union.
-    /// A repository whose git call fails contributes nothing.
-    public static func scan(repositories: [String]) -> [String] {
+    /// A repository whose git call fails contributes nothing, and `report` receives the failure.
+    public static func scan(repositories: [String], report: ((String) -> Void)? = nil) -> [String] {
         guard !repositories.isEmpty else { return [] }
         let size = max(1, repositories.count / 8)
         let chunks = stride(from: 0, to: repositories.count, by: size).map {
@@ -51,12 +51,15 @@ public enum GitScanner {
         }
         let collected = Collected()
         DispatchQueue.concurrentPerform(iterations: chunks.count) { index in
-            var found: [String] = []
             for repository in chunks[index] {
-                found += (try? ignoredDirectories(in: repository)) ?? []
+                do {
+                    collected.add(try ignoredDirectories(in: repository))
+                } catch {
+                    collected.add(failure: error.localizedDescription)
+                }
             }
-            collected.add(found)
         }
+        collected.failures.forEach { report?($0) }
         return Array(Set(collected.paths)).sorted()
     }
 }
@@ -64,6 +67,7 @@ public enum GitScanner {
 private final class Collected: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [String] = []
+    private var errors: [String] = []
 
     func add(_ paths: [String]) {
         lock.lock()
@@ -71,9 +75,21 @@ private final class Collected: @unchecked Sendable {
         storage += paths
     }
 
+    func add(failure: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        errors.append(failure)
+    }
+
     var paths: [String] {
         lock.lock()
         defer { lock.unlock() }
         return storage
+    }
+
+    var failures: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return errors
     }
 }

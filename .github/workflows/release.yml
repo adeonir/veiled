@@ -15,6 +15,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check the version matches the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cli_version="$(sed -n 's/^let veiledVersion = "\(.*\)"$/\1/p' Sources/VeiledCLI/main.swift)"
+          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -1)"
+          if [ "$cli_version" != "$version" ]; then
+            echo "::error::veiledVersion is $cli_version but the tag is $version"
+            exit 1
+          fi
+          if [ "$cargo_version" != "$version" ]; then
+            echo "::error::Cargo.toml is $cargo_version but the tag is $version"
+            exit 1
+          fi
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-apple-darwin

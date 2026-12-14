@@ -1,3 +1,5 @@
+import Foundation
+
 /// A parsed configuration value, shared by the TOML reader and the JSON files.
 enum Value: Equatable, Decodable {
     case string(String)
@@ -25,10 +27,12 @@ enum Value: Equatable, Decodable {
     }
 }
 
-public struct CoreError: Error, Equatable, CustomStringConvertible {
+public struct CoreError: Error, Equatable, CustomStringConvertible, LocalizedError {
     public let description: String
 
     init(_ description: String) {
         self.description = description
     }
+
+    public var errorDescription: String? { description }
 }

@@ -25,7 +25,7 @@ public enum Reconfirmation {
                 outcome.failures.append("\(path): \(error.localizedDescription)")
             }
         }
-        let lost = registry.paths.filter { !TimeMachine.isExcluded($0) }
+        let lost = lostExclusions(registry.paths)
         for (path, result) in zip(lost, TimeMachine.add(lost)) {
             switch result {
             case .success: outcome.reapplied.append(path)
@@ -33,6 +33,18 @@ public enum Reconfirmation {
             }
         }
         return outcome
+    }
+
+    public static func preview(registry: Registry, config: Config, home: String = NSHomeDirectory()) -> Outcome {
+        var outcome = Outcome()
+        outcome.returned = unconfirmed(registry.paths, config: config, home: home)
+        let returning = Set(outcome.returned)
+        outcome.reapplied = lostExclusions(registry.paths.filter { !returning.contains($0) })
+        return outcome
+    }
+
+    private static func lostExclusions(_ paths: [String]) -> [String] {
+        paths.filter { !TimeMachine.isExcluded($0) }
     }
 
     /// The registered paths the scan would no longer confirm: a name that needs a sibling, or `tmp`
