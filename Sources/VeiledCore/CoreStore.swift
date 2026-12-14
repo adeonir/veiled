@@ -302,6 +302,7 @@ public struct CoreStore: Sendable {
         var object: [String: Any] = ["paths": registry.paths]
         object["saved_bytes"] = registry.savedBytes
         object["last_update_check"] = registry.lastUpdateCheck
+        object["saved_bytes_measured_at"] = registry.savedBytesMeasuredAt
         try write(Self.json(object), to: coreRegistryURL)
         removeLegacy(["registry.json"])
     }

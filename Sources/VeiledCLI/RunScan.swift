@@ -27,6 +27,7 @@ enum RunScan {
             if registry.paths != pathsBeforeScan || registry.savedBytes == nil {
                 let bytes = DiskSize.totalSize(of: registry.paths)
                 registry.savedBytes = bytes > 0 ? bytes : nil
+                registry.savedBytesMeasuredAt = bytes > 0 ? Int64(Date.now.timeIntervalSince1970) : nil
             }
             summary = scanSummary(outcome, added: added, registry: registry)
         }

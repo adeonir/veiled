@@ -35,6 +35,9 @@ struct ManagedStateTests {
         #expect(refreshed.status == 0)
         #expect(refreshed.stderr.isEmpty)
         #expect(refreshed.stdout.contains("1 path is excluded by veiled (4 KB saved)"))
+        let refreshedRegistry = try JSONSerialization.jsonObject(with: Data(try String(contentsOf: fixture.config.appending(path: "core/registry.json"), encoding: .utf8).utf8)) as? [String: Any]
+        #expect(refreshedRegistry?["saved_bytes"] as? Int == 4096)
+        #expect(refreshedRegistry?["saved_bytes_measured_at"] != nil)
 
         let subsequent = try fixture.invoke(["status"])
         #expect(subsequent.stdout.contains("4 KB saved"))
