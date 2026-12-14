@@ -94,6 +94,24 @@ struct ExclusionCommandTests {
         #expect(try fixture.configPaths() == remaining)
         #expect(try fixture.registryPaths() == remaining)
     }
+
+    @Test
+    func addStoresTheExclusionWithoutMigratingTheLegacyScope() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        try fixture.writeLegacyConfig("search_paths = [\"~/Projects\", \"~/Developer\"]\n")
+        let folder = try fixture.folder("artifact")
+
+        let result = try fixture.invoke(["add", folder.path])
+
+        #expect(result.status == 0)
+        #expect(result.stderr.isEmpty)
+        let config = try fixture.coreObject("config")
+        #expect(config["search_paths"] as? [String] == ["~/Projects", "~/Developer"])
+        #expect(config["config_version"] == nil)
+        #expect(config["extra_exclusions"] as? [String] == [folder.path])
+        #expect(!FileManager.default.fileExists(atPath: fixture.configDirectory.appending(path: "config.toml").path))
+    }
 }
 
 private struct ExclusionFixture {
@@ -124,6 +142,17 @@ private struct ExclusionFixture {
 
     func registryPaths() throws -> [String] {
         try paths(in: "registry.json", key: "paths")
+    }
+
+    func writeLegacyConfig(_ text: String) throws {
+        try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: configDirectory.appending(path: "config.toml"))
+    }
+
+    func coreObject(_ file: String) throws -> [String: Any] {
+        let url = configDirectory.appending(path: "core").appending(path: "\(file).json")
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        return try #require(object)
     }
 
     private func paths(in file: String, key: String) throws -> [String] {

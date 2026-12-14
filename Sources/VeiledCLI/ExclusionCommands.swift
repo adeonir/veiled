@@ -61,7 +61,7 @@ struct ExclusionCommands {
     }
 
     func reset(yes: Bool) throws {
-        _ = try store.loadConfig()
+        try store.validateConfig()
         let snapshot = try store.loadRegistry().paths
         guard !snapshot.isEmpty else {
             print("No exclusions to remove.")

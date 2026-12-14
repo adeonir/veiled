@@ -105,6 +105,37 @@ struct RunScanTests {
         #expect(hasExclusion(existing))
         #expect(hasExclusion(candidate))
     }
+
+    @Test
+    func runMigratesACoreConfigWithoutTheMarker() throws {
+        let fixture = try RunFixture()
+        defer { fixture.cleanUp() }
+        try fixture.writeCoreConfig(
+            #"{"search_paths":["~/Projects","~/Developer"],"ignore_paths":["~/.Trash","~/Library","~/Downloads"]}"#
+        )
+
+        let result = try fixture.run()
+
+        #expect(result.status == 0)
+        #expect(result.stderr.isEmpty)
+        let config = try fixture.readCoreFile("config")
+        #expect(config["config_version"] as? Int == 2)
+        #expect(config["search_paths"] as? [String] == ["~"])
+        #expect((config["ignore_paths"] as? [String])?.contains("~/Music") == true)
+    }
+
+    @Test
+    func dryRunLeavesACoreConfigWithoutTheMarkerInPlace() throws {
+        let fixture = try RunFixture()
+        defer { fixture.cleanUp() }
+        let original = try fixture.writeCoreConfig(#"{"search_paths":["~/Projects","~/Developer"]}"#)
+
+        let result = try fixture.run("--dry-run")
+
+        #expect(result.status == 0)
+        #expect(result.stderr.isEmpty)
+        #expect(try Data(contentsOf: fixture.coreConfig) == original)
+    }
 }
 
 private struct RunFixture {
@@ -114,6 +145,7 @@ private struct RunFixture {
 
     var legacyConfig: URL { data.appending(path: "config.toml") }
     var legacyRegistry: URL { data.appending(path: "registry.json") }
+    var coreConfig: URL { data.appending(path: "core/config.json") }
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -161,6 +193,15 @@ private struct RunFixture {
         let data = try Data(contentsOf: self.data.appending(path: "core/\(name).json"))
         let json = try JSONSerialization.jsonObject(with: data)
         return try #require(json as? [String: Any])
+    }
+
+    @discardableResult
+    func writeCoreConfig(_ text: String) throws -> Data {
+        let contents = Data(text.utf8)
+        try FileManager.default.createDirectory(
+            at: coreConfig.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try contents.write(to: coreConfig)
+        return contents
     }
 
     func run(_ flags: String...) throws -> (status: Int32, stdout: String, stderr: String) {
