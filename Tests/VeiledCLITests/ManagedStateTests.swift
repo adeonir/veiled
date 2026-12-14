@@ -5,7 +5,7 @@ private final class ManagedStateBundleMarker {}
 
 struct ManagedStateTests {
     @Test
-    func statusReportsAPlistOnlyWhenInstalled() throws {
+    func statusReportsAPlistOnlyWhenOneIsInPlace() throws {
         let fixture = try ManagedStateFixture()
 
         let absent = try fixture.invoke(["status"])
@@ -15,18 +15,7 @@ struct ManagedStateTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.config.path).isEmpty)
         #expect(!absent.stdout.contains("Daemon:"))
         #expect(!absent.stdout.contains("Binary:"))
-
-        let binary = fixture.home.appending(path: "Veiled & tools")
-        try Data().write(to: binary)
-        try fixture.installPlist(program: binary.path)
-        try fixture.stubLaunchctl(loaded: true)
-
-        let installed = try fixture.invoke(["status"])
-        #expect(installed.status == 0)
-        #expect(installed.stdout.contains("Plist: installed"))
-        #expect(installed.stdout.contains("Daemon: loaded"))
-        #expect(installed.stdout.contains("Binary: found \(binary.path)"))
-        #expect(installed.stderr.isEmpty)
+        #expect(absent.stderr.isEmpty)
     }
 
     @Test
@@ -60,16 +49,13 @@ struct ManagedStateTests {
     func statusDiagnosesConfigWithoutMigrating(path: String, contents: String, validity: String) throws {
         let fixture = try ManagedStateFixture()
         try fixture.write(contents, to: path)
-        let missingBinary = fixture.home.appending(path: "missing")
-        try fixture.installPlist(program: missingBinary.path)
-        try fixture.stubLaunchctl(loaded: false)
 
         let result = try fixture.invoke(["status"])
 
         #expect(result.status == 0)
         #expect(result.stderr.isEmpty)
-        #expect(result.stdout.contains("Daemon: not loaded"))
-        #expect(result.stdout.contains("Binary: missing \(missingBinary.path)"))
+        #expect(!result.stdout.contains("Daemon:"))
+        #expect(!result.stdout.contains("Binary:"))
         #expect(result.stdout.contains("Config: \(validity)"))
         if validity == "invalid" {
             #expect(result.stdout.contains("search_paths must be an array of strings"))
@@ -130,32 +116,6 @@ private struct ManagedStateFixture {
         let file = config.appending(path: path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: file)
-    }
-
-    func installPlist(program: String) throws {
-        let directory = home.appending(path: "Library/LaunchAgents")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let plist = try PropertyListSerialization.data(
-            fromPropertyList: ["ProgramArguments": [program, "run"]],
-            format: .xml,
-            options: 0
-        )
-        try plist.write(to: directory.appending(path: "com.veiled.agent.plist"))
-    }
-
-    func stubLaunchctl(loaded: Bool) throws {
-        let command = home.appending(path: "launchctl")
-        let script = """
-            #!/bin/sh
-            [ "$1" = print ] || exit 2
-            case "$2" in
-                gui/*/com.veiled.agent) exit \(loaded ? 0 : 1) ;;
-                *) exit 2 ;;
-            esac
-
-            """
-        try Data(script.utf8).write(to: command)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
     }
 
     func invoke(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {

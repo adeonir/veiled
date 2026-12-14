@@ -3,16 +3,12 @@ use console::style;
 use crate::{daemon, registry};
 
 pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
-    if daemon::is_installed()? {
+    if daemon::is_registered() {
         println!("{}", style("Daemon is already running.").dim());
         return Ok(());
     }
 
-    let binary_path =
-        std::env::current_exe().map_err(|e| format!("failed to resolve binary path: {e}"))?;
-
-    let plist = daemon::generate_plist(&binary_path)?;
-    daemon::install(&plist)?;
+    daemon::register()?;
 
     println!("{}", style("Daemon activated.").green().bold());
 
@@ -23,7 +19,7 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     if needs_scan {
-        daemon::kickstart()?;
+        daemon::launch_program(&["run"])?;
     }
 
     Ok(())

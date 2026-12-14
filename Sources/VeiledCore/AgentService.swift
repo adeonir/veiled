@@ -1,0 +1,77 @@
+import Foundation
+import ServiceManagement
+
+/// Registers the daily agent with SMAppService, using the plist the running bundle carries.
+///
+/// The controller follows the BundleProgram semantics: the plist is a file inside the bundle at
+/// `Contents/Library/LaunchAgents/com.veiled.agent.plist`, and the program it points at is the
+/// CLI inside the same bundle (`Contents/MacOS/veiled`). The bundle owns the plist's content;
+/// the controller only queries, registers, unregisters, and launches the program.
+///
+/// Once the bundle exists, the app side must place the plist named `com.veiled.agent.plist`
+/// inside `Contents/Library/LaunchAgents` with the label `com.veiled.agent`,
+/// `ProgramArguments` pointing at `Contents/MacOS/veiled` with the argument `run`,
+/// `StartCalendarInterval` at hour 3 and minute 0, `RunAtLoad` false, and the log paths inside
+/// the data directory (`~/.config/veiled`).
+public struct AgentService {
+    public static let label = "com.veiled.agent"
+    private static let plistName = "\(Self.label).plist"
+    private static let programName = "veiled"
+
+    private let service: SMAppService
+
+    /// The agent service of the running bundle.
+    public init() {
+        service = SMAppService.agent(plistName: Self.plistName)
+    }
+
+    /// The plist inside the bundle that the registration uses.
+    public var plistURL: URL {
+        Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/\(Self.plistName)")
+    }
+
+    /// The CLI inside the bundle that the plist runs.
+    public var programURL: URL {
+        Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(Self.programName)")
+    }
+
+    /// The registration state the framework reports.
+    public var state: SMAppService.Status { service.status }
+
+    /// Whether the service has a registration, eligible to run or awaiting approval.
+    public var isRegistered: Bool {
+        switch state {
+        case .enabled, .requiresApproval: true
+        case .notRegistered, .notFound: false
+        @unknown default: false
+        }
+    }
+
+    /// Registers the agent so launchd runs it on the schedule the plist defines. The plist must
+    /// be inside the running bundle; without it the framework refuses the registration.
+    public func register() throws {
+        try service.register()
+    }
+
+    /// Unregisters the agent so launchd stops scheduling it. A registration that is already
+    /// gone clears nothing and succeeds.
+    public func unregister() throws {
+        do {
+            try service.unregister()
+        } catch let error as NSError where error.domain == "SMErrorDomain" && error.code == kSMErrorJobNotFound {
+            return
+        }
+    }
+
+    /// Launches the program once, detached from the schedule: the initial scan after the
+    /// registration, so an activation with an empty registry does not wait for the next 3 a.m.
+    /// The scan's output follows the plist's log paths only when launchd starts it.
+    public func launchProgram(arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = programURL
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+    }
+}
