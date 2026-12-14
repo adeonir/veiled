@@ -70,7 +70,16 @@ struct TerminalContractTests {
 }
 
 private func invoke(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
     let process = Process()
+    process.currentDirectoryURL = directory
+    process.environment = [
+        "HOME": directory.path,
+        "VEILED_CONFIG_DIR": directory.appending(path: "config").path,
+    ]
     let productsDirectory = Bundle(for: TestBundleMarker.self).bundleURL.deletingLastPathComponent()
     process.executableURL = productsDirectory.appending(path: "veiled")
     process.arguments = arguments

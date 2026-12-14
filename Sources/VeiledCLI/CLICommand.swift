@@ -18,9 +18,9 @@ func execute(_ invocation: CLIInvocation) throws {
     case .stop: throw CommandUnavailable()
     case .run: throw CommandUnavailable()
     case .list: try listExclusions()
-    case .reset: throw CommandUnavailable()
-    case .add: throw CommandUnavailable()
-    case .remove: throw CommandUnavailable()
+    case .reset(let yes): try ExclusionCommands().reset(yes: yes)
+    case .add(let path): try ExclusionCommands().add(path)
+    case .remove(let path): try ExclusionCommands().remove(path, verbose: invocation.verbose)
     case .status(let refresh): showStatus(refresh: refresh)
     case .update: throw CommandUnavailable()
     }
