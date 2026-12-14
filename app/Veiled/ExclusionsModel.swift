@@ -92,10 +92,15 @@ final class ExclusionsModel {
     func remove(_ path: String) async {
         let failure = await Task.detached(priority: .utility) { [store] in
             do {
+                var warning: String?
                 try store.updateExclusions { config, registry in
                     guard registry.paths.contains(path) else { return }
                     if Self.canonicalPath(path) != nil {
-                        try TimeMachine.remove(path)
+                        do {
+                            try TimeMachine.remove(path)
+                        } catch {
+                            warning = "\(path): \(error.localizedDescription)"
+                        }
                     }
                     config.extraExclusions.removeAll { $0 == path }
                     registry.paths.removeAll { $0 == path }
@@ -105,7 +110,7 @@ final class ExclusionsModel {
                         registry.savedBytes = saved - min(saved, size)
                     }
                 }
-                return nil as String?
+                return warning
             } catch {
                 return "\(path): \(error.localizedDescription)"
             }
