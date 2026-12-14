@@ -32,9 +32,9 @@ final class AppState {
         await measureImpact(registry.paths)
     }
 
-    /// The automation status: whether the daily agent is loaded and when the next
-    /// daily scan runs. `VEILED_AUTOMATION` pins the status for UI tests; without
-    /// it the real agent is queried.
+    /// The automation status: whether the daily agent is registered and when the
+    /// next daily scan runs. `VEILED_AUTOMATION` pins the status for UI tests;
+    /// without it the shared agent service is queried.
     static func automationStatus(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         now: Date = Date()
@@ -48,7 +48,7 @@ final class AppState {
             break
         }
         let isActive = await Task.detached(priority: .utility) {
-            AgentStatusReader().isDailyAgentLoaded
+            AgentService().isRegistered
         }.value
         return AutomationState(isActive: isActive, nextRun: isActive ? nextDailyRun(after: now) : nil)
     }
