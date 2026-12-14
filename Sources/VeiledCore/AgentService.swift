@@ -21,6 +21,29 @@ public struct AgentService {
 
     private let service: SMAppService
 
+    /// The bundle the CLI actually runs from: a symlinked executable (the PATH link) resolves
+    /// to the bundle that owns the target, not to the directory holding the link. Without a
+    /// bundle the running directory stands in, matching the pre-bundle diagnostics.
+    private var bundleURL: URL {
+        Self.bundleRoot(ofExecutable: Bundle.main.executableURL) ?? Bundle.main.bundleURL
+    }
+
+    /// Resolves the bundle root that owns an executable: the deepest ancestor directory whose
+    /// `Contents` child contains the (symlink-resolved) executable. Nil when the path holds
+    /// no bundle, such as a SwiftPM build product.
+    static func bundleRoot(ofExecutable url: URL?) -> URL? {
+        guard let url else { return nil }
+        let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+        let parts = resolved.pathComponents
+        guard let index = parts.firstIndex(of: "Contents"), index > 1 else { return nil }
+        let root = "/" + parts[1..<index].joined(separator: "/")
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: root, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return nil
+        }
+        return URL(fileURLWithPath: root, isDirectory: true)
+    }
+
     /// The agent service of the running bundle.
     public init() {
         service = SMAppService.agent(plistName: Self.plistName)
@@ -28,12 +51,12 @@ public struct AgentService {
 
     /// The plist inside the bundle that the registration uses.
     public var plistURL: URL {
-        Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/\(Self.plistName)")
+        bundleURL.appending(path: "Contents/Library/LaunchAgents/\(Self.plistName)")
     }
 
     /// The CLI inside the bundle that the plist runs.
     public var programURL: URL {
-        Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(Self.programName)")
+        bundleURL.appending(path: "Contents/MacOS/\(Self.programName)")
     }
 
     /// The registration state the framework reports.
