@@ -3,9 +3,8 @@ import Observation
 import VeiledCore
 
 /// The state the popover and the dashboard show: the scan summary, the automation
-/// status, and the backup impact. It reads the package's data files without writing
-/// anything; the state file holding the scan summary is wired in by its own task,
-/// so `no scan` is the only reachable summary here.
+/// status, and the backup impact. It reads the package's data files without
+/// writing anything; the summary of a manual scan is written by the scan flow.
 @MainActor
 @Observable
 final class AppState {
@@ -28,8 +27,20 @@ final class AppState {
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
 
+        scanSummary = Self.scanSummaryState(store: store)
         automation = await Self.automationStatus()
         await measureImpact(registry.paths)
+    }
+
+    /// The scan summary state: the summary from the state file, no scan when the
+    /// file is missing, and an unreadable file when the summary cannot be read.
+    static func scanSummaryState(store: CoreStore) -> ScanSummaryState {
+        do {
+            guard let summary = try store.loadScanSummary() else { return .noScan }
+            return .summary(summary)
+        } catch {
+            return .unreadable
+        }
     }
 
     /// The automation status: whether the daily agent is registered and when the
@@ -98,10 +109,13 @@ final class AppState {
     }
 }
 
-/// The summary of the last completed scan. The state file is defined in the shared
-/// package by its own task; until then no scan can have run.
+/// The summary of the last completed scan, read from the state file the shared
+/// package defines. A missing file means no scan has run; an unreadable file is
+/// reported as an error in the summary section.
 enum ScanSummaryState: Equatable {
     case noScan
+    case summary(ScanSummary)
+    case unreadable
 }
 
 struct AutomationState: Equatable {
