@@ -53,6 +53,12 @@ public struct CoreStore: Sendable {
         }
     }
 
+    public func validateConfig() throws {
+        if try existingConfig() == nil {
+            _ = try legacyConfig()
+        }
+    }
+
     public func saveConfig(_ config: Config) throws {
         try locked { try saveConfigUnlocked(config) }
     }
@@ -204,6 +210,19 @@ public struct CoreStore: Sendable {
                   let decoded = try? JSONDecoder().decode(String.self, from: Data(text[literal].utf8)),
                   decoded.hasPrefix("/") else { return nil }
             return decoded
+        }
+    }
+
+    /// Updates the custom exclusions and registry under the same exclusive lock.
+    public func updateExclusions(_ body: (inout Config, inout Registry) throws -> Void) throws {
+        try locked {
+            let originalConfig = try existingConfig() ?? loadConfigImporting()
+            let originalRegistry = try existingOrRecoveredRegistry() ?? importedRegistry()
+            var config = originalConfig
+            var registry = originalRegistry
+            try body(&config, &registry)
+            if config != originalConfig { try saveConfigUnlocked(config) }
+            if registry != originalRegistry { try saveRegistryUnlocked(registry) }
         }
     }
 
