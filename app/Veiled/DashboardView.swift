@@ -9,6 +9,8 @@ struct DashboardView: View {
             Text("Dashboard")
                 .font(.system(size: 22, weight: .bold))
             ScanStatusSection()
+            Divider()
+            RulesPane()
             Spacer()
         }
         .padding(24)
