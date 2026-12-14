@@ -129,8 +129,6 @@ struct ExclusionsPane: View {
         }
     }
 
-    @Environment(\.openWindow) private var openWindow
-
     private func presentDialog() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
