@@ -17,12 +17,12 @@ func execute(_ invocation: CLIInvocation) async throws {
     switch invocation.command {
     case .start: throw CommandUnavailable()
     case .stop: throw CommandUnavailable()
-    case .run: throw CommandUnavailable()
-    case .list: throw CommandUnavailable()
+    case .run(let dryRun): try RunScan.execute(dryRun: dryRun)
+    case .list: try listExclusions()
     case .reset(let yes): try ExclusionCommands().reset(yes: yes)
     case .add(let path): try ExclusionCommands().add(path)
     case .remove(let path): try ExclusionCommands().remove(path, verbose: invocation.verbose)
-    case .status: throw CommandUnavailable()
+    case .status(let refresh): showStatus(refresh: refresh)
     case .update:
         var endpoint = ReleaseChecker.latestReleaseURL
         if let value = ProcessInfo.processInfo.environment["VEILED_RELEASES_URL"],
