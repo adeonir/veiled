@@ -23,6 +23,10 @@ struct PopoverView: View {
                     .accessibilityIdentifier("popover.automation")
             }
 
+            if state.diskAccess == .missing {
+                Divider()
+                DiskAccessWarning()
+            }
             Divider()
             ScanStatusSection()
             Divider()

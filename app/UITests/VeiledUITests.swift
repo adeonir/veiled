@@ -149,6 +149,28 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].label, "a.txt")
     }
 
+    // Without disk access, the dashboard shows the warning with the shortcut
+    // to System Settings, instead of a silently incomplete scan.
+    func testMissingDiskAccessShowsTheWarningWithTheSystemSettingsShortcut() throws {
+        let app = Self.launchApp(["VEILED_DISK_ACCESS": "missing"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(dashboard.descendants(matching: .any)["diskAccess.warning"].exists)
+        XCTAssertTrue(dashboard.buttons["diskAccess.openSystemSettings"].exists)
+    }
+
+    // With disk access granted, no warning is shown.
+    func testGrantedDiskAccessShowsNoWarning() throws {
+        let app = Self.launchApp(["VEILED_DISK_ACCESS": "granted"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertFalse(dashboard.descendants(matching: .any)["diskAccess.warning"].exists)
+    }
+
     // MARK: Helpers
 
     /// Launches the app with the dashboard window open, since the menu bar item

@@ -3,23 +3,28 @@ import Observation
 import VeiledCore
 
 /// The state the popover and the dashboard show: the scan summary, the automation
-/// status, and the backup impact. It reads the package's data files without writing
-/// anything; the state file holding the scan summary is wired in by its own task,
-/// so `no scan` is the only reachable summary here.
+/// status, the backup impact, and the app's own disk access. It reads the package's
+/// data files without writing anything; the summary of a manual scan is written by
+/// the scan flow.
 @MainActor
 @Observable
 final class AppState {
     private(set) var scanSummary: ScanSummaryState = .noScan
     private(set) var automation = AutomationState(isActive: false, nextRun: nil)
     private(set) var impact = ImpactState()
+    /// The app's own disk access, `nil` until the first check completes.
+    private(set) var diskAccess: DiskAccessStatus?
 
     /// One state for the app, the popover, and the dashboard.
     static let shared = AppState()
 
     private var loaded = false
 
-    /// Loads the state once, on the first popover or dashboard display.
+    /// Loads the state once, on the first popover or dashboard display, and
+    /// re-checks the disk access on every display, so a granted access loses
+    /// the warning on the next reload.
     func loadIfNeeded() async {
+        await checkDiskAccess()
         guard !loaded else { return }
         loaded = true
 
@@ -28,8 +33,44 @@ final class AppState {
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
 
+        scanSummary = Self.scanSummaryState(store: store)
         automation = await Self.automationStatus()
         await measureImpact(registry.paths)
+    }
+
+    /// The scan summary state: the summary from the state file, no scan when the
+    /// file is missing, and an unreadable file when the summary cannot be read.
+    static func scanSummaryState(store: CoreStore) -> ScanSummaryState {
+        do {
+            guard let summary = try store.loadScanSummary() else { return .noScan }
+            return .summary(summary)
+        } catch {
+            return .unreadable
+        }
+    }
+
+    /// The app's own disk access, probed through the shared check. `VEILED_DISK_ACCESS`
+    /// pins the status for UI tests; without it the shared check probes a
+    /// system-protected path.
+    static func diskAccessStatus(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) async -> DiskAccessStatus {
+        switch environment["VEILED_DISK_ACCESS"] {
+        case "granted":
+            return .granted
+        case "missing":
+            return .missing
+        default:
+            break
+        }
+        return await Task.detached(priority: .utility) {
+            DiskAccess.check()
+        }.value
+    }
+
+    /// Re-checks the app's own disk access off the main thread.
+    private func checkDiskAccess() async {
+        diskAccess = await Self.diskAccessStatus()
     }
 
     /// The automation status: whether the daily agent is registered and when the
@@ -98,10 +139,13 @@ final class AppState {
     }
 }
 
-/// The summary of the last completed scan. The state file is defined in the shared
-/// package by its own task; until then no scan can have run.
+/// The summary of the last completed scan, read from the state file the shared
+/// package defines. A missing file means no scan has run; an unreadable file is
+/// reported as an error in the summary section.
 enum ScanSummaryState: Equatable {
     case noScan
+    case summary(ScanSummary)
+    case unreadable
 }
 
 struct AutomationState: Equatable {
