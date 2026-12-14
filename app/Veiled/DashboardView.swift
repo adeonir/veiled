@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The dashboard window's skeleton: the scan status until the panes arrive.
+/// The dashboard window: the scan status, and the management panes.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
 
