@@ -177,11 +177,17 @@ struct ExclusionsPane: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.message = "Choose a folder to keep out of backups"
-        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
+        panel.directoryURL = URL(fileURLWithPath: Self.dialogDirectory)
         guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) else { return }
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             Task { await model.add(url.path) }
         }
+    }
+
+    /// The folder the panel opens at: the home folder, or the folder
+    /// `VEILED_OPEN_PANEL_DIR` pins for UI tests, which cannot navigate the panel.
+    private static var dialogDirectory: String {
+        ProcessInfo.processInfo.environment["VEILED_OPEN_PANEL_DIR"] ?? NSHomeDirectory()
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import XCTest
 
@@ -51,8 +52,7 @@ final class PaneStateUITests: XCTestCase {
         dashboard.buttons["sidebar.item.exclusions"].click()
         let search = dashboard.textFields["exclusions.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the pane should offer a search field")
-        search.click()
-        search.typeText("archive")
+        Self.type("archive", into: search)
 
         XCTAssertTrue(
             dashboard.staticTexts["No matching folders"].waitForExistence(timeout: 5),
@@ -141,14 +141,17 @@ final class PaneStateUITests: XCTestCase {
         try fixture.seedRegistry(paths: [])
         try fixture.seedConfig(rules: [])
 
-        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath])
+        let app = Self.launchApp([
+            "VEILED_CONFIG_DIR": fixture.configPath,
+            "VEILED_OPEN_PANEL_DIR": fixture.panelPath,
+        ])
         defer { app.terminate() }
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         dashboard.buttons["sidebar.item.exclusions"].click()
         dashboard.buttons["exclusions.add"].click()
-        XCTAssertTrue(Self.chooseInOpenPanel(app, path: locked), "the dialog should let the test pick the folder")
+        XCTAssertTrue(Self.chooseInOpenPanel(app, name: "locked-project"), "the dialog should let the test pick the folder")
 
         XCTAssertTrue(
             dashboard.staticTexts["Could not update folder"].waitForExistence(timeout: 10),
@@ -258,16 +261,30 @@ final class PaneStateUITests: XCTestCase {
         return (toggle.value as? String) == "1"
     }
 
-    /// Picks a folder in the open panel: the Go to Folder sheet, the path, and the
+    /// Pastes into the field so the value is exact: typed keystrokes can drop the
+    /// last character when SwiftUI updates the binding as they arrive.
+    private static func type(_ text: String, into field: XCUIElement) {
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        field.typeKey("v", modifierFlags: .command)
+        let matches = NSPredicate(format: "value == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: matches, object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed, "the field took \(text)")
+    }
+
+    /// Picks a folder in the open panel: the folder's row in the list, then the
     /// panel's confirm button. Returns false when the panel is unreachable.
-    private static func chooseInOpenPanel(_ app: XCUIApplication, path: String) -> Bool {
+    private static func chooseInOpenPanel(_ app: XCUIApplication, name: String) -> Bool {
         let sheet = app.sheets.firstMatch
         guard sheet.waitForExistence(timeout: 10) else { return false }
-        app.typeKey("g", modifierFlags: .command)
-        let field = app.textFields.firstMatch
-        guard field.waitForExistence(timeout: 5) else { return false }
-        field.typeText("\(path)\r")
-        let open = sheet.buttons["Open"].exists ? sheet.buttons["Open"] : sheet.buttons["Choose"]
+        let row = sheet.textFields.matching(NSPredicate(format: "value == %@", name)).firstMatch
+        guard row.waitForExistence(timeout: 5) else { return false }
+        row.click()
+        let open = sheet.buttons["Open"].exists
+            ? sheet.buttons["Open"]
+            : (sheet.buttons["Choose"].exists ? sheet.buttons["Choose"] : sheet.buttons["OKButton"])
         guard open.waitForExistence(timeout: 5) else { return false }
         open.click()
         return true
@@ -287,6 +304,9 @@ private final class StateFixture {
         try FileManager.default.createDirectory(at: config.appendingPathComponent("core"), withIntermediateDirectories: true)
         configPath = config.path
     }
+
+    /// The folder the open panel starts in, holding the fixture's folders.
+    var panelPath: String { root.path }
 
     /// A folder with one file, as the person's development folders hold.
     func folder(_ name: String) throws -> String {
