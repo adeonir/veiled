@@ -60,6 +60,13 @@ final class AppState {
         await checkDiskAccess()
         let first = !loaded
         loaded = true
+        if first {
+            let cacheURL = CoreStore.dataDirectory().appendingPathComponent("folder-sizes.json")
+            if let data = try? Data(contentsOf: cacheURL),
+               let cached = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+                measurements = cached
+            }
+        }
         await reload()
         if first {
             await measureFolders()
@@ -235,7 +242,18 @@ final class AppState {
             row.savedBytes = measurements[row.path]
             return row
         }
-        impact.segments = Self.segments(from: collected)
+        let currentPaths = Set(overview.exclusions.map(\.path))
+        measurements = measurements.filter { currentPaths.contains($0.key) }
+        impact.segments = Self.segments(from: overview.exclusions.compactMap { row in
+            measurements[row.path].map { FolderMeasurement(path: row.path, bytes: $0) }
+        })
+        let cached = measurements
+        let cacheURL = CoreStore.dataDirectory().appendingPathComponent("folder-sizes.json")
+        await Task.detached(priority: .utility) {
+            guard let data = try? JSONEncoder().encode(cached) else { return }
+            try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: cacheURL, options: .atomic)
+        }.value
     }
 
     /// The impact segments: the five largest folders first, the remaining folders
