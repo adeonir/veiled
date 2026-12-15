@@ -31,6 +31,9 @@ struct DashboardView: View {
                 DiskAccessWarning()
             }
             DashboardContentHeader(pane: pane)
+            if !state.overview.configValid {
+                ConfigurationWarning()
+            }
             paneContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -51,9 +54,11 @@ struct DashboardView: View {
 }
 
 /// The content area's header: the pane's title and subtitle, and the Overview's
-/// primary preview action on the trailing edge.
+/// primary preview action on the trailing edge. An invalid configuration blocks
+/// that action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
+    @Environment(AppState.self) private var state
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -74,9 +79,42 @@ private struct DashboardContentHeader: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(DashboardSidebar.accent)
+                .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
             }
         }
         .frame(height: 52)
+    }
+}
+
+/// The invalid configuration state: the dashboard cannot start a scan until the
+/// configuration is fixed, and the details name the problem.
+private struct ConfigurationWarning: View {
+    @Environment(AppState.self) private var state
+    @State private var showsDetails = false
+
+    var body: some View {
+        StateCard(
+            eyebrow: "Configuration",
+            headline: "Configuration is invalid",
+            detail: "Fix the configuration before running a scan.",
+            tone: .failure,
+            identifier: "config.invalid"
+        ) {
+            Button(showsDetails ? "Hide Details" : "View Details") {
+                showsDetails.toggle()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(DashboardSidebar.accent)
+            .accessibilityIdentifier("config.invalid.details")
+            if showsDetails, let error = state.overview.configError {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+                    .truncationMode(.middle)
+                    .accessibilityIdentifier("config.invalid.error")
+            }
+        }
     }
 }

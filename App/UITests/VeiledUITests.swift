@@ -442,6 +442,41 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.staticTexts["Invalid"].exists, "the invalid config")
     }
 
+    // While the configuration is invalid the dashboard cannot start a scan and
+    // shows the invalid state with the guidance to fix it; a valid configuration
+    // removes the block on the next reload.
+    func testInvalidConfigurationBlocksTheScanUntilAValidOneReloads() throws {
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        try Self.seedRegistry(base, paths: [], savedBytes: 0)
+        try Self.seedConfig(base, json: #"{"search_paths": 42}"#)
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path, "VEILED_AUTOMATION": "off"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        let headline = dashboard.staticTexts["config.invalid.headline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 5), "the dashboard shows the invalid state")
+        XCTAssertEqual(headline.text, "Configuration is invalid")
+        XCTAssertEqual(dashboard.staticTexts["config.invalid.body"].text, "Fix the configuration before running a scan.")
+        XCTAssertFalse(dashboard.buttons["overview.previewScan"].isEnabled, "an invalid configuration blocks the scan")
+
+        dashboard.buttons["config.invalid.details"].click()
+        let error = dashboard.staticTexts["config.invalid.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 2), "the details name the problem")
+        XCTAssertTrue(error.text.contains("search_paths"))
+
+        try Self.seedConfig(base, json: "{}")
+        let preview = dashboard.buttons["overview.previewScan"]
+        let unblocked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: preview)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [unblocked], timeout: 5), .completed,
+            "a valid configuration removes the block on the next reload"
+        )
+        XCTAssertFalse(dashboard.descendants(matching: .any)["config.invalid"].exists)
+    }
+
     // Opening the dashboard reloads the data: a folder registered while it was
     // closed shows when it opens again.
     func testOpeningTheDashboardReloadsTheData() throws {

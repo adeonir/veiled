@@ -36,6 +36,36 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(detail.text.contains("node_modules"))
     }
 
+    // While the flow runs it shows the progress state: the scanning state until the
+    // scan completes into the preview, then the applying state until it applies.
+    func testTheFlowShowsTheScanningAndApplyingStatesWhileItRuns() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let app = Self.launchApp(fixture: fixture, environment: ["VEILED_SCAN_DELAY": "4000"])
+        defer { app.terminate() }
+
+        _ = try Self.openPreview(in: app)
+        let scanning = app.staticTexts["preview.scanning.headline"]
+        XCTAssertTrue(scanning.waitForExistence(timeout: 3), "the flow shows the scanning state while the scan runs")
+        XCTAssertEqual(scanning.text, "Scanning folders…")
+        XCTAssertEqual(app.staticTexts["preview.scanning.body"].text, "Checking folders and Git ignore rules. This may take a while.")
+        XCTAssertFalse(app.staticTexts["preview.applying.headline"].exists, "applying comes after the scan")
+
+        let group = app.descendants(matching: .any)["preview.group.new"]
+        XCTAssertTrue(group.waitForExistence(timeout: 10), "the scan completes into the preview")
+
+        app.buttons["preview.apply"].click()
+        let applying = app.staticTexts["preview.applying.headline"]
+        XCTAssertTrue(applying.waitForExistence(timeout: 3), "the flow shows the applying state while it applies")
+        XCTAssertEqual(applying.text, "Applying changes…")
+        XCTAssertEqual(app.staticTexts["preview.applying.body"].text, "Please keep Veiled open while changes are applied.")
+
+        XCTAssertTrue(
+            app.staticTexts["applied.counts"].waitForExistence(timeout: 10),
+            "the applying state lasts until the flow completes"
+        )
+    }
+
     // Confirming runs the scan again and applies the result of the moment with no
     // second confirmation; the final screen lists what was actually applied, and
     // the dashboard shows the summary the state file now holds.
@@ -58,15 +88,43 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 applied, 1 returned")
     }
 
+    // When the scan cannot update some folders, the final screen shows the partial
+    // result: the counts of what applied and the folders that could not be updated.
+    func testTheFinalScreenShowsThePartialResultWhenSomeFoldersCouldNotBeUpdated() throws {
+        let fixture = try Fixture(unwritable: "node_modules")
+        defer { fixture.cleanUp() }
+        let app = Self.launchApp(fixture: fixture)
+        defer { app.terminate() }
+
+        _ = try Self.openPreview(in: app)
+        app.buttons["preview.apply"].click()
+
+        let headline = app.staticTexts["applied.partial.headline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10), "the final screen shows the partial result")
+        XCTAssertEqual(headline.text, "Some folders could not be updated")
+        XCTAssertEqual(app.staticTexts["applied.partial.body"].text, "0 folders updated. 1 folder could not be excluded.")
+
+        XCTAssertFalse(app.staticTexts["applied.partial.failure"].exists, "the folders start behind the review action")
+        app.buttons["applied.partial.review"].click()
+        let failure = app.staticTexts["applied.partial.failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 2), "the review shows the folder that could not be updated")
+        XCTAssertTrue(failure.text.contains(fixture.scan.appending(path: "node_modules").path))
+    }
+
     // MARK: Helpers
 
     /// Launches the app with the dashboard window open and the fixture as the
     /// data directory.
-    private static func launchApp(fixture: Fixture) -> XCUIApplication {
+    private static func launchApp(
+        fixture: Fixture, environment: [String: String] = [:]
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"
         app.launchEnvironment["VEILED_AUTOMATION"] = "off"
         app.launchEnvironment["VEILED_CONFIG_DIR"] = fixture.data.path
+        for (key, value) in environment {
+            app.launchEnvironment[key] = value
+        }
         app.launch()
         return app
     }
@@ -84,30 +142,41 @@ final class PreviewApplyUITests: XCTestCase {
     }
 }
 
-/// A disposable scan folder and data directory for one test.
+/// A disposable scan folder and data directory for one test. A fixture with an
+/// `unwritable` folder registers it and makes it read-only, so re-applying its
+/// exclusion fails and the scan ends with a partial result.
 private struct Fixture {
     let root: URL
     let data: URL
     let scan: URL
 
-    init() throws {
+    init(unwritable: String? = nil) throws {
         root = FileManager.default.temporaryDirectory.appending(path: "veiled-ui-\(UUID().uuidString)")
         data = root.appending(path: "data")
         scan = root.appending(path: "scan")
         let manager = FileManager.default
         try manager.createDirectory(at: data, withIntermediateDirectories: true)
         try manager.createDirectory(at: scan, withIntermediateDirectories: true)
-        for name in ["node_modules", "lost", "tmp"] {
-            try manager.createDirectory(at: scan.appending(path: name), withIntermediateDirectories: false)
-        }
 
         // A legacy config whose search path is the fixture folder alone, and a
         // legacy registry holding the lost attribute and the unconfirmed entry.
         let roots = [scan.path].map { "\"\($0)\"" }.joined(separator: ", ")
         try Data("search_paths = [\(roots)]\n".utf8).write(to: data.appending(path: "config.toml"))
-        let registry = try JSONSerialization.data(withJSONObject: [
-            "paths": [scan.appending(path: "lost").path, scan.appending(path: "tmp").path],
-        ])
+        if let unwritable {
+            let folder = scan.appending(path: unwritable)
+            try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+            try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+            try Self.seedRegistry([folder.path], in: data)
+        } else {
+            for name in ["node_modules", "lost", "tmp"] {
+                try manager.createDirectory(at: scan.appending(path: name), withIntermediateDirectories: false)
+            }
+            try Self.seedRegistry([scan.appending(path: "lost").path, scan.appending(path: "tmp").path], in: data)
+        }
+    }
+
+    private static func seedRegistry(_ paths: [String], in data: URL) throws {
+        let registry = try JSONSerialization.data(withJSONObject: ["paths": paths])
         try registry.write(to: data.appending(path: "registry.json"))
     }
 
