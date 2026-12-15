@@ -15,7 +15,7 @@ fi
 
 scratch=$(mktemp -d)
 scratch=$(cd -- "$scratch" && pwd -P)
-trap 'rm -rf -- "$scratch"' EXIT
+trap 'rm -rf -- "$scratch" || true' EXIT
 mkdir -p "$scratch"/{home,config,tmp,scan,bin}
 printf '#!/bin/sh\nexit 1\n' > "$scratch/bin/launchctl"
 chmod +x "$scratch/bin/launchctl"
