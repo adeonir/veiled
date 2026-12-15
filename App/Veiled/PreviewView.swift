@@ -6,6 +6,7 @@ import VeiledCore
 /// what was actually applied.
 struct PreviewView: View {
     @State private var flow = ScanFlow(state: AppState.shared)
+    @State private var reviewingFailures = false
 
     var body: some View {
         content
@@ -22,27 +23,19 @@ struct PreviewView: View {
     private var content: some View {
         switch flow.phase {
         case .loading:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Scan Preview")
-                    .font(.system(size: 22, weight: .bold))
-                ProgressView()
-                Spacer()
-            }
+            progress(
+                headline: "Scanning folders…",
+                detail: "Checking folders and Git ignore rules. This may take a while.",
+                identifier: "preview.scanning"
+            )
         case .preview(let preview):
             previewScreen(preview)
         case .applying:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Scan Preview")
-                    .font(.system(size: 22, weight: .bold))
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Scanning and applying…")
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .accessibilityIdentifier("preview.applying")
+            progress(
+                headline: "Applying changes…",
+                detail: "Please keep Veiled open while changes are applied.",
+                identifier: "preview.applying"
+            )
         case .applied(let applied, let summary):
             appliedScreen(applied, summary)
         case .failed(let message):
@@ -54,6 +47,17 @@ struct PreviewView: View {
                     .accessibilityIdentifier("preview.error")
                 Spacer()
             }
+        }
+    }
+
+    /// A state of the flow that runs: the scan and the application show what the
+    /// flow is doing until it completes.
+    private func progress(headline: String, detail: String, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Scan Preview")
+                .font(.system(size: 22, weight: .bold))
+            StateCard(eyebrow: "Scan", headline: headline, detail: detail, identifier: identifier)
+            Spacer()
         }
     }
 
@@ -91,14 +95,53 @@ struct PreviewView: View {
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("applied.error")
             }
+            if !applied.failures.isEmpty {
+                partialResult(applied)
+            }
             ChangeGroup(title: "New exclusions", paths: applied.excluded, identifier: "applied.group.new", initiallyExpanded: true)
             ChangeGroup(title: "Re-applications", paths: applied.reapplied, identifier: "applied.group.reapplied", initiallyExpanded: true)
             ChangeGroup(title: "Returns to backup", paths: applied.returned, identifier: "applied.group.returned", initiallyExpanded: true)
-            if !applied.failures.isEmpty {
-                ChangeGroup(title: "Failures", paths: applied.failures, identifier: "applied.group.failures", initiallyExpanded: true)
-            }
             Spacer()
         }
+    }
+
+    /// The partial result: the counts of what applied and what could not, with the
+    /// folders that could not be updated behind the review action.
+    private func partialResult(_ applied: ScanRunner.Applied) -> some View {
+        let updated = applied.excluded.count + applied.reapplied.count
+        let failed = applied.failures.count
+        return StateCard(
+            eyebrow: "Scan",
+            headline: "Some folders could not be updated",
+            detail: "\(Self.folderCount(updated)) updated. \(Self.folderCount(failed)) could not be excluded.",
+            tone: .failure,
+            identifier: "applied.partial"
+        ) {
+            Button(reviewingFailures ? "Hide Details" : "Review Details") {
+                reviewingFailures.toggle()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(DashboardSidebar.accent)
+            .accessibilityIdentifier("applied.partial.review")
+            if reviewingFailures {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(applied.failures, id: \.self) { failure in
+                        Text(failure)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.red)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityIdentifier("applied.partial.failure")
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("applied.partial.failures")
+            }
+        }
+    }
+
+    private static func folderCount(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "folder" : "folders")"
     }
 }
 

@@ -68,19 +68,19 @@ final class AppState {
     func reload() async {
         let store = CoreStore(directory: CoreStore.dataDirectory())
         let registry = (try? store.previewRegistry()) ?? Registry()
-        let configValid: Bool
         do {
             try store.validateConfig()
-            configValid = true
+            overview.configValid = true
+            overview.configError = nil
         } catch {
-            configValid = false
+            overview.configValid = false
+            overview.configError = error.localizedDescription
         }
 
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
 
         scanSummary = Self.scanSummaryState(store: store)
-        overview.configValid = configValid
         overview.version = Self.installedVersion()
         overview.exclusions = registry.paths.map { path in
             ExclusionRow(path: path, savedBytes: measurements[path])
@@ -289,10 +289,13 @@ struct ImpactState {
 }
 
 /// The Overview pane's data: the managed exclusions with the measured saved space
-/// per folder, the config validity, and the installed version.
+/// per folder, the config validity with the reason it is invalid, and the
+/// installed version.
 struct OverviewState {
     var exclusions: [ExclusionRow] = []
     var configValid = true
+    /// The validation problem, so the invalid state can name it.
+    var configError: String?
     var version: String?
 }
 

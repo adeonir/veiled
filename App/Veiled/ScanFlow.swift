@@ -28,6 +28,7 @@ final class ScanFlow {
     /// Computes the preview off the main thread.
     func load() async {
         phase = .loading
+        await Self.pause()
         do {
             let preview = try await Self.preview()
             phase = .preview(preview)
@@ -42,6 +43,7 @@ final class ScanFlow {
     func confirm() async {
         guard case .preview = phase else { return }
         phase = .applying
+        await Self.pause()
         do {
             let applied = try await Self.applyScan()
             let summary = Self.summary(for: applied)
@@ -53,6 +55,15 @@ final class ScanFlow {
             state.record(summary)
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// A pause before each engine call, pinned by `VEILED_SCAN_DELAY` in
+    /// milliseconds, so a UI test can observe the progress state; without it the
+    /// flow runs as fast as the engine allows.
+    private static func pause() async {
+        guard let raw = ProcessInfo.processInfo.environment["VEILED_SCAN_DELAY"],
+              let milliseconds = Int(raw), milliseconds > 0 else { return }
+        try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 
     // MARK: Engine calls off the main thread
