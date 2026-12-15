@@ -90,6 +90,24 @@ final class RulesModel {
         draft = RuleDraft()
     }
 
+    /// Removes the rule the draft edits. A failed removal keeps the rule and
+    /// the draft, and the pane reports the failure.
+    func removeEditedRule() {
+        guard isDraftShown, let index = draft.editingIndex else { return }
+        do {
+            try store.updateConfig { config in
+                if config.rules.indices.contains(index) {
+                    config.rules.remove(at: index)
+                }
+            }
+            saveFailed = false
+            load()
+            discardDraft()
+        } catch {
+            saveFailed = true
+        }
+    }
+
     /// Saves the draft when it is valid, replacing the rule it edits or adding
     /// a new one. An invalid rule cannot be saved. A failed save keeps the draft
     /// and the rules as they were, so Try Again repeats the same save.

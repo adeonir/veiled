@@ -213,7 +213,7 @@ final class VeiledUITests: XCTestCase {
         let row = dashboard.descendants(matching: .any)["rules.name.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the edited rule should replace the old name")
         XCTAssertEqual(row.text, "tmp2")
-        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "a.txt")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "Next to a.txt")
     }
 
     // Without disk access, the dashboard shows the warning with the shortcut

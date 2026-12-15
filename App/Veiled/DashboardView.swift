@@ -5,6 +5,7 @@ import SwiftUI
 struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
+    @State private var rulesModel = RulesModel()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,7 +31,7 @@ struct DashboardView: View {
             if state.diskAccess == .missing {
                 DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
-            DashboardContentHeader(pane: pane)
+            DashboardContentHeader(pane: pane, rulesModel: rulesModel)
             if !state.overview.configValid {
                 ConfigurationWarning()
             }
@@ -46,7 +47,7 @@ struct DashboardView: View {
         switch pane {
         case .overview: OverviewView()
         case .exclusions: ExclusionsPane()
-        case .rules: RulesPane()
+        case .rules: RulesPane(model: rulesModel)
         case .automation: AutomationPane()
         case .updates: UpdatesSection()
         }
@@ -54,10 +55,11 @@ struct DashboardView: View {
 }
 
 /// The content area's header: the pane's title and subtitle, and the Overview's
-/// primary preview action on the trailing edge. An invalid configuration blocks
+/// primary action on the trailing edge: Preview Scan on the Overview, New Rule on Rules. An invalid configuration blocks
 /// that action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
+    let rulesModel: RulesModel
     @Environment(AppState.self) private var state
     @Environment(\.openWindow) private var openWindow
 
@@ -80,6 +82,14 @@ private struct DashboardContentHeader: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
+            }
+            if pane == .rules {
+                Button("New Rule") {
+                    rulesModel.beginCreation()
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(rulesModel.isDraftShown)
+                .accessibilityIdentifier("rules.new")
             }
         }
         .frame(height: 52)

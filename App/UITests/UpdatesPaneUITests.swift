@@ -66,8 +66,8 @@ final class UpdatesPaneUITests: XCTestCase {
         let button = dashboard.buttons["updates.check"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.click()
-        Self.wait(for: "Up to date", on: button)
-        XCTAssertEqual(button.label, "Up to date")
+        Self.wait(for: "You're up to date", on: button)
+        XCTAssertEqual(button.label, "You're up to date")
     }
 
     // The PATH link option activates the link when turned on and deactivates it

@@ -25,7 +25,7 @@ struct AutomationPane: View {
                 }
                 loginItemCard
                 PathsCard(
-                    title: "Search Paths",
+                    title: "Search paths",
                     hint: "Folders the scan looks in for development artifacts.",
                     paths: model.searchPaths,
                     saving: model.pathsSaving,
@@ -36,7 +36,7 @@ struct AutomationPane: View {
                     onRemove: { path in Task { await model.removeSearchPath(path) } }
                 )
                 PathsCard(
-                    title: "Ignored Paths",
+                    title: "Ignored paths",
                     hint: "Folders the scan never touches, even inside a search path.",
                     paths: model.ignorePaths,
                     saving: model.pathsSaving,
@@ -78,14 +78,14 @@ struct AutomationPane: View {
     private var dailyScanCard: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Daily Scan")
+                Text("Daily scan")
                     .font(.system(size: 13, weight: .semibold))
-                Text("Excludes development artifacts from the backup every day at 3:00.")
+                Text("Running in the background")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Toggle("Daily Scan", isOn: Binding(
+            Toggle("Daily scan", isOn: Binding(
                 get: { state.automation.isActive },
                 set: { active in Task { await state.setAutomation(active) } }
             ))
@@ -93,20 +93,20 @@ struct AutomationPane: View {
             .labelsHidden()
             .accessibilityIdentifier("automation.dailyScan")
         }
-        .automationCard()
+        .settingsCard()
     }
 
     private var loginItemCard: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Launch at Login")
+                Text("Launch at login")
                     .font(.system(size: 13, weight: .semibold))
-                Text("Opens Veiled when you log in.")
+                Text("Show Veiled in the menu bar after restarting")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Toggle("Launch at Login", isOn: Binding(
+            Toggle("Launch at login", isOn: Binding(
                 get: { model.loginItemActive },
                 set: { active in Task { await model.setLoginItem(active) } }
             ))
@@ -114,7 +114,7 @@ struct AutomationPane: View {
             .labelsHidden()
             .accessibilityIdentifier("automation.loginItem")
         }
-        .automationCard()
+        .settingsCard()
     }
 }
 
@@ -157,7 +157,7 @@ private struct PathsCard: View {
                     Button {
                         onRemove(path)
                     } label: {
-                        Image(systemName: "minus.circle")
+                        Text("−")
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -174,22 +174,23 @@ private struct PathsCard: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
                     .accessibilityIdentifier(fieldIdentifier)
-                Button("Add") {
+                Button("+") {
                     onAdd(newPath)
                     newPath = ""
                 }
                 .disabled(newPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
+                .accessibilityLabel("Add path")
                 .accessibilityIdentifier(addIdentifier)
             }
         }
-        .automationCard()
+        .settingsCard()
     }
 }
 
-private extension View {
+extension View {
     /// The settings card the design tokens define: content background, a hairline
     /// border, and rounded corners on the window background.
-    func automationCard() -> some View {
+    func settingsCard() -> some View {
         self
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -5,20 +5,11 @@ import VeiledCore
 /// applied inline at the name field. Siblings are optional; a rule without
 /// siblings makes the name decide.
 struct RulesPane: View {
-    @State private var model = RulesModel()
+    let model: RulesModel
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Spacer()
-                    Button("New Rule") {
-                        model.beginCreation()
-                    }
-                    .disabled(model.isDraftShown)
-                    .accessibilityIdentifier("rules.new")
-                }
-
+            VStack(alignment: .leading, spacing: 12) {
                 if model.saveFailed {
                     StateCard(
                         tone: .failure,
@@ -49,12 +40,17 @@ struct RulesPane: View {
                         model.beginCreation()
                     }
                     .accessibilityIdentifier("rules.empty")
-                } else {
-                    ForEach(model.rules.indices, id: \.self) { index in
-                        RuleRow(rule: model.rules[index], index: index) {
-                            model.beginEdit(at: index)
+                } else if !model.rules.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Custom rules")
+                            .font(.system(size: 13, weight: .bold))
+                        ForEach(model.rules.indices, id: \.self) { index in
+                            RuleRow(rule: model.rules[index], index: index) {
+                                model.beginEdit(at: index)
+                            }
                         }
                     }
+                    .settingsCard()
                 }
 
                 if model.isDraftShown {
@@ -85,7 +81,7 @@ private struct RuleRow: View {
                 .font(.system(size: 12))
                 .accessibilityIdentifier("rules.name.\(index)")
             Spacer()
-            Text(rule.siblings.isEmpty ? "the name decides" : rule.siblings.joined(separator: ", "))
+            Text(rule.siblings.isEmpty ? "the name decides" : "Next to \(rule.siblings.joined(separator: ", "))")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("rules.siblings.\(index)")
@@ -104,7 +100,7 @@ private struct RuleDraftForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Name")
+                Text("Folder name")
                     .font(.system(size: 12, weight: .semibold))
                 TextField("e.g. tmp", text: $model.draft.name)
                     .textFieldStyle(.roundedBorder)
@@ -117,22 +113,31 @@ private struct RuleDraftForm: View {
                     .accessibilityIdentifier("rules.nameProblem")
             }
             HStack {
-                Text("Siblings")
+                Text("Items in the same folder")
                     .font(.system(size: 12, weight: .semibold))
                 TextField("e.g. Cargo.toml, package.json", text: $model.draft.siblings)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("rules.siblingsField")
             }
-            Text("A rule without siblings makes the name decide.")
+            Text("Use a file or folder name, without slashes.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             HStack {
+                if model.draft.editingIndex != nil {
+                    Button("Remove Rule") {
+                        model.removeEditedRule()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("rules.remove")
+                }
                 Spacer()
                 Button("Cancel") {
                     model.discardDraft()
                 }
                 .accessibilityIdentifier("rules.cancel")
-                Button("Save") {
+                Button("Save Rule") {
                     model.saveDraft()
                 }
                 .buttonStyle(PrimaryButtonStyle())

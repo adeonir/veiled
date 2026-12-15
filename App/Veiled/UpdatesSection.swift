@@ -6,22 +6,22 @@ struct UpdatesSection: View {
     @State private var model = UpdatesModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Veiled \(model.installedVersion)")
-                        .font(.system(size: 11))
+                        .font(.system(size: 17, weight: .bold))
                         .accessibilityIdentifier("updates.version")
                     if case .available(let version) = model.check {
                         Text("Version \(version) available")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13, weight: .bold))
                             .accessibilityIdentifier("updates.available")
                     }
                 }
                 Spacer()
                 checkButton
             }
+            .settingsCard()
 
             if model.checkFailed {
                 StateCard(
@@ -64,6 +64,7 @@ struct UpdatesSection: View {
                 .accessibilityLabel("Command-line tool")
                 .accessibilityIdentifier("updates.pathLink")
             }
+            .settingsCard()
         }
     }
 
@@ -84,7 +85,7 @@ struct UpdatesSection: View {
                 .disabled(true)
                 .accessibilityIdentifier("updates.check")
         case .upToDate:
-            Button("Up to date") {}
+            Button("You're up to date") {}
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(true)
