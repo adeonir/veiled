@@ -3,11 +3,17 @@ name: Veiled
 description: A native macOS window in system light and dark, with one soft violet accent and a mint state color carried over from the Veiled site.
 
 colors:
-  primary: "#a78bfa"
-  on-primary: "#15121d"
+  primary: "#8060cd"
+  on-primary: "#ffffff"
+  accent-soft: "#a78bfa"
   primary-tint: "rgba(167, 139, 250, 0.16)"
-  success: "#5fd49a"
+  success: "#188a50"
+  mint: "#5fd49a"
   inactive: "#6f6a80"
+  control-fill: "rgba(0, 0, 0, 0.06)"
+  group-fill: "rgba(0, 0, 0, 0.04)"
+  error-tint: "rgba(255, 69, 58, 0.12)"
+  status-off: "#d70015"
   surface: "#ececec"
   content: "#ffffff"
   sidebar: "#e3e3e3"
@@ -68,13 +74,18 @@ typography:
     lineHeight: 14px
   code:
     fontFamily: "SF Mono"
-    fontSize: 11px
+    fontSize: 10px
     fontWeight: 400
     lineHeight: 14px
+  code-body:
+    fontFamily: "SF Mono"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
 
 rounded:
   sm: 6px
-  md: 10px
+  md: 8px
   full: 9999px
 
 spacing:
@@ -94,10 +105,33 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body}"
   card:
-    backgroundColor: "{colors.content}"
+    backgroundColor: "{colors.group-fill}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.md}"
     padding: "{spacing.lg}"
+  table:
+    backgroundColor: "{colors.content}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+  table-row-alternate:
+    backgroundColor: "{colors.group-fill}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body}"
+    height: 24px
+  table-section:
+    backgroundColor: "{colors.content}"
+    textColor: "{colors.text-muted}"
+    typography: "{typography.caption-emphasis}"
+    height: 22px
+  checkbox-on:
+    backgroundColor: "{colors.primary}"
+    rounded: 4px
+    size: 14px
+  checkbox-off:
+    backgroundColor: "{colors.content}"
+    rounded: 4px
+    size: 14px
   text-secondary:
     backgroundColor: "{colors.content}"
     textColor: "{colors.text-muted}"
@@ -110,7 +144,7 @@ components:
     padding: "{spacing.md}"
     height: 28px
   button-secondary:
-    backgroundColor: "{colors.content}"
+    backgroundColor: "{colors.control-fill}"
     textColor: "{colors.on-surface}"
     typography: "{typography.button}"
     rounded: "{rounded.sm}"
@@ -138,27 +172,35 @@ components:
     rounded: "{rounded.sm}"
     height: 28px
   switch-on:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.accent-soft}"
     rounded: "{rounded.full}"
     height: 22px
   switch-off:
     backgroundColor: "{colors.separator-strong}"
     rounded: "{rounded.full}"
     height: 22px
-  banner-warning:
-    backgroundColor: "{colors.content}"
+  banner-error:
+    backgroundColor: "{colors.error-tint}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.md}"
+  status-dot-on:
+    backgroundColor: "{colors.success}"
+    rounded: "{rounded.full}"
+    size: 6px
+  status-dot-off:
+    backgroundColor: "{colors.status-off}"
+    rounded: "{rounded.full}"
+    size: 6px
   path:
     backgroundColor: "{colors.content}"
     textColor: "{colors.text-muted}"
     typography: "{typography.code}"
   meter-excluded:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.accent-soft}"
     height: 6px
     rounded: "{rounded.full}"
   meter-kept:
-    backgroundColor: "{colors.success}"
+    backgroundColor: "{colors.mint}"
     height: 6px
     rounded: "{rounded.full}"
   meter-other:
@@ -178,7 +220,7 @@ components:
 
 **"A veil over a native window."** The window belongs to macOS: its backgrounds, text, separators, and status colors are the system's own, so it follows the person's light or dark appearance without a theme of its own. Over that window lies one thin layer of identity, the soft violet and mint of the Veiled site, which marks only the actions and the state of the exclusions.
 
-The register is product. The app sits in the menu bar and in a small settings window, and it should read as part of the system rather than a tool from outside. Density follows macOS settings panes: 13px body text, compact controls, grouped cards on the window background.
+The register is product. The app sits in the menu bar and in a small settings window, and it should read as part of the system rather than a tool from outside. Density follows macOS settings panes: 13px body text, compact controls, grouped boxes on the window background.
 
 The trade-off is a weak signature. Most pixels come from the system, so the identity lives in a small number of violet controls and in the three-color backup meter. The system gives up a custom canvas in exchange for looking at home on macOS.
 
@@ -212,9 +254,12 @@ Use the macOS system palette and controls, with Veiled's violet and mint identit
 
 The app runs on macOS, supports light and dark appearances, and uses native system controls and motion. The product does not send usage data off the machine.
 
+**The Native Platform Rule.** Veiled is a native macOS app, not a web app: every component, state, and layout follows the macOS Human Interface Guidelines and the behavior of the matching system control, and web patterns do not apply — no hover states on buttons, no outline buttons, no spinners inside buttons, no dashboard cards with shadows, no text links with arrows, and no custom-drawn tables.
+
 ## Decisions log
 
 - 2026-12-14: Record the reference preferences above for future design work.
+- 2026-12-15: Record that Veiled is a native macOS app and that web design guidelines do not apply.
 
 ## Open questions
 
@@ -226,18 +271,24 @@ The window palette is the macOS semantic palette. The frontmatter records its li
 
 - **Window Grey** (`surface`): the window background behind the content column, macOS window background color. Light `#ececec`, dark `#323232`.
 - **Sidebar Grey** (`sidebar`): the sidebar background, one step darker than the window so the sidebar reads as its own column. Light `#e3e3e3`, dark `#282828`.
-- **Content White** (`content`): cards, lists, and fields that sit on the window, macOS control background color. Light `#ffffff`, dark `#1e1e1e`.
+- **Content White** (`content`): tables and fields that sit on the window, macOS control background color. Light `#ffffff`, dark `#1e1e1e`.
 - **Label Ink** (`on-surface`): primary text, macOS label color. Light black at 85% opacity, dark white at 85%.
 - **Secondary Label** (`text-muted`): captions, paths, and supporting values, macOS secondary label color. Light black at 50%, dark white at 55%.
-- **Separator** (`border`): hairlines between rows and around cards, macOS separator color. Light black at 10%, dark white at 10%.
+- **Separator** (`border`): hairlines under table headers, around tables, and between popover sections, macOS separator color. Light black at 10%, dark white at 10%.
 - **System Red** (`error`) and **System Orange** (`warning`): failure and attention states, macOS system red and orange. Light `#ff3b30` and `#ff9500`, dark `#ff453a` and `#ff9f0a`. `on-error` is white in both appearances.
+- **Red Wash** (`error-tint`): system red `#ff453a` at 12%, the fill of the permission banner in both appearances.
+- **Control Fill** (`control-fill`): the translucent fill of secondary buttons, macOS control fill. Light black at 6%, dark white at 10%.
+- **Group Fill** (`group-fill`): the translucent fill of grouped boxes and of alternate table rows. Light black at 4%, dark white at 5%.
+- **Signal Red** (`status-off`): the off state of the scan status dot. Light `#d70015`, dark `#ff6961`.
 
-The identity palette comes from the Veiled site and keeps the same value in light and dark.
+The identity palette comes from the Veiled site. Violet keeps the same value in light and dark; the success green darkens in light mode so a loose icon on the window keeps a 3:1 contrast.
 
-- **Lavender Veil** (`primary`): the primary action, the selected state, the toggle on state, and the excluded share of the backup meter. `#a78bfa`.
-- **Night Ink** (`on-primary`): text and icons on the violet fill. `#15121d`.
-- **Veil Tint** (`primary-tint`): the violet at 16% opacity, for the selected sidebar row and for badges. It composites over the system surface, so it reads lighter in light mode and deeper in dark mode.
-- **Mint** (`success`): content kept in the backup and the success state. `#5fd49a`.
+- **Deep Veil** (`primary`): the primary button fill and the focus ring. `#8060cd`.
+- **White** (`on-primary`): text and icons on the violet fill. `#ffffff`.
+- **Lavender Veil** (`accent-soft`): the mark's outline, the toggle on state, and the excluded share of the backup meter. `#a78bfa`.
+- **Veil Tint** (`primary-tint`): the lavender at 16% opacity, for the selected sidebar row and for badges. It composites over the system surface, so it reads lighter in light mode and deeper in dark mode.
+- **Forest** (`success`): the success state on loose icons and the on state of the scan status dot. Light `#188a50`, dark `#5fd49a`.
+- **Mint** (`mint`): content kept in the backup, in the meter and its legend. `#5fd49a` in both appearances.
 - **Dusk Grey** (`inactive`): the remaining share of the backup meter and other neutral data that is neither excluded nor kept. `#6f6a80`.
 - **Dusk Hairline Strong** (`separator-strong`): the border of tables and fields and the off switch track, one step stronger than the hairline. Light `#d2d2d6`, dark `#48484c`.
 
@@ -245,48 +296,57 @@ Depth in dark mode comes from the system: the window background goes lighter tha
 
 ## Typography
 
-One typeface, SF Pro, the macOS system font, delivered by the system with no download. SF Mono, also from the system, sets file paths and folder names, because those are literal strings the person may compare with what they see in Finder.
+One typeface, SF Pro, the macOS system font, delivered by the system with no download. SF Mono, also from the system, sets file paths and folder names, because those are literal strings the person may compare with what they see in Finder. SF Mono runs 1pt below the SF Pro text beside it, because its taller lowercase and fixed width read larger at the same size: 12px next to 13px body text, 10px next to 11px captions.
 
 The scale follows the macOS built-in text styles: Large Title for window titles and metrics (26/32), Title 2 for section headings (17/22), Headline and Body for labels and reading text (13/16), and Subheadline for captions and paths (11/14). Each role keeps the style's line height in points. The ratio between body and caption is about 1.18. Weights follow the style's regular and emphasized weights: 400 for reading text; 600 for buttons, emphasized values, and emphasized captions; 700 for titles, section headings, metrics, and headlines. Bold never appears at 11px, where the emphasized weight is 600. The system font applies its own optical sizing and tracking; only the 26px title tightens to -0.01em. Metrics use tabular numerals so sizes line up in tables and in the meter legend.
 
 ## Layout
 
-Spacing follows a 4px base: 4, 8, 12, 16, and 24. The settings window has a fixed sidebar of about 186px and a content column with 24px margins. Content groups in cards with 16px padding and 12px between cards. Rows inside a card are separated by a hairline, not by spacing alone. The menu bar popover is about 350px wide with 16px padding and hairlines between its sections.
+Spacing follows a 4px base: 4, 8, 12, 16, and 24. The settings window has a fixed sidebar of about 186px and a content column with 24px margins. Content groups in grouped boxes with 16px padding and 12px between boxes. Lists of folders sit in a table with 24px rows and alternating row fills; the table takes the remaining height of the content column and scrolls on its own while the header and the grouped boxes stay fixed. The menu bar popover is about 350px wide with 16px padding and hairlines between its sections.
 
 ## Elevation & Depth
 
-The window and the popover take the system's own shadow and vibrancy; the app adds no shadow of its own. Inside the window, depth comes from tone: content cards on the window background, edged with a 1px separator hairline. Sheets and alerts use the system presentation.
+The window and the popover take the system's own shadow and vibrancy; the app adds no shadow of its own. Inside the window, depth comes from tone alone: grouped boxes take a translucent group fill over the window background, with no border and no shadow. Sheets and alerts use the system presentation.
 
 ## Shapes
 
-Corners follow three tiers. Controls, sidebar rows, and fields take 6px. Cards and grouped lists take 10px. Badges, toggles, and the meter bars take a full pill. Borders are always 1px hairlines in the separator color. Icons are SF Symbols at the weight of the text next to them, never filled with the accent unless they mark the selected or active state.
+Corners follow three tiers. Controls, sidebar rows, and fields take 6px. Grouped boxes, tables, and banners take 8px. Badges, toggles, and the meter bars take a full pill. Borders are always 1px hairlines in the separator color. Icons are SF Symbols at the weight of the text next to them, never filled with the accent unless they mark the selected or active state.
 
 ## Components
 
 - **page**: the window background with system text; no border.
 - **sidebar**: the darker sidebar column at the window's leading edge, full height, with no border against the content column.
-- **card**: content background, 1px separator border, 10px corners; holds grouped rows split by dividers.
+- **card**: a grouped box in the translucent group fill, no border, no shadow, 8px corners. A metric inside it uses the metric style in the primary label color, never in an identity color.
+- **table**: the system table on the content background, 1px separator border, 8px corners; an 11px secondary-label header row over a hairline, 24px body rows in body text, a folder SF Symbol before the name, the path in its own column in 12px SF Mono, and sizes right-aligned in tabular numerals. **table-row-alternate** fills every other row with the group fill. A table that edits a list ends in a "+ −" footer; "−" is disabled while no row is selected. An empty table, or a search with no results, shows a centered headline and a caption in place of the rows.
+- **table-section**: a 22px row with an emphasized caption in secondary label that groups the rows under it, such as the change groups of the scan preview.
+- **checkbox-on**, **checkbox-off**: the system checkbox, 14px with 4px corners; on is the violet with a white check, off is the content background with a hairline border. In the scan preview a checkbox leads each row so the person can skip a change.
 - **text-secondary**: secondary label for captions and supporting values inside cards.
-- **button-primary**: violet fill with night ink text, 28px tall. Hover darkens the fill by 8% lightness; pressed darkens by 14%; focus uses the system focus ring tinted with the accent (3px outline, 3px offset); disabled drops to 40% opacity. One per view. The update check reuses it across its states: the initial label, a checking state that holds the button while the check runs, and an up-to-date state that reads in the disabled appearance.
-- **button-secondary**: content background, 1px separator border, system label text; hover and pressed follow the system push-button behavior.
+- **button-primary**: violet fill with white text, 28px tall, no border. States are default, pressed (fill darkened to `#6949b0`), focus (a 3px ring outside the button in the violet at 50%, shown only during keyboard navigation), and disabled (40% opacity). There is no hover state and no loading state: work in progress disables the button and shows a small progress indicator beside it. One per view; an SF Symbol leads the label only when it says what the action does.
+- **button-secondary**: translucent control fill, no border, system label text, 28px tall; pressed raises the fill to 12% in light mode, and focus and disabled follow the primary button. Secondary actions such as opening the dashboard or managing exclusions use it.
 - **sidebar-item-selected**: veil tint behind the row; the row's SF Symbol takes the violet, the label stays system text.
 - **badge**: veil tint pill with caption text, for small status labels.
 - **badge-neutral**: dusk tint pill for the re-applied state. Light text is Dusk Grey darkened for contrast (`#4b4759`), dark text is the content tone (`#ececef`).
 - **search-field**: content background, 1px `separator-strong` border, 28px tall, 6px corners; a system magnifying glass at the leading edge in secondary label, placeholder in secondary label.
-- **switch-on, switch-off**: 36x22 pill track, 11px thumb. On takes the violet; the thumb is white in light and the content tone in dark. Off takes `separator-strong` with a light thumb. The transition is the system toggle's own.
-- **banner-warning**: content card with a 1px System Orange border, a warning SF Symbol, an emphasized headline with a caption under it, and one primary action button. Used for missing disk access, where the popover and the dashboard show it together.
-- **path**: SF Mono caption in secondary label color, truncating in the middle.
-- **meter-excluded**, **meter-kept**, **meter-other**: segments of one 6px bar with pill ends, in violet, mint, and dusk grey; a legend dot of the same color sits before each value.
+- **switch-on, switch-off**: 36x22 pill track, 11px thumb. On takes Lavender Veil (`accent-soft`); the thumb is white in light and the content tone in dark. Off takes `separator-strong` with a light thumb. The transition is the system toggle's own.
+- **banner-error**: red wash fill with a 1px system red border and 8px corners, an emphasized headline in the primary label color, a caption in secondary label under it, and one primary action button. Used for missing disk access, with the same appearance in the popover and the dashboard.
+- **status-dot-on**, **status-dot-off**: a 6px circle before the scan status caption, in the success green when the daily scan is on and in signal red when it is off.
+- **path**: 10px SF Mono in secondary label color beside captions, truncating in the middle; inside a table it uses the 12px code-body size.
+- **meter-excluded**, **meter-kept**, **meter-other**: segments of one 6px bar with pill ends, in lavender, mint, and dusk grey; a legend dot of the same color sits before each value.
 - **error-message**: caption text in system red under the field it concerns; the field border also turns system red.
 - **divider**: 1px separator hairline between rows and popover sections.
 
-The app menu is the system menu: body-size items with system icons, no custom styling; it carries the entry that opens the dashboard. The applied-scan result view repeats the preview's change groups and closes with a single primary action.
+The app menu is the system menu: body-size items with system icons, no custom styling; it carries the entry that opens the dashboard.
+
+A manual scan opens its preview as a sheet over the overview: a bold 13px title, a caption, a table of changes grouped by table-section rows with a checkbox on each row, and a footer with the selected count, Cancel, and Apply Changes. While the changes apply, the checkboxes and buttons disable and the footer shows a progress bar with a count. When the scan finds nothing, the sheet shows an empty table message and a single Done button. When some changes fail, the sheet lists the failed folders with the reason in system red, and offers Done and Try Again. After a successful apply the sheet closes and the overview header shows a caption with the number of changes applied; there is no separate result view.
+
+Alerts follow the system alert: a centered card with the app icon, a bold 13px title, an 11px message, and full-width stacked buttons with the primary action on top.
 
 ## Do's and Don'ts
 
 - Do resolve every background, text, and separator color from the macOS semantic colors, so the window changes with the appearance setting.
 - Don't paint a window, sidebar, or section in violet, or use the violet for body text and links; the accent marks actions and state only.
-- Don't paint attention or failure states in the accent; they use the system orange and red on a content card with a system-colored border.
+- Don't paint attention or failure states in the accent; they use the system red wash with a system red border.
+- Don't apply web design guidelines; follow the macOS Human Interface Guidelines and the system controls (see the Native Platform Rule).
 
 ## Motion
 
