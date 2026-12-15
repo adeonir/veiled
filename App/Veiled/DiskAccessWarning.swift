@@ -6,33 +6,48 @@ import SwiftUI
 struct DiskAccessWarning: View {
     /// The explanation under the title, worded for the surface that shows it.
     let explanation: String
+    var popover = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: popover ? 4 : 8) {
             HStack(spacing: 6) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color(nsColor: .systemRed))
-                    .font(.system(size: 13))
+                if !popover {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color(nsColor: .systemRed))
+                        .font(.system(size: 13))
+                }
                 Text("Full Disk Access required")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: popover ? 12 : 13, weight: popover ? .semibold : .bold))
             }
             Text(explanation)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
-            Button("Open System Settings") {
-                openSystemSettings()
+            if popover {
+                Button {
+                    openSystemSettings()
+                } label: {
+                    Text("Open System Settings")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.top, 4)
+                .accessibilityIdentifier("diskAccess.openSystemSettings")
+            } else {
+                Button("Open System Settings") {
+                    openSystemSettings()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+                .accessibilityIdentifier("diskAccess.openSystemSettings")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.regular)
-            .accessibilityIdentifier("diskAccess.openSystemSettings")
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .systemRed).opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(nsColor: .systemRed).opacity(popover ? 0.12 : 0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color(nsColor: .systemRed).opacity(0.5), lineWidth: 1)
+                .strokeBorder(Color(nsColor: .systemRed).opacity(popover ? 1 : 0.5), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("diskAccess.warning")

@@ -241,16 +241,24 @@ final class AppState {
     /// The impact segments: the five largest folders first, the remaining folders
     /// grouped in a last segment.
     static func segments(from measurements: [FolderMeasurement]) -> [ImpactSegment] {
-        let sorted = measurements
-            .filter { $0.bytes > 0 }
-            .sorted { $0.bytes > $1.bytes }
-        var segments: [ImpactSegment] = sorted.prefix(5).map { measurement in
-            ImpactSegment(name: measurement.name, bytes: measurement.bytes)
+        let grouped = Dictionary(grouping: measurements.filter { $0.bytes > 0 }, by: \.name)
+        let groups: [(name: String, bytes: UInt64, count: Int)] = grouped.map { name, folders in
+            let bytes = folders.reduce(UInt64(0)) {
+                $0.addingReportingOverflow($1.bytes).overflow ? UInt64.max : $0 + $1.bytes
+            }
+            return (name: name, bytes: bytes, count: folders.count)
+        }
+        let sorted = groups.sorted { first, second in
+            first.bytes == second.bytes ? first.name < second.name : first.bytes > second.bytes
+        }
+        var segments: [ImpactSegment] = sorted.prefix(5).map { group in
+            ImpactSegment(name: group.name, bytes: group.bytes)
         }
         let rest = sorted.dropFirst(5)
         if !rest.isEmpty {
             let bytes = rest.reduce(0) { $0.addingReportingOverflow($1.bytes).overflow ? UInt64.max : $0 + $1.bytes }
-            segments.append(ImpactSegment(name: "\(rest.count) other folder\(rest.count == 1 ? "" : "s")", bytes: bytes, isOther: true))
+            let count = rest.reduce(0) { $0 + $1.count }
+            segments.append(ImpactSegment(name: "\(count) other folder\(count == 1 ? "" : "s")", bytes: bytes, isOther: true))
         }
         return segments
     }

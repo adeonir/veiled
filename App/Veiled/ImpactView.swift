@@ -66,11 +66,12 @@ struct ImpactBar: View {
             HStack(spacing: 2) {
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     let fraction = total == 0 ? 0 : Double(segment.bytes) / Double(total)
-                    RoundedRectangle(cornerRadius: 4)
+                    Rectangle()
                         .fill(Self.color(at: index, for: segment))
                         .frame(width: max(geometry.size.width * fraction - 2, 4))
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: 4))
         }
         .frame(height: 8)
         .accessibilityIdentifier(identifier)

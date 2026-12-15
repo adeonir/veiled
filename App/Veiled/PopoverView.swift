@@ -10,7 +10,7 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 8) {
-                    VeiledSymbol(size: 15)
+                    VeiledSymbol(size: 18)
                     Text("Veiled")
                         .font(.system(size: 17, weight: .bold))
                 }
@@ -28,8 +28,7 @@ struct PopoverView: View {
             }
 
             if state.diskAccess == .missing {
-                Divider()
-                DiskAccessWarning(explanation: "Allow access to complete the scan.")
+                DiskAccessWarning(explanation: "Allow access to complete the scan.", popover: true)
             }
             Divider()
             ScanStatusSection()

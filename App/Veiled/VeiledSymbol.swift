@@ -14,6 +14,7 @@ struct VeiledSymbol: View {
         ZStack {
             VeiledSymbolStripes()
                 .fill(Self.stripe)
+                .clipShape(RoundedRectangle(cornerRadius: size * Geometry.cornerRadius))
             RoundedRectangle(cornerRadius: size * Geometry.cornerRadius)
                 .strokeBorder(Self.outline, lineWidth: size * Geometry.outlineWidth)
         }
@@ -50,7 +51,7 @@ struct VeiledSymbol: View {
 
     /// The outline takes the design system's primary violet; the stripes keep the
     /// design source's deeper accent, which the system has no token for.
-    private static let outline = Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255)
+    private static let outline = Color(red: 0x80 / 255, green: 0x60 / 255, blue: 0xCD / 255)
     private static let stripe = Color(red: 0x80 / 255, green: 0x60 / 255, blue: 0xCD / 255)
 
     private static func makeMenuBarImage(size: CGFloat = 16) -> NSImage {
