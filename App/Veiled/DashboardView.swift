@@ -5,6 +5,7 @@ import SwiftUI
 struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
+    @State private var exclusions = ExclusionsModel()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,7 +31,7 @@ struct DashboardView: View {
             if state.diskAccess == .missing {
                 DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
-            DashboardContentHeader(pane: pane)
+            DashboardContentHeader(pane: pane, exclusions: exclusions)
             if !state.overview.configValid {
                 ConfigurationWarning()
             }
@@ -45,7 +46,7 @@ struct DashboardView: View {
     private var paneContent: some View {
         switch pane {
         case .overview: OverviewView()
-        case .exclusions: ExclusionsPane()
+        case .exclusions: ExclusionsPane(model: exclusions)
         case .rules: RulesPane()
         case .automation: AutomationPane()
         case .updates: UpdatesSection()
@@ -54,10 +55,11 @@ struct DashboardView: View {
 }
 
 /// The content area's header: the pane's title and subtitle, and the Overview's
-/// primary preview action on the trailing edge. An invalid configuration blocks
+/// primary preview action and the Exclusions' Add Folder action on the trailing edge. An invalid configuration blocks
 /// that action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
+    let exclusions: ExclusionsModel
     @Environment(AppState.self) private var state
     @Environment(\.openWindow) private var openWindow
 
@@ -80,6 +82,17 @@ private struct DashboardContentHeader: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
+            }
+            if pane == .exclusions {
+                Button {
+                    FolderDialog.present { path in
+                        Task { await exclusions.add(path) }
+                    }
+                } label: {
+                    Label("Add Folder", systemImage: "plus")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("exclusions.add")
             }
         }
         .frame(height: 52)

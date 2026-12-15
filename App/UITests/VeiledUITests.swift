@@ -286,8 +286,10 @@ final class VeiledUITests: XCTestCase {
         dashboard.buttons["sidebar.item.exclusions"].click()
         let alphaRow = dashboard.descendants(matching: .any).identified(alpha)
         XCTAssertTrue(alphaRow.waitForExistence(timeout: 5))
-        let removeButton = alphaRow.buttons["exclusions.remove"]
-        XCTAssertTrue(removeButton.exists, "each row should offer a remove action")
+        let removeButton = dashboard.buttons["exclusions.minus"]
+        XCTAssertFalse(removeButton.isEnabled, "without a selection there is nothing to remove")
+        alphaRow.click()
+        XCTAssertTrue(removeButton.isEnabled, "selecting a row should enable the remove control")
         removeButton.click()
 
         Self.awaitDisappearance(of: alphaRow)
@@ -355,9 +357,7 @@ final class VeiledUITests: XCTestCase {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         dashboard.buttons["sidebar.item.exclusions"].click()
-        let saved = dashboard.descendants(matching: .any)["exclusions.saved"]
-        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the pane should show the saved space")
-        XCTAssertEqual(saved.text, "999 B")
+        XCTAssertTrue(dashboard.staticTexts["2 folders excluded"].waitForExistence(timeout: 5), "the footer should count the folders")
         XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.unmeasured"].exists, "without a measurement the pane says so")
 
         let recalculate = dashboard.buttons["exclusions.recalculate"]
@@ -366,10 +366,11 @@ final class VeiledUITests: XCTestCase {
         recalculate.click()
 
         // Each folder holds one 8-byte file: 16 bytes together.
-        let measured = NSPredicate(format: "value == %@", "16 B")
-        let updated = XCTNSPredicateExpectation(predicate: measured, object: saved)
-        XCTAssertEqual(XCTWaiter().wait(for: [updated], timeout: 10), .completed, "Recalculate should show the measured space")
-        XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.measured"].exists, "the pane should show the last measurement time")
+        XCTAssertTrue(
+            dashboard.descendants(matching: .any)["exclusions.measured"].waitForExistence(timeout: 10),
+            "Recalculate should show the last measurement time"
+        )
+        XCTAssertEqual(dashboard.staticTexts.matching(identifier: "exclusions.size").count, 2, "each folder should show its saved space")
         let registry = try XCTUnwrap(fixture.readRegistry())
         XCTAssertEqual(registry["saved_bytes"] as? Int, 16)
         XCTAssertNotNil(registry["saved_bytes_measured_at"])
