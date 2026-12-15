@@ -145,7 +145,11 @@ final class VeiledUITests: XCTestCase {
     // builtin name; an invalid rule cannot be saved, a valid one without
     // siblings is saved and listed.
     func testRulesPaneValidatesTheNameInlineWhileCreating() throws {
-        let app = Self.launchApp()
+        let base = try Self.makeDataDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }
+        try Self.seedConfig(base, json: "{}")
+
+        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path])
         defer { app.terminate() }
 
         let dashboard = app.dashboard()
@@ -538,7 +542,7 @@ final class VeiledUITests: XCTestCase {
         try handle.seekToEnd()
         try handle.write(contentsOf: Data(count: 2048))
         try handle.close()
-        try Self.seedRegistry(base, paths: [folder, added], savedBytes: 4096)
+        try Self.seedRegistry(base, paths: [folder, added], savedBytes: 2048)
 
         XCTAssertTrue(dashboard.staticTexts["target"].waitForExistence(timeout: 5), "the change reloads the data")
         XCTAssertTrue(dashboard.staticTexts["2 KB"].exists, "the measured size is kept")
