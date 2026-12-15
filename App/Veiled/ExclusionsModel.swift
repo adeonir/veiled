@@ -32,7 +32,11 @@ final class ExclusionsModel {
     private(set) var alertText: String?
     /// The failed add or remove the pane reports, cleared by a successful change.
     private(set) var failure: ExclusionFailure?
+    /// The measured saved space of each managed folder, by path.
+    private(set) var sizes: [String: UInt64] = [:]
     var query = ""
+    /// The row selected in the table, the target of the `−` control.
+    var selection: String?
     private let store: CoreStore
 
     init(store: CoreStore = CoreStore(directory: CoreStore.dataDirectory())) {
@@ -48,12 +52,50 @@ final class ExclusionsModel {
         }
     }
 
-    /// Loads the managed exclusions and the cached measurement without writing anything.
+    /// The footer's folder count: all folders, or the matches of the search out of all.
+    var countLabel: String {
+        let total = entries.count
+        if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            return "\(filtered.count) of \(total) folders"
+        }
+        return "\(total) \(total == 1 ? "folder" : "folders") excluded"
+    }
+
+    /// The name of the folder whose update failed, for the failure card's headline.
+    var failureFolder: String? {
+        switch failure {
+        case .add(let path), .remove(let path): (path as NSString).lastPathComponent
+        case nil: nil
+        }
+    }
+
+    /// Loads the managed exclusions and the cached measurement without writing
+    /// anything, then measures the folders that have no size yet.
     func load() async {
         let registry = await Task.detached(priority: .utility) { [store] in
             try? store.previewRegistry()
         }.value ?? Registry()
         apply(registry)
+        let missing = registry.paths.filter { sizes[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let measured = await Task.detached(priority: .utility) {
+            missing.map { ($0, DiskSize.directorySize(at: $0)) }
+        }.value
+        for (path, size) in measured where entries.contains(where: { $0.path == path }) {
+            sizes[path] = size
+        }
+    }
+
+    /// Removes the selected exclusion.
+    func removeSelected() async {
+        guard let path = selection else { return }
+        selection = nil
+        await remove(path)
+    }
+
+    /// Closes the failure card, leaving the exclusion unchanged.
+    func dismissFailure() {
+        failure = nil
     }
 
     /// Excludes a folder: applies the attribute, then registers it in the config
@@ -199,11 +241,14 @@ final class ExclusionsModel {
         if let failure {
             alertText = failure
         }
+        sizes = [:]
         await load()
     }
 
     private func apply(_ registry: Registry) {
         entries = registry.paths.map(ExclusionEntry.init)
+        sizes = sizes.filter { size in registry.paths.contains(size.key) }
+        if let selection, !registry.paths.contains(selection) { self.selection = nil }
         savedBytes = registry.savedBytes
         measuredAt = registry.savedBytesMeasuredAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
     }
