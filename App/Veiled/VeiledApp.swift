@@ -72,7 +72,7 @@ struct DashboardCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        CommandMenu("Dashboard") {
+        CommandGroup(after: .appInfo) {
             Button("Open Dashboard") {
                 openWindow(id: "dashboard")
                 NSApp.activate(ignoringOtherApps: true)

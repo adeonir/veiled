@@ -20,7 +20,7 @@ struct ExclusionsPane: View {
                 Button("Add Folder…") {
                     presentDialog()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryButtonStyle())
                 .controlSize(.small)
                 .accessibilityIdentifier("exclusions.add")
             }

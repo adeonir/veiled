@@ -17,8 +17,8 @@ final class VeiledUITests: XCTestCase {
         let app = Self.launchApp()
         defer { app.terminate() }
 
-        let item = app.menuBarItems["Dashboard"].menus.menuItems["Open Dashboard"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "the Dashboard menu should carry Open Dashboard")
+        let item = app.menuBarItems["Veiled"].menus.menuItems["Open Dashboard"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the Veiled menu should carry Open Dashboard")
     }
 
     // The app menu opens the dashboard window.
@@ -27,7 +27,7 @@ final class VeiledUITests: XCTestCase {
         defer { app.terminate() }
         app.activate()
 
-        let dashboardMenu = app.menuBarItems["Dashboard"]
+        let dashboardMenu = app.menuBarItems["Veiled"]
         XCTAssertTrue(dashboardMenu.waitForExistence(timeout: 5))
         var opened = false
         for _ in 0..<3 where !opened {
@@ -501,7 +501,7 @@ final class VeiledUITests: XCTestCase {
         try Self.seedRegistry(base, paths: [first, second], savedBytes: 2048)
 
         app.activate()
-        let dashboardMenu = app.menuBarItems["Dashboard"]
+        let dashboardMenu = app.menuBarItems["Veiled"]
         XCTAssertTrue(dashboardMenu.waitForExistence(timeout: 5))
         dashboardMenu.click()
         let item = app.menuItems["Open Dashboard"]

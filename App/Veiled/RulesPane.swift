@@ -135,7 +135,7 @@ private struct RuleDraftForm: View {
                 Button("Save") {
                     model.saveDraft()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(!model.draft.isValid)
                 .accessibilityIdentifier("rules.save")
             }

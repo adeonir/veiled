@@ -76,7 +76,7 @@ struct PreviewView: View {
                 Button("Apply Changes") {
                     Task { await flow.confirm() }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("preview.apply")
             }
         }
@@ -120,8 +120,7 @@ struct PreviewView: View {
             Button(reviewingFailures ? "Hide Details" : "Review Details") {
                 reviewingFailures.toggle()
             }
-            .buttonStyle(.borderedProminent)
-            .tint(DashboardSidebar.accent)
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("applied.partial.review")
             if reviewingFailures {
                 VStack(alignment: .leading, spacing: 2) {

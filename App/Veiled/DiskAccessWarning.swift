@@ -1,19 +1,22 @@
 import SwiftUI
 
 /// The missing disk access warning the popover and the dashboard show together:
-/// the banner-warning card with the shortcut to the Full Disk Access pane in
+/// the error-tinted banner with the shortcut to the Full Disk Access pane in
 /// System Settings.
 struct DiskAccessWarning: View {
+    /// The explanation under the title, worded for the surface that shows it.
+    let explanation: String
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color(nsColor: .systemRed))
                     .font(.system(size: 13))
-                Text("Full Disk Access is off")
+                Text("Full Disk Access required")
                     .font(.system(size: 13, weight: .bold))
             }
-            Text("The scan misses folders without Full Disk Access. Grant it in System Settings.")
+            Text(explanation)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
@@ -26,11 +29,10 @@ struct DiskAccessWarning: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .background(Color(nsColor: .systemRed).opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(.orange, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .systemRed).opacity(0.5), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("diskAccess.warning")

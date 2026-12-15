@@ -6,9 +6,6 @@ import SwiftUI
 struct DashboardSidebar: View {
     @Binding var selection: DashboardPane
 
-    /// The primary violet the selected row's symbol and the primary actions take.
-    static let accent = Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255)
-
     /// The sidebar column, one step darker than the window in both appearances.
     private static let background = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -51,7 +48,7 @@ struct DashboardSidebar: View {
             HStack(spacing: 8) {
                 Image(systemName: pane.symbol)
                     .font(.system(size: 13))
-                    .foregroundStyle(selected ? Self.accent : Color.secondary)
+                    .foregroundStyle(selected ? Palette.primary : Color.secondary)
                     .frame(width: 16, height: 16)
                 Text(pane.title)
                     .font(.system(size: 13))
@@ -61,7 +58,7 @@ struct DashboardSidebar: View {
             .padding(.horizontal, 8)
             .frame(width: 154, height: 34)
             .background(
-                selected ? Self.accent.opacity(0.16) : Color.clear,
+                selected ? Palette.selection.opacity(0.16) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 6)
             )
             .contentShape(Rectangle())

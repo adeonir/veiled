@@ -77,8 +77,7 @@ struct StateCard: View {
         self.showsActionSpacer = true
         self.footer = AnyView(
             Button(actionTitle, action: action)
-                .buttonStyle(.borderedProminent)
-                .tint(DashboardSidebar.accent)
+                .buttonStyle(PrimaryButtonStyle())
                 .controlSize(.small)
                 .accessibilityIdentifier(actionIdentifier)
         )
@@ -120,19 +119,20 @@ struct StateCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(border, lineWidth: 1)
-        )
+        .background(fill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if tone == .failure {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color(nsColor: .systemRed).opacity(0.5), lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: .contain)
     }
 
-    private var border: Color {
+    private var fill: Color {
         switch tone {
-        case .empty, .inProgress: Color(nsColor: .separatorColor)
-        case .failure: Color(nsColor: .systemRed)
+        case .empty, .inProgress: Palette.groupFill
+        case .failure: Color(nsColor: .systemRed).opacity(0.08)
         }
     }
 }

@@ -205,7 +205,7 @@ final class AppState {
     }
 
     /// Measures the saved space per excluded folder off the main thread, fills the
-    /// Overview rows, and builds the three impact segments: the two largest folders,
+    /// Overview rows, and builds the impact segments: the five largest folders,
     /// then the remaining ones grouped.
     private func measureFolders() async {
         let paths = overview.exclusions.map(\.path)
@@ -234,19 +234,19 @@ final class AppState {
         impact.segments = Self.segments(from: collected)
     }
 
-    /// The impact segments: the two largest folders first, the remaining folders
-    /// grouped in a third segment.
+    /// The impact segments: the five largest folders first, the remaining folders
+    /// grouped in a last segment.
     static func segments(from measurements: [FolderMeasurement]) -> [ImpactSegment] {
         let sorted = measurements
             .filter { $0.bytes > 0 }
             .sorted { $0.bytes > $1.bytes }
-        var segments: [ImpactSegment] = sorted.prefix(2).map { measurement in
+        var segments: [ImpactSegment] = sorted.prefix(5).map { measurement in
             ImpactSegment(name: measurement.name, bytes: measurement.bytes)
         }
-        let rest = sorted.dropFirst(2)
+        let rest = sorted.dropFirst(5)
         if !rest.isEmpty {
             let bytes = rest.reduce(0) { $0.addingReportingOverflow($1.bytes).overflow ? UInt64.max : $0 + $1.bytes }
-            segments.append(ImpactSegment(name: "\(rest.count) other folders", bytes: bytes))
+            segments.append(ImpactSegment(name: "\(rest.count) other folder\(rest.count == 1 ? "" : "s")", bytes: bytes, isOther: true))
         }
         return segments
     }
@@ -278,6 +278,8 @@ struct FolderMeasurement: Sendable {
 struct ImpactSegment: Identifiable, Equatable {
     let name: String
     let bytes: UInt64
+    /// The grouped remainder, drawn in the gray of the meter.
+    var isOther = false
 
     var id: String { name }
 }

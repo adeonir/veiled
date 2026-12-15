@@ -28,7 +28,7 @@ struct DashboardView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
             if state.diskAccess == .missing {
-                DiskAccessWarning()
+                DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
             DashboardContentHeader(pane: pane)
             if !state.overview.configValid {
@@ -77,8 +77,7 @@ private struct DashboardContentHeader: View {
                     openWindow(id: "preview")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(DashboardSidebar.accent)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
             }
@@ -104,8 +103,7 @@ private struct ConfigurationWarning: View {
             Button(showsDetails ? "Hide Details" : "View Details") {
                 showsDetails.toggle()
             }
-            .buttonStyle(.borderedProminent)
-            .tint(DashboardSidebar.accent)
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("config.invalid.details")
             if showsDetails, let error = state.overview.configError {
                 Text(error)

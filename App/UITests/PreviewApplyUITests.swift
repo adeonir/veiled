@@ -85,7 +85,7 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["applied.group.reapplied.detail"].text.contains("/lost"))
         XCTAssertTrue(app.staticTexts["applied.group.returned.detail"].text.contains("/tmp"))
 
-        XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 applied, 1 returned")
+        XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 folders excluded, 1 returned to backup")
     }
 
     // When the scan cannot update some folders, the final screen shows the partial

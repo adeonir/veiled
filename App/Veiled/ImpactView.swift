@@ -2,17 +2,15 @@ import SwiftUI
 import VeiledCore
 
 /// The backup impact: the cached saved space, the count of folders out of backup,
-/// and the three-color bar that splits the space across the largest folders.
+/// and the six-segment bar that splits the space across the five largest folders and the rest.
 struct ImpactView: View {
     @Environment(AppState.self) private var state
 
-    /// The three greens of the distribution bar, from the largest share to the
-    /// smallest.
-    private static let colors: [Color] = [
-        Color(red: 0x5F / 255, green: 0xD4 / 255, blue: 0x9A / 255),
-        Color(red: 0x3F / 255, green: 0xA3 / 255, blue: 0x74 / 255),
-        Color(red: 0x2E / 255, green: 0x7A / 255, blue: 0x57 / 255),
-    ]
+    /// The meter color of a segment: the palette in order, gray for the grouped
+    /// folders.
+    private func color(at index: Int, for segment: ImpactSegment) -> Color {
+        segment.isOther ? Palette.meterOther : Palette.meter[min(index, Palette.meter.count - 1)]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -36,7 +34,7 @@ struct ImpactView: View {
                     HStack {
                         HStack(spacing: 8) {
                             Circle()
-                                .fill(Self.colors[index % Self.colors.count])
+                                .fill(color(at: index, for: segment))
                                 .frame(width: 8, height: 8)
                             Text(segment.name)
                                 .font(.system(size: 11, weight: .medium))
@@ -61,7 +59,7 @@ struct ImpactView: View {
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     let fraction = total == 0 ? 0 : Double(segment.bytes) / Double(total)
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Self.colors[index % Self.colors.count])
+                        .fill(color(at: index, for: segment))
                         .frame(width: max(geometry.size.width * fraction - 2, 4))
                 }
             }

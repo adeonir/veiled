@@ -4,6 +4,10 @@ import SwiftUI
 /// scan when automation is active. The preview action sits in the Overview's
 /// content header, so this section offers none.
 struct ScanStatusSection: View {
+    /// The popover shows the Next scan row as `Off` while automation is inactive;
+    /// the Overview leaves it out.
+    var showsNextScanOff = false
+
     @Environment(AppState.self) private var state
 
     var body: some View {
@@ -31,10 +35,15 @@ struct ScanStatusSection: View {
             }
 
             if case .summary(let summary) = state.scanSummary {
-                Text("\(summary.applied) applied, \(summary.returned) returned")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("status.lastScan")
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.success)
+                    Text(Self.resultText(applied: summary.applied, returned: summary.returned))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("status.lastScan")
+                }
                 if let error = summary.error {
                     Text(error)
                         .font(.system(size: 11))
@@ -44,16 +53,28 @@ struct ScanStatusSection: View {
             }
 
             if state.automation.isActive, let nextRun = state.automation.nextRun {
-                HStack {
-                    Text("Next scan")
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Text(RunTimeFormat.label(for: nextRun, relativeTo: Date()))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityIdentifier("status.nextScan")
+                nextScanRow(RunTimeFormat.label(for: nextRun, relativeTo: Date()))
+            } else if showsNextScanOff, !state.automation.isActive {
+                nextScanRow("Off")
             }
         }
+    }
+
+    private func nextScanRow(_ value: String) -> some View {
+        HStack {
+            Text("Next scan")
+                .font(.system(size: 13, weight: .semibold))
+            Spacer()
+            Text(value)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("status.nextScan")
+    }
+
+    /// The last scan's counts in the mockup wording.
+    static func resultText(applied: Int, returned: Int) -> String {
+        let folders = applied == 1 ? "1 folder" : "\(applied) folders"
+        return "\(folders) excluded, \(returned) returned to backup"
     }
 }

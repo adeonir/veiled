@@ -10,25 +10,29 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 8) {
-                    Image(systemName: "eye.slash")
-                        .foregroundStyle(Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255))
-                        .font(.system(size: 15))
+                    VeiledSymbol(size: 15)
                     Text("Veiled")
                         .font(.system(size: 17, weight: .bold))
                 }
                 Spacer()
-                Text(state.automation.isActive ? "Daily scan on" : "Daily scan off")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("popover.automation")
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(state.automation.isActive ? Palette.success : Palette.statusOff)
+                        .frame(width: 6, height: 6)
+                    Text(state.automation.isActive ? "Daily scan on" : "Daily scan off")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("popover.automation")
             }
 
             if state.diskAccess == .missing {
                 Divider()
-                DiskAccessWarning()
+                DiskAccessWarning(explanation: "Allow access to complete the scan.")
             }
             Divider()
-            ScanStatusSection()
+            ScanStatusSection(showsNextScanOff: true)
             Divider()
             ImpactView()
             Divider()
