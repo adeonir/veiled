@@ -33,6 +33,9 @@ sandbox=(/usr/bin/sandbox-exec -D "scratch=$scratch")
 case "$mode" in
     swift)
         cd "$repo"
+        user_temp=$(cd -- "$(getconf DARWIN_USER_TEMP_DIR)" && pwd -P)
+        sandbox+=(-D "userTemp=$user_temp")
+        profile+=$'\n(allow file-write* (subpath (param "userTemp")))'
         command=(swift test "$@" --disable-sandbox --scratch-path "$scratch/build")
         ;;
     rust)
