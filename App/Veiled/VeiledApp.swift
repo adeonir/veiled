@@ -44,8 +44,11 @@ func DashboardWindow(state: AppState) -> some Scene {
 /// Opens the dashboard at launch in a UI test, since the menu bar item and the
 /// popover are not reachable from the test runner there.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var scaffoldWindow: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
+        NSApp.setActivationPolicy(.regular)
         let window = NSWindow(
             contentRect: NSRect(x: 80, y: 200, width: 920, height: 570),
             styleMask: [.titled, .closable, .miniaturizable],
@@ -53,8 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = "Dashboard"
+        window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: DashboardView().environment(AppState.shared))
         window.makeKeyAndOrderFront(nil)
+        scaffoldWindow = window
         NSApp.activate(ignoringOtherApps: true)
     }
 
