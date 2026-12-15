@@ -27,16 +27,15 @@ struct ImpactView: View {
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     HStack {
                         HStack(spacing: 8) {
-                            Circle()
+                            RoundedRectangle(cornerRadius: 2)
                                 .fill(ImpactBar.color(at: index, for: segment))
                                 .frame(width: 8, height: 8)
                             Text(segment.name)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 11))
                         }
                         Spacer()
                         Text(DiskSize.format(segment.bytes))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .semibold))
                     }
                 }
             }

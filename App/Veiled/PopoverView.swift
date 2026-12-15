@@ -42,8 +42,10 @@ struct PopoverView: View {
             } label: {
                 Text("Open Dashboard")
                     .frame(maxWidth: .infinity)
+                    .frame(height: 28)
+                    .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
             }
-            .controlSize(.regular)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("popover.openDashboard")
         }
         .padding(16)
