@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// The automation pane observed through the dashboard window: the daily scan
@@ -19,23 +20,33 @@ final class AutomationPaneUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.automation"].click()
 
-        let toggle = app.switches["automation.dailyScan"]
+        let toggle = app.descendants(matching: .any)["automation.dailyScan"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the automation pane should carry the daily scan toggle")
-        XCTAssertEqual(toggle.value as? String, "0", "a fresh installation starts with the daily scan off")
+        XCTAssertFalse(Self.isOn(toggle), "a fresh installation starts with the daily scan off")
 
         toggle.click()
+        dashboard.buttons["sidebar.item.overview"].click()
         let nextRun = dashboard.descendants(matching: .any)["status.nextScan"]
         XCTAssertTrue(nextRun.waitForExistence(timeout: 5), "activating the daily scan schedules the next run")
-        let timeAtThree = dashboard.staticTexts.containing(NSPredicate(format: "label CONTAINS '3:00 AM'")).firstMatch
+        let timeAtThree = dashboard.staticTexts
+            .containing(NSPredicate(format: "label CONTAINS '3:00 AM' OR value CONTAINS '3:00 AM'")).firstMatch
         XCTAssertTrue(timeAtThree.exists, "the scheduled run keeps the 3:00 daily time")
-        XCTAssertEqual(toggle.value as? String, "1")
+
+        dashboard.buttons["sidebar.item.automation"].click()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(Self.isOn(toggle))
 
         toggle.click()
+        dashboard.buttons["sidebar.item.overview"].click()
         let gone = NSPredicate(format: "exists == 0")
         expectation(for: gone, evaluatedWith: nextRun)
         waitForExpectations(timeout: 5, handler: nil)
-        XCTAssertEqual(toggle.value as? String, "0", "deactivating the daily scan stops the schedule")
+
+        dashboard.buttons["sidebar.item.automation"].click()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(Self.isOn(toggle), "deactivating the daily scan stops the schedule")
     }
 
     // The launch-at-login option starts off and follows the toggle.
@@ -45,18 +56,19 @@ final class AutomationPaneUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.automation"].click()
 
-        let toggle = app.switches["automation.loginItem"]
+        let toggle = app.descendants(matching: .any)["automation.loginItem"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the automation pane should carry the launch-at-login toggle")
-        XCTAssertEqual(toggle.value as? String, "0", "launch at login is off by default")
+        XCTAssertFalse(Self.isOn(toggle), "launch at login is off by default")
 
         toggle.click()
-        let on = NSPredicate(format: "value == '1'")
+        let on = NSPredicate(format: "value == 1")
         expectation(for: on, evaluatedWith: toggle)
         waitForExpectations(timeout: 5, handler: nil)
 
         toggle.click()
-        let off = NSPredicate(format: "value == '0'")
+        let off = NSPredicate(format: "value == 0")
         expectation(for: off, evaluatedWith: toggle)
         waitForExpectations(timeout: 5, handler: nil)
     }
@@ -69,37 +81,66 @@ final class AutomationPaneUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.automation"].click()
 
-        XCTAssertTrue(dashboard.staticTexts[NSHomeDirectory()].waitForExistence(timeout: 5), "the default search path is listed")
-        XCTAssertTrue(dashboard.staticTexts[NSHomeDirectory() + "/.Trash"].exists, "the default ignored paths are listed")
+        let home = String(cString: getpwuid(getuid())!.pointee.pw_dir)
+        XCTAssertTrue(dashboard.staticTexts.matchingText(home).waitForExistence(timeout: 5), "the default search path is listed")
+        XCTAssertTrue(dashboard.staticTexts.matchingText(home + "/.Trash").exists, "the default ignored paths are listed")
 
         let searchField = app.textFields["automation.searchPathField"]
         XCTAssertTrue(searchField.waitForExistence(timeout: 5))
-        searchField.click()
-        searchField.typeText("/private/tmp/veiled-ui-test-search")
-        app.buttons["automation.addSearchPath"].click()
-        let added = dashboard.staticTexts["/private/tmp/veiled-ui-test-search"]
+        Self.type("/private/tmp/veiled-ui-test-search", into: searchField)
+        Self.clickEnabled(app.buttons["automation.addSearchPath"])
+        let added = dashboard.buttons["automation.removeSearchPath./private/tmp/veiled-ui-test-search"]
         XCTAssertTrue(added.waitForExistence(timeout: 5), "the added search path shows on the pane")
 
-        dashboard.buttons["automation.removeSearchPath./private/tmp/veiled-ui-test-search"].click()
         let removed = NSPredicate(format: "exists == 0")
+        added.click()
         expectation(for: removed, evaluatedWith: added)
         waitForExpectations(timeout: 5, handler: nil)
 
         let ignoreField = app.textFields["automation.ignorePathField"]
         XCTAssertTrue(ignoreField.waitForExistence(timeout: 5))
-        ignoreField.click()
-        ignoreField.typeText("/private/tmp/veiled-ui-test-ignore")
-        app.buttons["automation.addIgnorePath"].click()
-        let ignored = dashboard.staticTexts["/private/tmp/veiled-ui-test-ignore"]
+        Self.type("/private/tmp/veiled-ui-test-ignore", into: ignoreField)
+        Self.clickEnabled(app.buttons["automation.addIgnorePath"])
+        let ignored = dashboard.buttons["automation.removeIgnorePath./private/tmp/veiled-ui-test-ignore"]
         XCTAssertTrue(ignored.waitForExistence(timeout: 5), "the added ignored path shows on the pane")
 
-        dashboard.buttons["automation.removeIgnorePath./private/tmp/veiled-ui-test-ignore"].click()
+        ignored.click()
         expectation(for: removed, evaluatedWith: ignored)
         waitForExpectations(timeout: 5, handler: nil)
     }
 
     // MARK: Helpers
+
+    /// Pastes into the field so the value is exact: typed keystrokes can drop the
+    /// last character when SwiftUI updates the binding as they arrive.
+    private static func type(_ text: String, into field: XCUIElement) {
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        field.typeKey("v", modifierFlags: .command)
+        let matches = NSPredicate(format: "value == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: matches, object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed, "the field took \(text)")
+    }
+
+    /// Waits until the button enables for the typed path, then clicks it.
+    private static func clickEnabled(_ button: XCUIElement, timeout: TimeInterval = 5) {
+        XCTAssertTrue(button.waitForExistence(timeout: timeout))
+        let enabled = NSPredicate(format: "enabled == true")
+        let expectation = XCTNSPredicateExpectation(predicate: enabled, object: button)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed, "the add action enables once a path is typed")
+        button.click()
+    }
+
+    /// The toggle's state, which macOS reports as a checkbox value rather than a
+    /// switch's string.
+    private static func isOn(_ toggle: XCUIElement) -> Bool {
+        if let number = toggle.value as? NSNumber { return number.boolValue }
+        return (toggle.value as? String) == "1"
+    }
 
     /// An empty data directory for the app, so the pane edits a sandboxed config.
     private static func makeTemporaryConfigDirectory() -> String {

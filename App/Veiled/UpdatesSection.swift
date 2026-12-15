@@ -7,9 +7,6 @@ struct UpdatesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Updates")
-                .font(.system(size: 13, weight: .semibold))
-
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Veiled \(model.installedVersion)")

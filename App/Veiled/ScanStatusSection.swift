@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The scan state the popover and the dashboard share: the last scan, the next
-/// scan when automation is active, and the preview offer while no scan has run.
+/// The scan state the popover and the Overview share: the last scan and the next
+/// scan when automation is active. The preview action sits in the Overview's
+/// content header, so this section offers none.
 struct ScanStatusSection: View {
     @Environment(AppState.self) private var state
 
@@ -42,15 +43,6 @@ struct ScanStatusSection: View {
                 }
             }
 
-            if case .noScan = state.scanSummary {
-                Button("Preview Scan") {
-                    openPreview()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .accessibilityIdentifier("status.previewScan")
-            }
-
             if state.automation.isActive, let nextRun = state.automation.nextRun {
                 HStack {
                     Text("Next scan")
@@ -63,12 +55,5 @@ struct ScanStatusSection: View {
                 .accessibilityIdentifier("status.nextScan")
             }
         }
-    }
-
-    @Environment(\.openWindow) private var openWindow
-
-    private func openPreview() {
-        openWindow(id: "preview")
-        NSApp.activate(ignoringOtherApps: true)
     }
 }

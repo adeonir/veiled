@@ -12,8 +12,6 @@ struct ExclusionsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Exclusions")
-                    .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Button("Remove All…") {
                     confirmingRemoveAll = true
@@ -61,6 +59,8 @@ struct ExclusionsPane: View {
         } message: {
             Text(model.alertText ?? "")
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exclusions.pane")
     }
 
@@ -115,6 +115,7 @@ struct ExclusionsPane: View {
                     .help("Remove from exclusions")
                     .accessibilityIdentifier("exclusions.remove")
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(entry.path)
             }
         }

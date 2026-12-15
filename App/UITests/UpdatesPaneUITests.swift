@@ -18,9 +18,10 @@ final class UpdatesPaneUITests: XCTestCase {
 
         let dashboard = Self.dashboard(in: app)
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let version = dashboard.descendants(matching: .any)["updates.version"]
         XCTAssertTrue(version.waitForExistence(timeout: 5), "the pane should show the installed version")
-        XCTAssertTrue(version.label.hasPrefix("Veiled "), "the label should name the installed version, got \(version.label)")
+        XCTAssertTrue(version.text.hasPrefix("Veiled "), "the label should name the installed version, got \(version.text)")
     }
 
     // The check button starts in the initial state.
@@ -30,6 +31,7 @@ final class UpdatesPaneUITests: XCTestCase {
 
         let dashboard = Self.dashboard(in: app)
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let button = dashboard.buttons["updates.check"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         XCTAssertEqual(button.label, "Check for Updates")
@@ -43,6 +45,7 @@ final class UpdatesPaneUITests: XCTestCase {
 
         let dashboard = Self.dashboard(in: app)
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let button = dashboard.buttons["updates.check"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.click()
@@ -59,6 +62,7 @@ final class UpdatesPaneUITests: XCTestCase {
 
         let dashboard = Self.dashboard(in: app)
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let button = dashboard.buttons["updates.check"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.click()
@@ -78,6 +82,7 @@ final class UpdatesPaneUITests: XCTestCase {
 
         let dashboard = Self.dashboard(in: app)
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let toggle = dashboard.descendants(matching: .any)["updates.pathLink"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertNil(try? FileManager.default.destinationOfSymbolicLink(atPath: link))

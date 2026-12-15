@@ -25,15 +25,15 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.group.new"].exists, "the new exclusions group should show")
         XCTAssertTrue(app.descendants(matching: .any)["preview.group.reapplied"].exists, "the re-applications group should show")
         XCTAssertTrue(app.descendants(matching: .any)["preview.group.returned"].exists, "the returns to backup group should show")
-        XCTAssertEqual(app.staticTexts["preview.group.new.count"].label, "1")
-        XCTAssertEqual(app.staticTexts["preview.group.reapplied.count"].label, "1")
-        XCTAssertEqual(app.staticTexts["preview.group.returned.count"].label, "1")
+        XCTAssertEqual(app.staticTexts["preview.group.new.count"].text, "1")
+        XCTAssertEqual(app.staticTexts["preview.group.reapplied.count"].text, "1")
+        XCTAssertEqual(app.staticTexts["preview.group.returned.count"].text, "1")
 
         XCTAssertFalse(app.staticTexts["preview.group.new.detail"].exists, "the diagnosis starts collapsed")
         app.descendants(matching: .any)["preview.group.new"].click()
         let detail = app.staticTexts["preview.group.new.detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 2), "expanding the group shows the diagnosis")
-        XCTAssertTrue(detail.label.contains("node_modules"))
+        XCTAssertTrue(detail.text.contains("node_modules"))
     }
 
     // Confirming runs the scan again and applies the result of the moment with no
@@ -48,14 +48,14 @@ final class PreviewApplyUITests: XCTestCase {
         let preview = try Self.openPreview(in: app)
         app.buttons["preview.apply"].click()
 
-        let applied = app.descendants(matching: .any)["applied.frame"]
+        let applied = app.staticTexts["applied.counts"]
         XCTAssertTrue(applied.waitForExistence(timeout: 10), "confirming should land on the applied screen")
-        XCTAssertEqual(app.staticTexts["applied.counts"].label, "2 applied, 1 returned")
-        XCTAssertTrue(app.staticTexts["applied.group.new.detail"].label.contains("node_modules"))
-        XCTAssertTrue(app.staticTexts["applied.group.reapplied.detail"].label.contains("/lost"))
-        XCTAssertTrue(app.staticTexts["applied.group.returned.detail"].label.contains("/tmp"))
+        XCTAssertEqual(app.staticTexts["applied.counts"].text, "2 applied, 1 returned")
+        XCTAssertTrue(app.staticTexts["applied.group.new.detail"].text.contains("node_modules"))
+        XCTAssertTrue(app.staticTexts["applied.group.reapplied.detail"].text.contains("/lost"))
+        XCTAssertTrue(app.staticTexts["applied.group.returned.detail"].text.contains("/tmp"))
 
-        XCTAssertEqual(app.staticTexts["status.lastScan"].label, "2 applied, 1 returned")
+        XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 applied, 1 returned")
     }
 
     // MARK: Helpers
@@ -75,7 +75,7 @@ final class PreviewApplyUITests: XCTestCase {
     private static func openPreview(in app: XCUIApplication) throws -> XCUIElement {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        let button = dashboard.buttons["status.previewScan"]
+        let button = dashboard.buttons["overview.previewScan"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the dashboard should offer the preview")
         button.click()
         let preview = app.descendants(matching: .any)["preview.frame"]
@@ -103,8 +103,8 @@ private struct Fixture {
 
         // A legacy config whose search path is the fixture folder alone, and a
         // legacy registry holding the lost attribute and the unconfirmed entry.
-        let roots = String(decoding: try JSONEncoder().encode([scan.path]), as: UTF8.self)
-        try Data("search_paths = \(roots)\n".utf8).write(to: data.appending(path: "config.toml"))
+        let roots = [scan.path].map { "\"\($0)\"" }.joined(separator: ", ")
+        try Data("search_paths = [\(roots)]\n".utf8).write(to: data.appending(path: "config.toml"))
         let registry = try JSONSerialization.data(withJSONObject: [
             "paths": [scan.appending(path: "lost").path, scan.appending(path: "tmp").path],
         ])
