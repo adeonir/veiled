@@ -7,43 +7,40 @@ struct ScanStatusSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Last scan")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                switch state.scanSummary {
-                case .noScan:
-                    Text("No scan has run")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("status.noScan")
-                case .summary(let summary):
-                    Text(RunTimeFormat.label(for: summary.date, relativeTo: Date()))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                case .unreadable:
-                    Text("Could not read the last scan")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("status.scanError")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Last scan")
+                        .font(.system(size: 13, weight: .semibold))
+                    if case .summary(let summary) = state.scanSummary, summary.error != nil {
+                        Label("Failed", systemImage: "exclamationmark.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color(nsColor: .systemRed))
+                            .accessibilityIdentifier("status.lastScanError")
+                    }
+                    Spacer()
+                    switch state.scanSummary {
+                    case .noScan:
+                        Text("No scan has run")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("status.noScan")
+                    case .summary(let summary):
+                        Text(RunTimeFormat.label(for: summary.date, relativeTo: Date()))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    case .unreadable:
+                        Text("Could not read the last scan")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("status.scanError")
+                    }
                 }
-            }
 
-            if case .summary(let summary) = state.scanSummary {
-                HStack(spacing: 4) {
-                    Image(systemName: "checkmark.circle")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Palette.success)
+                if case .summary(let summary) = state.scanSummary, summary.error == nil {
                     Text(Self.resultText(applied: summary.applied, returned: summary.returned))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("status.lastScan")
-                }
-                if let error = summary.error {
-                    Text(error)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("status.lastScanError")
                 }
             }
 
