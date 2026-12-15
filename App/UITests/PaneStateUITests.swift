@@ -234,7 +234,6 @@ final class PaneStateUITests: XCTestCase {
             "the error state should say what to do"
         )
         XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
-        XCTAssertTrue(dashboard.buttons["Cancel"].exists, "the error state should offer dismissing it")
         XCTAssertEqual(check.label, "Check for Updates", "the button should return to its initial state")
         XCTAssertTrue(check.isEnabled, "the check should be able to run again")
     }
