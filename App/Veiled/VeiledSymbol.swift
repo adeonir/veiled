@@ -56,6 +56,9 @@ struct VeiledSymbol: View {
     private static func makeMenuBarImage(size: CGFloat = 16) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
             let scale = rect.width / Geometry.side
+            let radius = rect.width * Geometry.cornerRadius
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).addClip()
             NSColor.black.setFill()
             for stripe in Geometry.stripes {
                 guard let first = stripe.first else { continue }
@@ -67,14 +70,14 @@ struct VeiledSymbol: View {
                 path.close()
                 path.fill()
             }
+            NSGraphicsContext.restoreGraphicsState()
 
             let lineWidth = rect.width * Geometry.outlineWidth
             let inset = lineWidth / 2
-            let radius = rect.width * Geometry.cornerRadius
             let border = NSBezierPath(
                 roundedRect: rect.insetBy(dx: inset, dy: inset),
-                xRadius: radius,
-                yRadius: radius
+                xRadius: radius - inset,
+                yRadius: radius - inset
             )
             border.lineWidth = lineWidth
             border.stroke()
