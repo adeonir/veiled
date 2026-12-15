@@ -8,60 +8,63 @@ struct RulesPane: View {
     @State private var model = RulesModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Rules")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Button("New Rule") {
-                    model.beginCreation()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Spacer()
+                    Button("New Rule") {
+                        model.beginCreation()
+                    }
+                    .disabled(model.isDraftShown)
+                    .accessibilityIdentifier("rules.new")
                 }
-                .disabled(model.isDraftShown)
-                .accessibilityIdentifier("rules.new")
-            }
 
-            if model.saveFailed {
-                StateCard(
-                    tone: .failure,
-                    eyebrow: "Rules",
-                    title: "Could not save rule",
-                    message: "Your changes were not saved. Try again.",
-                    actionTitle: "Try Again",
-                    actionIdentifier: "rules.retry"
-                ) {
-                    model.saveDraft()
+                if model.saveFailed {
+                    StateCard(
+                        tone: .failure,
+                        eyebrow: "Rules",
+                        title: "Could not save rule",
+                        message: "Your changes were not saved. Try again.",
+                        actionTitle: "Try Again",
+                        actionIdentifier: "rules.retry"
+                    ) {
+                        model.saveDraft()
+                    }
+                    .accessibilityIdentifier("rules.saveFailure")
                 }
-                .accessibilityIdentifier("rules.saveFailure")
-            }
 
-            if let error = model.loadError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-            } else if model.rules.isEmpty, !model.isDraftShown {
-                StateCard(
-                    tone: .empty,
-                    eyebrow: "Rules",
-                    title: "No custom rules",
-                    message: "Create a rule to find folders by name.",
-                    actionTitle: "New Rule",
-                    actionIdentifier: "rules.create"
-                ) {
-                    model.beginCreation()
-                }
-                .accessibilityIdentifier("rules.empty")
-            } else {
-                ForEach(model.rules.indices, id: \.self) { index in
-                    RuleRow(rule: model.rules[index], index: index) {
-                        model.beginEdit(at: index)
+                if let error = model.loadError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                } else if model.rules.isEmpty, !model.isDraftShown {
+                    StateCard(
+                        tone: .empty,
+                        eyebrow: "Rules",
+                        title: "No custom rules",
+                        message: "Create a rule to find folders by name.",
+                        actionTitle: "New Rule",
+                        actionIdentifier: "rules.create"
+                    ) {
+                        model.beginCreation()
+                    }
+                    .accessibilityIdentifier("rules.empty")
+                } else {
+                    ForEach(model.rules.indices, id: \.self) { index in
+                        RuleRow(rule: model.rules[index], index: index) {
+                            model.beginEdit(at: index)
+                        }
                     }
                 }
-            }
 
-            if model.isDraftShown {
-                RuleDraftForm(model: model)
+                if model.isDraftShown {
+                    RuleDraftForm(model: model)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rules.pane")
         .task {
             model.load()

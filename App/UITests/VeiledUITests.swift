@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import XCTest
 
@@ -40,19 +41,82 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(opened, "Open Dashboard should open the dashboard window")
     }
 
-    // Before the first scan, the dashboard indicates that no scan has run and
-    // offers the preview action.
-    func testDashboardIndicatesNoScanHasRunAndOffersThePreview() throws {
-        let app = Self.launchApp()
+    // The dashboard is the settings window: a 186pt sidebar carrying the brand and
+    // the five panes above one pane at a time under its title.
+    func testDashboardShowsTheSidebarAndOnePaneUnderItsTitle() throws {
+        let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.windows["Dashboard"].frame.width, 920, accuracy: 1, "the window is 920 wide")
+        XCTAssertEqual(dashboard.frame.height, 570, accuracy: 1, "the window content is 570 high")
+
+        let sidebar = dashboard.descendants(matching: .any)["sidebar.frame"]
+        XCTAssertTrue(sidebar.exists, "the sidebar")
+        XCTAssertEqual(sidebar.frame.width, 186, accuracy: 1, "the sidebar is 186 wide")
+        XCTAssertEqual(sidebar.frame.height, 570, accuracy: 1, "the sidebar runs the window's full height")
+        XCTAssertTrue(sidebar.staticTexts["Veiled"].exists, "the brand sits in the sidebar")
+        for pane in ["overview", "exclusions", "rules", "automation", "updates"] {
+            XCTAssertTrue(sidebar.buttons["sidebar.item.\(pane)"].exists, "the \(pane) row")
+        }
+
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Overview", "the pane title")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.section"].exists, "the Overview content")
+        XCTAssertFalse(dashboard.buttons["rules.new"].exists, "one pane at a time")
+        XCTAssertFalse(dashboard.descendants(matching: .any)["automation.pane"].exists)
+        XCTAssertFalse(dashboard.buttons["updates.check"].exists)
+    }
+
+    // Clicking each sidebar row shows that pane's content under its title.
+    func testSidebarRowsShowTheirPane() throws {
+        let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
+        defer { app.terminate() }
+
+        let dashboard = app.dashboard()
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+
+        dashboard.buttons["sidebar.item.exclusions"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Exclusions")
+        XCTAssertTrue(dashboard.textFields["exclusions.search"].waitForExistence(timeout: 5))
+        XCTAssertFalse(dashboard.descendants(matching: .any)["overview.section"].exists)
+
+        dashboard.buttons["sidebar.item.rules"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Rules")
+        XCTAssertTrue(dashboard.buttons["rules.new"].waitForExistence(timeout: 5))
+        XCTAssertFalse(dashboard.textFields["exclusions.search"].exists)
+
+        dashboard.buttons["sidebar.item.automation"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Automation")
+        XCTAssertTrue(app.descendants(matching: .any)["automation.dailyScan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(dashboard.buttons["rules.new"].exists)
+
+        dashboard.buttons["sidebar.item.updates"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Updates")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["updates.version"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["automation.dailyScan"].exists)
+
+        dashboard.buttons["sidebar.item.overview"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Overview")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.section"].waitForExistence(timeout: 5))
+        XCTAssertFalse(dashboard.descendants(matching: .any)["updates.version"].exists)
+    }
+
+    // Before the first scan, the Overview indicates that no scan has run and its
+    // header carries the preview action; the scan status section carries none.
+    func testOverviewIndicatesNoScanHasRunAndCarriesThePreviewInItsHeader() throws {
+        let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         XCTAssertTrue(dashboard.descendants(matching: .any)["status.noScan"].exists)
-        XCTAssertTrue(dashboard.buttons["status.previewScan"].exists)
+        XCTAssertTrue(dashboard.buttons["overview.previewScan"].exists)
+        XCTAssertEqual(dashboard.buttons.matching(identifier: "overview.previewScan").count, 1, "one preview action")
+        XCTAssertFalse(dashboard.buttons["status.previewScan"].exists, "the scan status section offers no preview")
     }
 
-    // When automation is active, the dashboard shows the next run time; the
+    // When automation is active, the Overview shows the next run time; the
     // preview action opens the preview window.
     func testAutomationActiveShowsTheNextRunAndPreviewOpensTheFlow() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "on"])
@@ -61,9 +125,9 @@ final class VeiledUITests: XCTestCase {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         XCTAssertTrue(dashboard.descendants(matching: .any)["status.nextScan"].exists)
-        XCTAssertTrue(dashboard.buttons["status.previewScan"].isHittable)
+        XCTAssertTrue(dashboard.buttons["overview.previewScan"].isHittable)
 
-        dashboard.buttons["status.previewScan"].click()
+        dashboard.buttons["overview.previewScan"].click()
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForExistence(timeout: 5))
     }
 
@@ -86,6 +150,7 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.rules"].click()
 
         let new = dashboard.buttons["rules.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 5), "the rules pane should offer creating a rule")
@@ -93,15 +158,15 @@ final class VeiledUITests: XCTestCase {
 
         let nameField = dashboard.textFields["rules.nameField"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "A name is required")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "A name is required")
         XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "node_modules")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "This name is already on the Veiled list")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "This name is already on the Veiled list")
         XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "a/b")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "The name may not contain a slash")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
         XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "tmp")
@@ -111,8 +176,8 @@ final class VeiledUITests: XCTestCase {
         dashboard.buttons["rules.save"].click()
         let row = dashboard.descendants(matching: .any)["rules.name.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the saved rule should be listed")
-        XCTAssertEqual(row.label, "tmp")
-        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].label, "the name decides")
+        XCTAssertEqual(row.text, "tmp")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "the name decides")
     }
 
     // Editing a rule validates the name inline with the same reasons.
@@ -124,6 +189,7 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.rules"].click()
 
         let edit = dashboard.buttons["rules.edit.0"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5), "the listed rule should offer editing")
@@ -134,11 +200,11 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(nameField.value as? String, "gen")
 
         Self.setField(nameField, to: "node_modules")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "This name is already on the Veiled list")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "This name is already on the Veiled list")
         XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "a/b")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].label, "The name may not contain a slash")
+        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
 
         Self.setField(nameField, to: "tmp2")
         XCTAssertFalse(dashboard.staticTexts["rules.nameProblem"].exists)
@@ -146,8 +212,8 @@ final class VeiledUITests: XCTestCase {
         dashboard.buttons["rules.save"].click()
         let row = dashboard.descendants(matching: .any)["rules.name.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the edited rule should replace the old name")
-        XCTAssertEqual(row.label, "tmp2")
-        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].label, "a.txt")
+        XCTAssertEqual(row.text, "tmp2")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "a.txt")
     }
 
     // Without disk access, the dashboard shows the warning with the shortcut
@@ -184,20 +250,21 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "the seeded exclusion should be listed")
-        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+        dashboard.buttons["sidebar.item.exclusions"].click()
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(alpha).waitForExistence(timeout: 5), "the seeded exclusion should be listed")
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists)
 
         let search = dashboard.textFields["exclusions.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the pane should offer a search field")
         search.click()
         search.typeText("beta")
-        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[alpha])
-        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any).identified(alpha))
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists)
 
         search.typeKey("a", modifierFlags: .command)
         search.typeText("veiled-ui-")
-        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "a path match should list the exclusion again")
-        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(alpha).waitForExistence(timeout: 5), "a path match should list the exclusion again")
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists)
     }
 
     // MARK: Removing an individual exclusion
@@ -216,14 +283,15 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        let alphaRow = dashboard.descendants(matching: .any)[alpha]
+        dashboard.buttons["sidebar.item.exclusions"].click()
+        let alphaRow = dashboard.descendants(matching: .any).identified(alpha)
         XCTAssertTrue(alphaRow.waitForExistence(timeout: 5))
         let removeButton = alphaRow.buttons["exclusions.remove"]
         XCTAssertTrue(removeButton.exists, "each row should offer a remove action")
         removeButton.click()
 
         Self.awaitDisappearance(of: alphaRow)
-        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists, "the other exclusion should stay")
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists, "the other exclusion should stay")
         XCTAssertFalse(fixture.isExcluded(alpha), "the attribute should be cleared")
         XCTAssertTrue(fixture.isExcluded(beta), "the other attribute should stay")
         let registry = try XCTUnwrap(fixture.readRegistry())
@@ -246,6 +314,7 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         let removeAll = dashboard.buttons["exclusions.removeAll"]
         XCTAssertTrue(removeAll.waitForExistence(timeout: 5))
         removeAll.click()
@@ -254,16 +323,16 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Remove All should ask for confirmation")
 
         app.descendants(matching: .any)["exclusions.cancelRemoveAll"].click()
-        XCTAssertTrue(dashboard.descendants(matching: .any)[alpha].waitForExistence(timeout: 5), "cancelling should keep the exclusions")
-        XCTAssertTrue(dashboard.descendants(matching: .any)[beta].exists)
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(alpha).waitForExistence(timeout: 5), "cancelling should keep the exclusions")
+        XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists)
         XCTAssertTrue(fixture.isExcluded(alpha), "cancelling should keep the attribute")
 
         removeAll.click()
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.click()
 
-        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[alpha])
-        Self.awaitDisappearance(of: dashboard.descendants(matching: .any)[beta])
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any).identified(alpha))
+        Self.awaitDisappearance(of: dashboard.descendants(matching: .any).identified(beta))
         XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.empty"].waitForExistence(timeout: 5))
         XCTAssertFalse(fixture.isExcluded(alpha))
         XCTAssertFalse(fixture.isExcluded(beta))
@@ -285,9 +354,10 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         let saved = dashboard.descendants(matching: .any)["exclusions.saved"]
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "the pane should show the saved space")
-        XCTAssertEqual(saved.label, "999 B")
+        XCTAssertEqual(saved.text, "999 B")
         XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.unmeasured"].exists, "without a measurement the pane says so")
 
         let recalculate = dashboard.buttons["exclusions.recalculate"]
@@ -296,7 +366,7 @@ final class VeiledUITests: XCTestCase {
         recalculate.click()
 
         // Each folder holds one 8-byte file: 16 bytes together.
-        let measured = NSPredicate(format: "label == %@", "16 B")
+        let measured = NSPredicate(format: "value == %@", "16 B")
         let updated = XCTNSPredicateExpectation(predicate: measured, object: saved)
         XCTAssertEqual(XCTWaiter().wait(for: [updated], timeout: 10), .completed, "Recalculate should show the measured space")
         XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.measured"].exists, "the pane should show the last measurement time")
@@ -318,12 +388,13 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         XCTAssertTrue(dashboard.descendants(matching: .any)["exclusions.empty"].exists)
 
         dashboard.buttons["exclusions.add"].click()
         XCTAssertTrue(Self.chooseInOpenPanel(app, path: fresh), "the dialog should let the test pick a folder")
 
-        let row = dashboard.descendants(matching: .any)[fresh]
+        let row = dashboard.descendants(matching: .any).identified(fresh)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the chosen folder should appear in the list")
         XCTAssertTrue(fixture.isExcluded(fresh), "the folder should carry the exclusion attribute")
         let registry = try XCTUnwrap(fixture.readRegistry())
@@ -351,7 +422,7 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the config validity row")
         XCTAssertTrue(dashboard.staticTexts["Valid"].exists, "the config validity")
         let version = dashboard.staticTexts
-            .matching(NSPredicate(format: "label MATCHES %@", #"^\d+(\.\d+)*$"#)).firstMatch
+            .matching(NSPredicate(format: "label MATCHES %@ OR value MATCHES %@", #"^\d+(\.\d+)*$"#, #"^\d+(\.\d+)*$"#)).firstMatch
         XCTAssertTrue(version.waitForExistence(timeout: 5), "the installed version")
     }
 
@@ -456,17 +527,24 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: timeout), .completed)
     }
 
-    /// Picks a folder in the open panel: the Go to Folder sheet, the path, and the
-    /// panel's confirm button. Returns false when the panel is unreachable.
+    /// Picks a folder in the open panel through Go to Folder. The path is pasted
+    /// because typed keystrokes can drop the last character, and selecting the
+    /// folder can confirm the panel before its button is reachable. Returns false
+    /// when the panel is unreachable.
     private static func chooseInOpenPanel(_ app: XCUIApplication, path: String) -> Bool {
         let sheet = app.sheets.firstMatch
         guard sheet.waitForExistence(timeout: 10) else { return false }
         app.typeKey("g", modifierFlags: .command)
-        let field = app.textFields.firstMatch
-        guard field.waitForExistence(timeout: 5) else { return false }
-        field.typeText("\(path)\r")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+        app.typeKey("v", modifierFlags: .command)
+        app.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
+
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: sheet)
+        if XCTWaiter().wait(for: [dismissed], timeout: 3) == .completed { return true }
+
         let open = sheet.buttons["Open"].exists ? sheet.buttons["Open"] : sheet.buttons["Choose"]
-        guard open.waitForExistence(timeout: 5) else { return false }
+        guard open.waitForExistence(timeout: 5), open.isEnabled else { return false }
         open.click()
         return true
     }
@@ -572,5 +650,27 @@ extension XCUIApplication {
     /// The dashboard window's root element.
     func dashboard() -> XCUIElement {
         descendants(matching: .any)["dashboard.frame"]
+    }
+}
+
+extension XCUIElementQuery {
+    /// The first element that displays the given text, which macOS exposes as the
+    /// element's value rather than its label.
+    func matchingText(_ text: String) -> XCUIElement {
+        matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
+    }
+
+    /// The element carrying the given identifier. Long identifiers (a folder path)
+    /// cannot go through the string subscript, which rejects them.
+    func identified(_ identifier: String) -> XCUIElement {
+        matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+    }
+}
+
+extension XCUIElement {
+    /// The text the element displays, which macOS reports as its value for SwiftUI
+    /// text.
+    var text: String {
+        label.isEmpty ? (value as? String) ?? "" : label
     }
 }

@@ -11,6 +11,7 @@ struct PreviewView: View {
         content
             .padding(24)
             .frame(minWidth: 460, minHeight: 380)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("preview.frame")
             .task {
                 await flow.load()
@@ -98,7 +99,6 @@ struct PreviewView: View {
             }
             Spacer()
         }
-        .accessibilityIdentifier("applied.frame")
     }
 }
 
@@ -120,25 +120,27 @@ private struct ChangeGroup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Text(paths.isEmpty ? "None" : "\(paths.count)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("\(identifier).count")
+            HStack(spacing: 6) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Text(title)
+                            .font(.system(size: 13, weight: .semibold))
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(identifier)
+                Spacer(minLength: 0)
+                Text(paths.isEmpty ? "None" : "\(paths.count)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("\(identifier).count")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(identifier)
 
             if expanded {
                 VStack(alignment: .leading, spacing: 2) {
@@ -151,7 +153,6 @@ private struct ChangeGroup: View {
                     }
                 }
                 .padding(.leading, 16)
-                .accessibilityIdentifier("\(identifier).details")
             }
         }
     }

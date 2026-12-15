@@ -1,31 +1,17 @@
 import SwiftUI
 
-/// The dashboard window: the Overview pane, and the management panes.
+/// The dashboard window: the settings window the design draws, with the sidebar's
+/// brand and five panes, and one pane at a time in the content area.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
+    @State private var pane: DashboardPane = .overview
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Dashboard")
-                    .font(.system(size: 22, weight: .bold))
-                if state.diskAccess == .missing {
-                    DiskAccessWarning()
-                }
-                OverviewView()
-                ScanStatusSection()
-                UpdatesSection()
-                Divider()
-                RulesPane()
-                Divider()
-                AutomationPane()
-                Divider()
-                ExclusionsPane()
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 0) {
+            DashboardSidebar(selection: $pane)
+            content
         }
-        .frame(minWidth: 640, minHeight: 400)
+        .frame(width: 920, height: 570)
         .task {
             await state.load()
         }
@@ -35,6 +21,62 @@ struct DashboardView: View {
         .onDisappear {
             state.setDashboardVisible(false)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dashboard.frame")
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if state.diskAccess == .missing {
+                DiskAccessWarning()
+            }
+            DashboardContentHeader(pane: pane)
+            paneContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(24)
+        .frame(width: 734, height: 570, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private var paneContent: some View {
+        switch pane {
+        case .overview: OverviewView()
+        case .exclusions: ExclusionsPane()
+        case .rules: RulesPane()
+        case .automation: AutomationPane()
+        case .updates: UpdatesSection()
+        }
+    }
+}
+
+/// The content area's header: the pane's title and subtitle, and the Overview's
+/// primary preview action on the trailing edge.
+private struct DashboardContentHeader: View {
+    let pane: DashboardPane
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(pane.title)
+                    .font(.system(size: 26, weight: .bold))
+                    .accessibilityIdentifier("dashboard.title")
+                Text(pane.subtitle)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if pane == .overview {
+                Button("Preview Scan") {
+                    openWindow(id: "preview")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DashboardSidebar.accent)
+                .accessibilityIdentifier("overview.previewScan")
+            }
+        }
+        .frame(height: 52)
     }
 }

@@ -22,6 +22,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         XCTAssertTrue(
             dashboard.staticTexts["No folders excluded"].waitForExistence(timeout: 5),
             "the empty exclusions state should name what is missing"
@@ -47,6 +48,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         let search = dashboard.textFields["exclusions.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the pane should offer a search field")
         search.click()
@@ -84,6 +86,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.rules"].click()
         XCTAssertTrue(
             dashboard.staticTexts["No custom rules"].waitForExistence(timeout: 5),
             "the empty rules state should name what is missing"
@@ -108,6 +111,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.automation"].click()
         XCTAssertTrue(
             dashboard.staticTexts["Daily scan is off"].waitForExistence(timeout: 5),
             "the automation pane should say the daily scan is off"
@@ -142,6 +146,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.exclusions"].click()
         dashboard.buttons["exclusions.add"].click()
         XCTAssertTrue(Self.chooseInOpenPanel(app, path: locked), "the dialog should let the test pick the folder")
 
@@ -174,6 +179,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.rules"].click()
         dashboard.buttons["rules.new"].click()
 
         let nameField = dashboard.textFields["rules.nameField"]
@@ -208,6 +214,7 @@ final class PaneStateUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        dashboard.buttons["sidebar.item.updates"].click()
         let check = dashboard.buttons["updates.check"]
         XCTAssertTrue(check.waitForExistence(timeout: 5))
         check.click()

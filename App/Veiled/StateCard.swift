@@ -33,6 +33,7 @@ struct StateCard: View {
             Spacer(minLength: 0)
             Button(actionTitle, action: action)
                 .buttonStyle(.borderedProminent)
+                .tint(DashboardSidebar.accent)
                 .controlSize(.small)
                 .accessibilityIdentifier(actionIdentifier)
         }

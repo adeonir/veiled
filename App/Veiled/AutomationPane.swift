@@ -7,63 +7,68 @@ struct AutomationPane: View {
     private let model = AutomationModel.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            dailyScanCard
-            if !state.automation.isActive {
-                StateCard(
-                    tone: .empty,
-                    eyebrow: "Automation",
-                    title: "Daily scan is off",
-                    message: "Turn it on to scan automatically every day.",
-                    actionTitle: "Turn On",
-                    actionIdentifier: "automation.turnOn"
-                ) {
-                    Task { await state.setAutomation(true) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                dailyScanCard
+                if !state.automation.isActive {
+                    StateCard(
+                        tone: .empty,
+                        eyebrow: "Automation",
+                        title: "Daily scan is off",
+                        message: "Turn it on to scan automatically every day.",
+                        actionTitle: "Turn On",
+                        actionIdentifier: "automation.turnOn"
+                    ) {
+                        Task { await state.setAutomation(true) }
+                    }
+                    .accessibilityIdentifier("automation.dailyScanOff")
                 }
-                .accessibilityIdentifier("automation.dailyScanOff")
+                loginItemCard
+                PathsCard(
+                    title: "Search Paths",
+                    hint: "Folders the scan looks in for development artifacts.",
+                    paths: model.searchPaths,
+                    saving: model.pathsSaving,
+                    fieldIdentifier: "automation.searchPathField",
+                    addIdentifier: "automation.addSearchPath",
+                    removePrefix: "automation.removeSearchPath",
+                    onAdd: { path in Task { await model.addSearchPath(path) } },
+                    onRemove: { path in Task { await model.removeSearchPath(path) } }
+                )
+                PathsCard(
+                    title: "Ignored Paths",
+                    hint: "Folders the scan never touches, even inside a search path.",
+                    paths: model.ignorePaths,
+                    saving: model.pathsSaving,
+                    fieldIdentifier: "automation.ignorePathField",
+                    addIdentifier: "automation.addIgnorePath",
+                    removePrefix: "automation.removeIgnorePath",
+                    onAdd: { path in Task { await model.addIgnorePath(path) } },
+                    onRemove: { path in Task { await model.removeIgnorePath(path) } }
+                )
+                if let error = state.agentError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("automation.agentError")
+                }
+                if let error = model.loginItemError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("automation.loginItemError")
+                }
+                if let error = model.pathsError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("automation.pathsError")
+                }
             }
-            loginItemCard
-            PathsCard(
-                title: "Search Paths",
-                hint: "Folders the scan looks in for development artifacts.",
-                paths: model.searchPaths,
-                saving: model.pathsSaving,
-                fieldIdentifier: "automation.searchPathField",
-                addIdentifier: "automation.addSearchPath",
-                removePrefix: "automation.removeSearchPath",
-                onAdd: { path in Task { await model.addSearchPath(path) } },
-                onRemove: { path in Task { await model.removeSearchPath(path) } }
-            )
-            PathsCard(
-                title: "Ignored Paths",
-                hint: "Folders the scan never touches, even inside a search path.",
-                paths: model.ignorePaths,
-                saving: model.pathsSaving,
-                fieldIdentifier: "automation.ignorePathField",
-                addIdentifier: "automation.addIgnorePath",
-                removePrefix: "automation.removeIgnorePath",
-                onAdd: { path in Task { await model.addIgnorePath(path) } },
-                onRemove: { path in Task { await model.removeIgnorePath(path) } }
-            )
-            if let error = state.agentError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("automation.agentError")
-            }
-            if let error = model.loginItemError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("automation.loginItemError")
-            }
-            if let error = model.pathsError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("automation.pathsError")
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("automation.pane")
         .task {
             await model.loadIfNeeded()
