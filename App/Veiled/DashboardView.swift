@@ -31,9 +31,6 @@ struct DashboardView: View {
                 DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
             DashboardContentHeader(pane: pane)
-            if !state.overview.configValid {
-                ConfigurationWarning()
-            }
             paneContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -44,7 +41,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var paneContent: some View {
         switch pane {
-        case .overview: OverviewView()
+        case .overview: OverviewView(onManageExclusions: { pane = .exclusions })
         case .exclusions: ExclusionsPane()
         case .rules: RulesPane()
         case .automation: AutomationPane()
@@ -83,36 +80,5 @@ private struct DashboardContentHeader: View {
             }
         }
         .frame(height: 52)
-    }
-}
-
-/// The invalid configuration state: the dashboard cannot start a scan until the
-/// configuration is fixed, and the details name the problem.
-private struct ConfigurationWarning: View {
-    @Environment(AppState.self) private var state
-    @State private var showsDetails = false
-
-    var body: some View {
-        StateCard(
-            eyebrow: "Configuration",
-            headline: "Configuration is invalid",
-            detail: "Fix the configuration before running a scan.",
-            tone: .failure,
-            identifier: "config.invalid"
-        ) {
-            Button(showsDetails ? "Hide Details" : "View Details") {
-                showsDetails.toggle()
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("config.invalid.details")
-            if showsDetails, let error = state.overview.configError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .lineLimit(3)
-                    .truncationMode(.middle)
-                    .accessibilityIdentifier("config.invalid.error")
-            }
-        }
     }
 }

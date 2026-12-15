@@ -40,8 +40,8 @@ final class AutomationPaneUITests: XCTestCase {
 
         toggle.click()
         dashboard.buttons["sidebar.item.overview"].click()
-        let gone = NSPredicate(format: "exists == 0")
-        expectation(for: gone, evaluatedWith: nextRun)
+        let off = NSPredicate(format: "label == 'Next scan Off' OR value == 'Next scan Off'")
+        expectation(for: off, evaluatedWith: nextRun)
         waitForExpectations(timeout: 5, handler: nil)
 
         dashboard.buttons["sidebar.item.automation"].click()

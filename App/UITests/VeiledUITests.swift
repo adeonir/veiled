@@ -131,14 +131,14 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForExistence(timeout: 5))
     }
 
-    // When automation is inactive, no next run time is shown.
-    func testAutomationInactiveShowsNoNextRun() throws {
+    // When automation is inactive, the next scan reads Off.
+    func testAutomationInactiveShowsTheNextScanOff() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        XCTAssertFalse(dashboard.descendants(matching: .any)["status.nextScan"].exists)
+        XCTAssertEqual(dashboard.staticTexts["status.nextScan"].text, "Next scan Off")
     }
 
     // Creating a rule validates the name inline: required, no slash, not a
@@ -417,35 +417,39 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         XCTAssertTrue(dashboard.staticTexts["node_modules"].waitForExistence(timeout: 5), "the managed exclusion")
         XCTAssertTrue(dashboard.staticTexts["2 KB"].exists, "the saved space per folder")
-        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.daemon"].exists, "the daemon state row")
-        XCTAssertTrue(dashboard.staticTexts["Inactive"].exists, "the daemon state")
-        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the config validity row")
+        XCTAssertEqual(dashboard.staticTexts["overview.outOfBackup.caption"].text, "1 folder excluded")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.daemon"].exists, "the daily scan card")
+        XCTAssertTrue(dashboard.staticTexts["Inactive"].exists, "the daily scan pill")
+        XCTAssertEqual(dashboard.staticTexts["status.nextScan"].text, "Next scan Off")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the configuration card")
         XCTAssertTrue(dashboard.staticTexts["Valid"].exists, "the config validity")
         let version = dashboard.staticTexts
-            .matching(NSPredicate(format: "label MATCHES %@ OR value MATCHES %@", #"^\d+(\.\d+)*$"#, #"^\d+(\.\d+)*$"#)).firstMatch
+            .matching(NSPredicate(format: "label MATCHES %@ OR value MATCHES %@", #"^Veiled \d+(\.\d+)*$"#, #"^Veiled \d+(\.\d+)*$"#)).firstMatch
         XCTAssertTrue(version.waitForExistence(timeout: 5), "the installed version")
+        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.progressBar"].exists, "the segmented progress bar")
+        for header in ["Folder", "Path", "Space saved"] {
+            XCTAssertTrue(dashboard.staticTexts[header].exists, "the \(header) column")
+        }
+        XCTAssertFalse(dashboard.staticTexts["Managed exclusions"].exists, "the old list is gone")
+        XCTAssertFalse(dashboard.staticTexts["No exclusions are managed yet."].exists)
     }
 
-    // An invalid config is reported in the Overview.
-    func testOverviewReportsAnInvalidConfig() throws {
-        let base = try Self.makeDataDirectory()
-        defer { try? FileManager.default.removeItem(at: base) }
-        try Self.seedRegistry(base, paths: [], savedBytes: 0)
-        try Self.seedConfig(base, json: #"{"search_paths": 42}"#)
-
-        let app = Self.launchApp(["VEILED_CONFIG_DIR": base.path])
+    // Manage exclusions switches to the Exclusions pane.
+    func testManageExclusionsSwitchesToTheExclusionsPane() throws {
+        let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].waitForExistence(timeout: 5))
-        XCTAssertTrue(dashboard.staticTexts["Invalid"].exists, "the invalid config")
+        dashboard.buttons["overview.manageExclusions"].click()
+        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Exclusions")
+        XCTAssertTrue(dashboard.textFields["exclusions.search"].waitForExistence(timeout: 5))
     }
 
-    // While the configuration is invalid the dashboard cannot start a scan and
-    // shows the invalid state with the guidance to fix it; a valid configuration
+    // An invalid configuration is shown inside the Configuration card with a
+    // Show in Finder action, and blocks the preview; a valid configuration
     // removes the block on the next reload.
-    func testInvalidConfigurationBlocksTheScanUntilAValidOneReloads() throws {
+    func testInvalidConfigurationShowsInTheConfigurationCardAndBlocksThePreview() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
         try Self.seedRegistry(base, paths: [], savedBytes: 0)
@@ -456,16 +460,13 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        let headline = dashboard.staticTexts["config.invalid.headline"]
-        XCTAssertTrue(headline.waitForExistence(timeout: 5), "the dashboard shows the invalid state")
-        XCTAssertEqual(headline.text, "Configuration is invalid")
-        XCTAssertEqual(dashboard.staticTexts["config.invalid.body"].text, "Fix the configuration before running a scan.")
-        XCTAssertFalse(dashboard.buttons["overview.previewScan"].isEnabled, "an invalid configuration blocks the scan")
-
-        dashboard.buttons["config.invalid.details"].click()
-        let error = dashboard.staticTexts["config.invalid.error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 2), "the details name the problem")
+        XCTAssertTrue(dashboard.staticTexts["Invalid"].waitForExistence(timeout: 5), "the invalid pill")
+        let error = dashboard.staticTexts["overview.config.error"]
+        XCTAssertTrue(error.exists, "the configuration error")
         XCTAssertTrue(error.text.contains("search_paths"))
+        XCTAssertTrue(dashboard.buttons["overview.config.showInFinder"].exists, "the Show in Finder action")
+        XCTAssertFalse(dashboard.buttons["overview.previewScan"].isEnabled, "an invalid configuration blocks the scan")
+        XCTAssertFalse(dashboard.descendants(matching: .any)["config.invalid"].exists, "no separate warning card")
 
         try Self.seedConfig(base, json: "{}")
         let preview = dashboard.buttons["overview.previewScan"]
@@ -474,7 +475,7 @@ final class VeiledUITests: XCTestCase {
             XCTWaiter().wait(for: [unblocked], timeout: 5), .completed,
             "a valid configuration removes the block on the next reload"
         )
-        XCTAssertFalse(dashboard.descendants(matching: .any)["config.invalid"].exists)
+        XCTAssertFalse(dashboard.staticTexts["overview.config.error"].exists)
     }
 
     // Opening the dashboard reloads the data: a folder registered while it was
