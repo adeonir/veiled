@@ -10,6 +10,9 @@ import VeiledCore
 @Observable
 final class AppState {
     private(set) var scanSummary: ScanSummaryState = .noScan
+    /// The summary of a manual scan this process applied without errors, which the
+    /// Overview header reports as "Just now".
+    private(set) var justApplied: ScanSummary?
     private(set) var automation = AutomationState(isActive: false, nextRun: nil)
     private(set) var impact = ImpactState()
     /// The failure of the last daily-scan toggle, shown by the automation pane.
@@ -127,6 +130,7 @@ final class AppState {
     /// already holds it.
     func record(_ summary: ScanSummary) {
         scanSummary = .summary(summary)
+        justApplied = summary.error == nil ? summary : nil
     }
 
     /// The app's own disk access, probed through the shared check. `VEILED_DISK_ACCESS`

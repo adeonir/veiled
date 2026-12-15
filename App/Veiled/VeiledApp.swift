@@ -19,12 +19,6 @@ struct VeiledApp: App {
         }
 
         DashboardWindow(state: state)
-
-        Window("Scan Preview", id: "preview") {
-            PreviewView()
-                .environment(state)
-        }
-        .defaultLaunchBehavior(.suppressed)
     }
 }
 

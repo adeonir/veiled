@@ -8,29 +8,48 @@ public enum Reconfirmation {
         public var returned: [String] = []
         /// Paths whose attribute was rewritten.
         public var reapplied: [String] = []
-        /// One message per attribute change that failed; the entry stays registered.
-        public var failures: [String] = []
+        /// One entry per attribute change that failed; the entry stays registered.
+        public var failures: [Failure] = []
+    }
+
+    /// A change that failed: the folder and the reason, with the one-line message the CLI prints.
+    public struct Failure: Equatable, Sendable {
+        public var path: String
+        public var reason: String
+
+        public init(path: String, reason: String) {
+            self.path = path
+            self.reason = reason
+        }
+
+        public var message: String { "\(path): \(reason)" }
     }
 
     /// Returns unconfirmed entries to the backup, then re-applies the attribute to registered folders
-    /// that lost it. `home` is the folder whose `.gitignore` is not applied.
-    public static func run(registry: inout Registry, config: Config, home: String = NSHomeDirectory()) -> Outcome {
+    /// that lost it. `home` is the folder whose `.gitignore` is not applied; a path in `skipping` is
+    /// left as it is, and `progress` is called once per change processed.
+    public static func run(
+        registry: inout Registry, config: Config, home: String = NSHomeDirectory(),
+        skipping: Set<String> = [], progress: (() -> Void)? = nil
+    ) -> Outcome {
         var outcome = Outcome()
-        for path in unconfirmed(registry.paths, config: config, home: home) {
+        for path in unconfirmed(registry.paths, config: config, home: home) where !skipping.contains(path) {
+            defer { progress?() }
             do {
                 try TimeMachine.remove(path)
                 registry.paths.removeAll { $0 == path }
                 outcome.returned.append(path)
             } catch {
-                outcome.failures.append("\(path): \(error.localizedDescription)")
+                outcome.failures.append(Failure(path: path, reason: error.localizedDescription))
             }
         }
-        let lost = lostExclusions(registry.paths)
+        let lost = lostExclusions(registry.paths).filter { !skipping.contains($0) }
         for (path, result) in zip(lost, TimeMachine.add(lost)) {
             switch result {
             case .success: outcome.reapplied.append(path)
-            case .failure(let error): outcome.failures.append("\(path): \(error.localizedDescription)")
+            case .failure(let error): outcome.failures.append(Failure(path: path, reason: error.localizedDescription))
             }
+            progress?()
         }
         return outcome
     }

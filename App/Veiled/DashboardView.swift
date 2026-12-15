@@ -6,6 +6,7 @@ struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
     @State private var exclusions = ExclusionsModel()
+    @State private var scanning = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -31,12 +32,15 @@ struct DashboardView: View {
             if state.diskAccess == .missing {
                 DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
-            DashboardContentHeader(pane: pane, exclusions: exclusions)
+            DashboardContentHeader(pane: pane, exclusions: exclusions, onPreviewScan: { scanning = true })
             paneContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(24)
         .frame(width: 734, height: 570, alignment: .topLeading)
+        .sheet(isPresented: $scanning) {
+            ScanSheet(onClose: { scanning = false })
+        }
     }
 
     @ViewBuilder
@@ -57,8 +61,8 @@ struct DashboardView: View {
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
     let exclusions: ExclusionsModel
+    let onPreviewScan: () -> Void
     @Environment(AppState.self) private var state
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -66,16 +70,14 @@ private struct DashboardContentHeader: View {
                 Text(pane.title)
                     .font(.system(size: 26, weight: .bold))
                     .accessibilityIdentifier("dashboard.title")
-                Text(pane.subtitle)
+                Text(subtitle)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("dashboard.subtitle")
             }
             Spacer()
             if pane == .overview {
-                Button("Preview Scan") {
-                    openWindow(id: "preview")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
+                Button("Preview Scan", action: onPreviewScan)
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
@@ -93,5 +95,15 @@ private struct DashboardContentHeader: View {
             }
         }
         .frame(height: 52)
+    }
+
+    /// The pane's subtitle; the Overview reports the scan that was just applied
+    /// until the next one starts.
+    private var subtitle: String {
+        if pane == .overview, let summary = state.justApplied {
+            let count = summary.applied + summary.returned
+            return "Last scan applied \(count) \(count == 1 ? "change" : "changes") · Just now"
+        }
+        return pane.subtitle
     }
 }

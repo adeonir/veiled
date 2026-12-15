@@ -117,7 +117,7 @@ final class VeiledUITests: XCTestCase {
     }
 
     // When automation is active, the Overview shows the next run time; the
-    // preview action opens the preview window.
+    // preview action opens the scan sheet.
     func testAutomationActiveShowsTheNextRunAndPreviewOpensTheFlow() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "on"])
         defer { app.terminate() }
