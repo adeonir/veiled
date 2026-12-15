@@ -34,7 +34,23 @@ struct ExclusionsPane: View {
 
             measurement
 
-            list
+            if model.failure != nil {
+                StateCard(
+                    tone: .failure,
+                    eyebrow: "Exclusions",
+                    title: "Could not update folder",
+                    message: "The exclusion was not changed. Check access and try again.",
+                    actionTitle: "Try Again",
+                    actionIdentifier: "exclusions.retry"
+                ) {
+                    Task { await model.retryFailure() }
+                }
+                .accessibilityIdentifier("exclusions.failure")
+            }
+
+            if model.failure == nil || !model.entries.isEmpty {
+                content
+            }
         }
         .task {
             await model.load()
@@ -94,6 +110,39 @@ struct ExclusionsPane: View {
         }
     }
 
+    /// The list, or the state that explains why there is none: no folder
+    /// excluded yet, or no folder matching the search.
+    @ViewBuilder
+    private var content: some View {
+        if model.entries.isEmpty {
+            StateCard(
+                tone: .empty,
+                eyebrow: "Exclusions",
+                title: "No folders excluded",
+                message: "Folders found by a scan or added manually appear here.",
+                actionTitle: "Add Folder",
+                actionIdentifier: "exclusions.addFolder"
+            ) {
+                presentDialog()
+            }
+            .accessibilityIdentifier("exclusions.empty")
+        } else if model.filtered.isEmpty {
+            StateCard(
+                tone: .empty,
+                eyebrow: "Search",
+                title: "No matching folders",
+                message: "No exclusions match “\(model.query.trimmingCharacters(in: .whitespaces))”.",
+                actionTitle: "Clear Search",
+                actionIdentifier: "exclusions.clearSearch"
+            ) {
+                model.query = ""
+            }
+            .accessibilityIdentifier("exclusions.noMatch")
+        } else {
+            list
+        }
+    }
+
     private var list: some View {
         List {
             ForEach(model.filtered) { entry in
@@ -119,14 +168,6 @@ struct ExclusionsPane: View {
             }
         }
         .listStyle(.bordered)
-        .overlay {
-            if model.filtered.isEmpty {
-                Text(model.entries.isEmpty ? "No exclusions" : "No matches")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("exclusions.empty")
-            }
-        }
     }
 
     private func presentDialog() {

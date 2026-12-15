@@ -47,6 +47,8 @@ struct RuleDraft: Equatable {
 final class RulesModel {
     private(set) var rules: [Rule] = []
     private(set) var loadError: String?
+    /// The last save failed: the draft is kept and the pane reports the failure.
+    private(set) var saveFailed = false
     private(set) var isDraftShown = false
     var draft = RuleDraft()
 
@@ -69,6 +71,7 @@ final class RulesModel {
     /// Opens the form for a new rule.
     func beginCreation() {
         draft = RuleDraft()
+        saveFailed = false
         isDraftShown = true
     }
 
@@ -77,16 +80,19 @@ final class RulesModel {
         guard rules.indices.contains(index) else { return }
         let rule = rules[index]
         draft = RuleDraft(name: rule.name, siblings: rule.siblings.joined(separator: ", "), editingIndex: index)
+        saveFailed = false
         isDraftShown = true
     }
 
     func discardDraft() {
         isDraftShown = false
+        saveFailed = false
         draft = RuleDraft()
     }
 
     /// Saves the draft when it is valid, replacing the rule it edits or adding
-    /// a new one. An invalid rule cannot be saved.
+    /// a new one. An invalid rule cannot be saved. A failed save keeps the draft
+    /// and the rules as they were, so Try Again repeats the same save.
     func saveDraft() {
         guard isDraftShown, draft.isValid else { return }
         let rule = draft.rule
@@ -99,10 +105,11 @@ final class RulesModel {
                     config.rules.append(rule)
                 }
             }
+            saveFailed = false
             load()
             discardDraft()
         } catch {
-            loadError = error.localizedDescription
+            saveFailed = true
         }
     }
 }

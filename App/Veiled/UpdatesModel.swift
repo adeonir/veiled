@@ -18,6 +18,9 @@ enum UpdateCheckState: Equatable {
 @Observable
 final class UpdatesModel {
     private(set) var check = UpdateCheckState.initial
+    /// The last check failed: the pane reports it and offers retrying, while
+    /// the check button stays in its initial state so it can run again.
+    private(set) var checkFailed = false
     private(set) var pathLinkActive: Bool
     private(set) var pathLinkError: String?
 
@@ -40,10 +43,16 @@ final class UpdatesModel {
 
     /// Runs the update check off the main thread and moves the button through its
     /// states: initial, checking, then up-to-date or the available version. A
-    /// failed check returns to the initial state so it can run again.
+    /// failed check returns the button to the initial state and reports the failure.
     func checkForUpdates() async {
+        checkFailed = false
         check = .checking
-        check = await Self.check(environment: environment, current: installedVersion)
+        if let result = await Self.check(environment: environment, current: installedVersion) {
+            check = result
+        } else {
+            check = .initial
+            checkFailed = true
+        }
     }
 
     /// Activates or deactivates the `veiled` command link in PATH that the app
@@ -64,15 +73,18 @@ final class UpdatesModel {
     }
 
     /// The update check: the `VEILED_UPDATE` environment pins the result for UI
-    /// tests (`upToDate`, `checking`, or a version); without it the ReleaseChecker
-    /// queries GitHub Releases off the main thread.
-    static func check(environment: [String: String], current: String) async -> UpdateCheckState {
+    /// tests (`upToDate`, `checking`, `failure`, or a version); without it the
+    /// ReleaseChecker queries GitHub Releases off the main thread. `nil` means the
+    /// check failed.
+    static func check(environment: [String: String], current: String) async -> UpdateCheckState? {
         switch environment["VEILED_UPDATE"] {
         case "upToDate":
             return .upToDate
         case "checking":
             try? await Task.sleep(for: .seconds(60))
             return .upToDate
+        case "failure":
+            return nil
         case let version? where !version.isEmpty:
             return .available(version)
         default:
@@ -84,7 +96,7 @@ final class UpdatesModel {
             }.value
             return latest.map(UpdateCheckState.available) ?? .upToDate
         } catch {
-            return .initial
+            return nil
         }
     }
 

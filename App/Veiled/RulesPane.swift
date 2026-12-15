@@ -20,15 +20,36 @@ struct RulesPane: View {
                 .accessibilityIdentifier("rules.new")
             }
 
+            if model.saveFailed {
+                StateCard(
+                    tone: .failure,
+                    eyebrow: "Rules",
+                    title: "Could not save rule",
+                    message: "Your changes were not saved. Try again.",
+                    actionTitle: "Try Again",
+                    actionIdentifier: "rules.retry"
+                ) {
+                    model.saveDraft()
+                }
+                .accessibilityIdentifier("rules.saveFailure")
+            }
+
             if let error = model.loadError {
                 Text(error)
                     .font(.system(size: 11))
                     .foregroundStyle(.red)
             } else if model.rules.isEmpty, !model.isDraftShown {
-                Text("No custom rules")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("rules.empty")
+                StateCard(
+                    tone: .empty,
+                    eyebrow: "Rules",
+                    title: "No custom rules",
+                    message: "Create a rule to find folders by name.",
+                    actionTitle: "New Rule",
+                    actionIdentifier: "rules.create"
+                ) {
+                    model.beginCreation()
+                }
+                .accessibilityIdentifier("rules.empty")
             } else {
                 ForEach(model.rules.indices, id: \.self) { index in
                     RuleRow(rule: model.rules[index], index: index) {

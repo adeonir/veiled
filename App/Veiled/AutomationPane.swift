@@ -9,6 +9,19 @@ struct AutomationPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             dailyScanCard
+            if !state.automation.isActive {
+                StateCard(
+                    tone: .empty,
+                    eyebrow: "Automation",
+                    title: "Daily scan is off",
+                    message: "Turn it on to scan automatically every day.",
+                    actionTitle: "Turn On",
+                    actionIdentifier: "automation.turnOn"
+                ) {
+                    Task { await state.setAutomation(true) }
+                }
+                .accessibilityIdentifier("automation.dailyScanOff")
+            }
             loginItemCard
             PathsCard(
                 title: "Search Paths",

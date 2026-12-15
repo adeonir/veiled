@@ -26,6 +26,20 @@ struct UpdatesSection: View {
                 checkButton
             }
 
+            if model.checkFailed {
+                StateCard(
+                    tone: .failure,
+                    eyebrow: "Updates",
+                    title: "Could not check for updates",
+                    message: "Check your connection and try again.",
+                    actionTitle: "Try Again",
+                    actionIdentifier: "updates.retry"
+                ) {
+                    Task { await model.checkForUpdates() }
+                }
+                .accessibilityIdentifier("updates.checkFailure")
+            }
+
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Command-line tool")

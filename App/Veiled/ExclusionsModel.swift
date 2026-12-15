@@ -2,6 +2,13 @@ import Foundation
 import Observation
 import VeiledCore
 
+/// The exclusion change whose failure the pane reports, kept so Try Again
+/// repeats the same change.
+enum ExclusionFailure: Equatable {
+    case add(String)
+    case remove(String)
+}
+
 /// One managed exclusion: the folder's path with the name shown in the list.
 struct ExclusionEntry: Identifiable, Equatable {
     let path: String
@@ -23,6 +30,8 @@ final class ExclusionsModel {
     private(set) var savedBytes: UInt64?
     private(set) var measuredAt: Date?
     private(set) var alertText: String?
+    /// The failed add or remove the pane reports, cleared by a successful change.
+    private(set) var failure: ExclusionFailure?
     var query = ""
     private let store: CoreStore
 
@@ -60,21 +69,23 @@ final class ExclusionsModel {
             alertText = "\(canonical): not a directory"
             return
         }
-        let failure = await Task.detached(priority: .utility) { [store] in
+        let wasExcluded = TimeMachine.isExcluded(canonical)
+        let failed = await Task.detached(priority: .utility) { [store] in
             do {
                 try store.updateExclusions { config, registry in
                     try TimeMachine.add(canonical)
                     if !config.extraExclusions.contains(canonical) { config.extraExclusions.append(canonical) }
                     if !registry.paths.contains(canonical) { registry.paths.append(canonical) }
                 }
-                return nil as String?
+                return false
             } catch {
-                return "\(canonical): \(error.localizedDescription)"
+                if !wasExcluded, TimeMachine.isExcluded(canonical) {
+                    try? TimeMachine.remove(canonical)
+                }
+                return true
             }
         }.value
-        if let failure {
-            alertText = failure
-        }
+        failure = failed ? .add(canonical) : nil
         await load()
     }
 
@@ -90,7 +101,8 @@ final class ExclusionsModel {
     /// failed removal warns while the path still unregisters, the way the CLI's
     /// remove does.
     func remove(_ path: String) async {
-        let failure = await Task.detached(priority: .utility) { [store] in
+        let wasExcluded = TimeMachine.isExcluded(path)
+        let (warning, failed) = await Task.detached(priority: .utility) { [store] in
             do {
                 var warning: String?
                 try store.updateExclusions { config, registry in
@@ -110,15 +122,26 @@ final class ExclusionsModel {
                         registry.savedBytes = saved - min(saved, size)
                     }
                 }
-                return warning
+                return (warning, false)
             } catch {
-                return "\(path): \(error.localizedDescription)"
+                if wasExcluded, !TimeMachine.isExcluded(path) {
+                    try? TimeMachine.add(path)
+                }
+                return (nil, true)
             }
         }.value
-        if let failure {
-            alertText = failure
-        }
+        alertText = warning
+        failure = failed ? .remove(path) : nil
         await load()
+    }
+
+    /// Repeats the failed add or remove the pane reports.
+    func retryFailure() async {
+        switch failure {
+        case .add(let path): await add(path)
+        case .remove(let path): await remove(path)
+        case nil: break
+        }
     }
 
     /// Removes every exclusion: clears each attribute and empties the registry.
