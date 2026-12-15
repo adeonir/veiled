@@ -6,12 +6,6 @@ import VeiledCore
 struct ImpactView: View {
     @Environment(AppState.self) private var state
 
-    /// The meter color of a segment: the palette in order, gray for the grouped
-    /// folders.
-    private func color(at index: Int, for segment: ImpactSegment) -> Color {
-        segment.isOther ? Palette.meterOther : Palette.meter[min(index, Palette.meter.count - 1)]
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -29,12 +23,12 @@ struct ImpactView: View {
                 .foregroundStyle(.secondary)
 
             if let segments = state.impact.segments, !segments.isEmpty {
-                bar(segments)
+                ImpactBar(segments: segments, identifier: "impact.bar")
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     HStack {
                         HStack(spacing: 8) {
                             Circle()
-                                .fill(color(at: index, for: segment))
+                                .fill(ImpactBar.color(at: index, for: segment))
                                 .frame(width: 8, height: 8)
                             Text(segment.name)
                                 .font(.system(size: 11, weight: .medium))
@@ -49,8 +43,22 @@ struct ImpactView: View {
         }
         .accessibilityIdentifier("impact.section")
     }
+}
 
-    private func bar(_ segments: [ImpactSegment]) -> some View {
+/// The segmented bar of the backup impact: one rounded segment per folder group,
+/// sized by its bytes, in the meter palette. The popover and the Overview draw
+/// the same data through it.
+struct ImpactBar: View {
+    let segments: [ImpactSegment]
+    let identifier: String
+
+    /// The meter color of a segment: the palette in order, gray for the grouped
+    /// folders.
+    static func color(at index: Int, for segment: ImpactSegment) -> Color {
+        segment.isOther ? Palette.meterOther : Palette.meter[min(index, Palette.meter.count - 1)]
+    }
+
+    var body: some View {
         let total = segments.reduce(0) {
             $0.addingReportingOverflow($1.bytes).overflow ? UInt64.max : $0 + $1.bytes
         }
@@ -59,12 +67,12 @@ struct ImpactView: View {
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     let fraction = total == 0 ? 0 : Double(segment.bytes) / Double(total)
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(color(at: index, for: segment))
+                        .fill(Self.color(at: index, for: segment))
                         .frame(width: max(geometry.size.width * fraction - 2, 4))
                 }
             }
         }
         .frame(height: 8)
-        .accessibilityIdentifier("impact.bar")
+        .accessibilityIdentifier(identifier)
     }
 }

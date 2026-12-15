@@ -1,0 +1,122 @@
+import Foundation
+import Testing
+@testable import VeiledCore
+
+private struct Fixture {
+    let root: URL
+    let scan: String
+    let store: CoreStore
+
+    init() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let data = root.appendingPathComponent("data")
+        let scanURL = root.appendingPathComponent("scan")
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: scanURL, withIntermediateDirectories: true)
+        scan = scanURL.resolvingSymlinksInPath().path
+        store = CoreStore(directory: data, home: root.path)
+        try Data("search_paths = [\"\(scan)\"]\n".utf8).write(to: data.appendingPathComponent("config.toml"))
+    }
+
+    func folder(_ name: String) throws -> String {
+        let path = "\(scan)/\(name)"
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        return path
+    }
+
+    func register(_ paths: [String]) throws {
+        try store.updateRegistry { $0.paths = paths }
+    }
+
+    func registered() throws -> [String] {
+        try store.loadRegistry().paths
+    }
+}
+
+/// The scan with a selection: skipped changes keep their attribute, registry
+/// entry, and config untouched, and the progress counts the changes processed.
+@Suite struct ScanRunnerTests {
+    /// The three kinds of change: a new exclusion, a lost attribute, and an
+    /// unconfirmed entry that would return to the backup.
+    private func seeded() throws -> (Fixture, new: String, lost: String, returning: String) {
+        let fixture = try Fixture()
+        let new = try fixture.folder(".venv")
+        let lost = try fixture.folder("lost")
+        let returning = try fixture.folder("tmp")
+        try TimeMachine.add(returning)
+        try fixture.register([lost, returning])
+        return (fixture, new, lost, returning)
+    }
+
+    @Test func applyingWithoutASkipChangesEverything() throws {
+        let (fixture, new, lost, returning) = try seeded()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(applied.excluded == [new])
+        #expect(applied.reapplied == [lost])
+        #expect(applied.returned == [returning])
+        #expect(TimeMachine.isExcluded(new))
+        #expect(TimeMachine.isExcluded(lost))
+        #expect(!TimeMachine.isExcluded(returning))
+    }
+
+    @Test func skippedChangesLeaveAttributeRegistryAndConfigUntouched() throws {
+        let (fixture, new, lost, returning) = try seeded()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let config = try fixture.store.loadConfig()
+
+        let applied = try ScanRunner.apply(store: fixture.store, skipping: [new, lost, returning])
+
+        #expect(applied.excluded.isEmpty)
+        #expect(applied.reapplied.isEmpty)
+        #expect(applied.returned.isEmpty)
+        #expect(!TimeMachine.isExcluded(new))
+        #expect(!TimeMachine.isExcluded(lost))
+        #expect(TimeMachine.isExcluded(returning))
+        #expect(try fixture.registered() == [lost, returning])
+        #expect(try fixture.store.loadConfig() == config)
+    }
+
+    @Test func skippingOneChangeStillAppliesTheOthers() throws {
+        let (fixture, new, lost, returning) = try seeded()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        let applied = try ScanRunner.apply(store: fixture.store, skipping: [lost])
+
+        #expect(applied.excluded == [new])
+        #expect(applied.reapplied.isEmpty)
+        #expect(applied.returned == [returning])
+        #expect(TimeMachine.isExcluded(new))
+        #expect(!TimeMachine.isExcluded(lost))
+        #expect(try fixture.registered() == [lost, new])
+    }
+
+    @Test func progressCountsEveryProcessedChange() throws {
+        let (fixture, _, _, _) = try seeded()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        var counts: [Int] = []
+
+        _ = try ScanRunner.apply(store: fixture.store, progress: { counts.append($0) })
+
+        #expect(counts == [1, 2, 3])
+    }
+
+    @Test func aFailedChangeIsReportedWithItsFolderAndReason() throws {
+        let fixture = try Fixture()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(fixture.scan)/locked")
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+        let locked = try fixture.folder("locked")
+        try fixture.register([locked])
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked)
+
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(applied.failures.map(\.path) == [locked])
+        #expect(applied.failures.first?.reason.isEmpty == false)
+        #expect(applied.reapplied.isEmpty)
+    }
+}

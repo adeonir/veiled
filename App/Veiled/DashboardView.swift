@@ -6,6 +6,8 @@ struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
     @State private var rulesModel = RulesModel()
+    @State private var exclusions = ExclusionsModel()
+    @State private var scanning = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -31,22 +33,27 @@ struct DashboardView: View {
             if state.diskAccess == .missing {
                 DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
             }
-            DashboardContentHeader(pane: pane, rulesModel: rulesModel)
-            if !state.overview.configValid {
-                ConfigurationWarning()
-            }
+            DashboardContentHeader(
+                pane: pane,
+                rulesModel: rulesModel,
+                exclusions: exclusions,
+                onPreviewScan: { scanning = true }
+            )
             paneContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(24)
         .frame(width: 734, height: 570, alignment: .topLeading)
+        .sheet(isPresented: $scanning) {
+            ScanSheet(onClose: { scanning = false })
+        }
     }
 
     @ViewBuilder
     private var paneContent: some View {
         switch pane {
-        case .overview: OverviewView()
-        case .exclusions: ExclusionsPane()
+        case .overview: OverviewView(onManageExclusions: { pane = .exclusions })
+        case .exclusions: ExclusionsPane(model: exclusions)
         case .rules: RulesPane(model: rulesModel)
         case .automation: AutomationPane()
         case .updates: UpdatesSection()
@@ -54,14 +61,15 @@ struct DashboardView: View {
     }
 }
 
-/// The content area's header: the pane's title and subtitle, and the Overview's
-/// primary action on the trailing edge: Preview Scan on the Overview, New Rule on Rules. An invalid configuration blocks
-/// that action.
+/// The content area's header: the pane's title and subtitle, and the pane's
+/// primary action on the trailing edge: Preview Scan on the Overview, Add Folder on
+/// Exclusions, New Rule on Rules. An invalid configuration blocks the Overview's action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
     let rulesModel: RulesModel
+    let exclusions: ExclusionsModel
+    let onPreviewScan: () -> Void
     @Environment(AppState.self) private var state
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -69,19 +77,28 @@ private struct DashboardContentHeader: View {
                 Text(pane.title)
                     .font(.system(size: 26, weight: .bold))
                     .accessibilityIdentifier("dashboard.title")
-                Text(pane.subtitle)
+                Text(subtitle)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("dashboard.subtitle")
             }
             Spacer()
             if pane == .overview {
-                Button("Preview Scan") {
-                    openWindow(id: "preview")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
+                Button("Preview Scan", action: onPreviewScan)
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
+            }
+            if pane == .exclusions {
+                Button {
+                    FolderDialog.present { path in
+                        Task { await exclusions.add(path) }
+                    }
+                } label: {
+                    Label("Add Folder", systemImage: "plus")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("exclusions.add")
             }
             if pane == .rules {
                 Button("New Rule") {
@@ -94,35 +111,14 @@ private struct DashboardContentHeader: View {
         }
         .frame(height: 52)
     }
-}
 
-/// The invalid configuration state: the dashboard cannot start a scan until the
-/// configuration is fixed, and the details name the problem.
-private struct ConfigurationWarning: View {
-    @Environment(AppState.self) private var state
-    @State private var showsDetails = false
-
-    var body: some View {
-        StateCard(
-            eyebrow: "Configuration",
-            headline: "Configuration is invalid",
-            detail: "Fix the configuration before running a scan.",
-            tone: .failure,
-            identifier: "config.invalid"
-        ) {
-            Button(showsDetails ? "Hide Details" : "View Details") {
-                showsDetails.toggle()
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("config.invalid.details")
-            if showsDetails, let error = state.overview.configError {
-                Text(error)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .lineLimit(3)
-                    .truncationMode(.middle)
-                    .accessibilityIdentifier("config.invalid.error")
-            }
+    /// The pane's subtitle; the Overview reports the scan that was just applied
+    /// until the next one starts.
+    private var subtitle: String {
+        if pane == .overview, let summary = state.justApplied {
+            let count = summary.applied + summary.returned
+            return "Last scan applied \(count) \(count == 1 ? "change" : "changes") · Just now"
         }
+        return pane.subtitle
     }
 }

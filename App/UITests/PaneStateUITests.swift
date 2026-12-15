@@ -29,14 +29,15 @@ final class PaneStateUITests: XCTestCase {
             "the empty exclusions state should name what is missing"
         )
         XCTAssertTrue(
-            dashboard.staticTexts["Folders found by a scan or added manually appear here."].exists,
+            dashboard.staticTexts["Add a folder with + or drag one from Finder."].exists,
             "the empty exclusions state should say where folders come from"
         )
-        XCTAssertTrue(dashboard.buttons["Add Folder"].exists, "the empty exclusions state should offer adding a folder")
+        XCTAssertTrue(dashboard.buttons["exclusions.plus"].exists, "the footer should offer adding a folder")
+        XCTAssertTrue(dashboard.staticTexts["Drag a folder from Finder here"].exists, "the drop area should say what it takes")
     }
 
-    // A search without a match shows the empty search state naming the term, and
-    // its action clears the search.
+    // A search without a match shows the empty search state naming the term, with
+    // the filtered count, and clearing the search lists the exclusions again.
     func testSearchWithoutAMatchShowsTheNoMatchingFoldersState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -55,22 +56,22 @@ final class PaneStateUITests: XCTestCase {
         Self.type("archive", into: search)
 
         XCTAssertTrue(
-            dashboard.staticTexts["No matching folders"].waitForExistence(timeout: 5),
-            "a search without a match should say so"
+            dashboard.staticTexts["No Results for archive"].waitForExistence(timeout: 5),
+            "a search without a match should name the term"
         )
         XCTAssertTrue(
-            dashboard.staticTexts["No exclusions match “archive”."].exists,
-            "the empty search state should name the term"
+            dashboard.staticTexts["Check the spelling or try a new search."].exists,
+            "the empty search state should suggest what to do"
         )
+        XCTAssertTrue(dashboard.staticTexts["0 of 1 folders"].exists, "the footer should count the matches out of all")
 
-        let clear = dashboard.buttons["Clear Search"]
-        XCTAssertTrue(clear.exists, "the empty search state should offer clearing the search")
-        clear.click()
+        search.typeKey("a", modifierFlags: .command)
+        search.typeKey(.delete, modifierFlags: [])
         XCTAssertTrue(
             dashboard.staticTexts["alpha-project"].waitForExistence(timeout: 5),
             "clearing the search should list the exclusions again"
         )
-        XCTAssertFalse(dashboard.staticTexts["No matching folders"].exists, "the state should go once the search is cleared")
+        XCTAssertFalse(dashboard.staticTexts["No Results for archive"].exists, "the state should go once the search is cleared")
     }
 
     // Without custom rules, the Rules pane shows the empty state with the action
@@ -154,14 +155,15 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(Self.chooseInOpenPanel(app, name: "locked-project"), "the dialog should let the test pick the folder")
 
         XCTAssertTrue(
-            dashboard.staticTexts["Could not update folder"].waitForExistence(timeout: 10),
+            dashboard.staticTexts["Could not update locked-project"].waitForExistence(timeout: 10),
             "an exclusion that cannot be updated should show the error state"
         )
         XCTAssertTrue(
-            dashboard.staticTexts["The exclusion was not changed. Check access and try again."].exists,
+            dashboard.staticTexts["The exclusion was not changed. Check that Veiled has Full Disk Access and try again."].exists,
             "the error state should say the exclusion was not changed"
         )
         XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
+        XCTAssertTrue(dashboard.buttons["Cancel"].exists, "the error state should offer dismissing it")
 
         XCTAssertFalse(dashboard.staticTexts["locked-project"].exists, "the refused folder should not join the list")
         XCTAssertEqual(try fixture.readRegistryPaths(), [], "the refused folder should not join the registry")
@@ -200,6 +202,7 @@ final class PaneStateUITests: XCTestCase {
             "the error state should say the changes were not saved"
         )
         XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
+        XCTAssertTrue(dashboard.buttons["Cancel"].exists, "the error state should offer dismissing it")
 
         XCTAssertTrue(try fixture.readRules().isEmpty, "the saved rules should stay unchanged")
     }
@@ -231,6 +234,7 @@ final class PaneStateUITests: XCTestCase {
             "the error state should say what to do"
         )
         XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
+        XCTAssertTrue(dashboard.buttons["Cancel"].exists, "the error state should offer dismissing it")
         XCTAssertEqual(check.label, "Check for Updates", "the button should return to its initial state")
         XCTAssertTrue(check.isEnabled, "the check should be able to run again")
     }

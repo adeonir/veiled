@@ -16,6 +16,12 @@ enum Palette {
     static let successTint = dynamic(light: 0xDDF1E7, dark: 0x203B33)
     static let onSuccessTint = dynamic(light: 0x246E53, dark: 0x68D4A3)
 
+    /// The neutral badge wash of an inactive state.
+    static let neutralTint = hex(0x6F6A80).opacity(0.16)
+    /// The error badge wash and text of an invalid state.
+    static let errorTint = Color(nsColor: .systemRed).opacity(0.16)
+    static let onErrorTint = dynamic(light: 0xB3261E, dark: 0xFF8A80)
+
     /// The translucent fill of cards and grouped surfaces: black 4% in Light, white 5% in Dark.
     static let groupFill = Color(nsColor: NSColor(name: nil) { appearance in
         isDark(appearance) ? NSColor(white: 1, alpha: 0.05) : NSColor(white: 0, alpha: 0.04)

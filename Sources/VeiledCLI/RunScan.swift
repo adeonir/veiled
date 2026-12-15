@@ -50,7 +50,7 @@ enum RunScan {
             date: .now,
             applied: applied.excluded.count + applied.reapplied.count,
             returned: applied.returned.count,
-            error: applied.failures.isEmpty ? nil : applied.failures.joined(separator: "; "))
+            error: applied.failures.isEmpty ? nil : applied.failures.map(\.message).joined(separator: "; "))
         do {
             try store.saveScanSummary(summary)
         } catch {

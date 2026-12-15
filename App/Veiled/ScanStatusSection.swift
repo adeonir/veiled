@@ -1,13 +1,8 @@
 import SwiftUI
 
-/// The scan state the popover and the Overview share: the last scan and the next
-/// scan when automation is active. The preview action sits in the Overview's
-/// content header, so this section offers none.
+/// The scan state the popover shows: the last scan and the next scan, `Off` while
+/// automation is inactive.
 struct ScanStatusSection: View {
-    /// The popover shows the Next scan row as `Off` while automation is inactive;
-    /// the Overview leaves it out.
-    var showsNextScanOff = false
-
     @Environment(AppState.self) private var state
 
     var body: some View {
@@ -54,7 +49,7 @@ struct ScanStatusSection: View {
 
             if state.automation.isActive, let nextRun = state.automation.nextRun {
                 nextScanRow(RunTimeFormat.label(for: nextRun, relativeTo: Date()))
-            } else if showsNextScanOff, !state.automation.isActive {
+            } else if !state.automation.isActive {
                 nextScanRow("Off")
             }
         }

@@ -32,7 +32,7 @@ final class AutomationPaneUITests: XCTestCase {
         XCTAssertTrue(nextRun.waitForExistence(timeout: 5), "activating the daily scan schedules the next run")
         let timeAtThree = dashboard.staticTexts
             .containing(NSPredicate(format: "label CONTAINS '3:00 AM' OR value CONTAINS '3:00 AM'")).firstMatch
-        XCTAssertTrue(timeAtThree.exists, "the scheduled run keeps the 3:00 daily time")
+        XCTAssertTrue(timeAtThree.waitForExistence(timeout: 5), "the scheduled run keeps the 3:00 daily time")
 
         dashboard.buttons["sidebar.item.automation"].click()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
@@ -40,8 +40,8 @@ final class AutomationPaneUITests: XCTestCase {
 
         toggle.click()
         dashboard.buttons["sidebar.item.overview"].click()
-        let gone = NSPredicate(format: "exists == 0")
-        expectation(for: gone, evaluatedWith: nextRun)
+        let off = NSPredicate(format: "label == 'Next scan Off' OR value == 'Next scan Off'")
+        expectation(for: off, evaluatedWith: nextRun)
         waitForExpectations(timeout: 5, handler: nil)
 
         dashboard.buttons["sidebar.item.automation"].click()

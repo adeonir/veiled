@@ -32,7 +32,7 @@ struct PopoverView: View {
                 DiskAccessWarning(explanation: "Allow access to complete the scan.")
             }
             Divider()
-            ScanStatusSection(showsNextScanOff: true)
+            ScanStatusSection()
             Divider()
             ImpactView()
             Divider()

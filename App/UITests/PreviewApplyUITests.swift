@@ -1,8 +1,9 @@
+import Darwin
 import XCTest
 
-/// The preview and apply flow observed through the interface: the three change
-/// groups with their expandable diagnosis, the confirmation that applies the
-/// scan of the moment, and the final screen with what was actually applied.
+/// The preview and apply flow observed through the interface: the sheet over the
+/// Overview with its table grouped by change, the checkboxes that narrow the
+/// selection, the apply of the scan of the moment, and the partial result.
 ///
 /// The fixture seeds a legacy config and registry in a temporary data directory
 /// passed through `VEILED_CONFIG_DIR`, so the app scans a disposable folder
@@ -13,102 +14,150 @@ final class PreviewApplyUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    // The preview shows the three groups and the detailed diagnosis expands per group.
-    func testPreviewShowsTheThreeGroupsAndExpandsTheDetails() throws {
+    // The sheet shows the title, the caption with the count, the three section
+    // rows, and the footer count of the selection.
+    func testTheSheetListsTheChangesGroupedBySection() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let app = Self.launchApp(fixture: fixture)
         defer { app.terminate() }
 
-        let preview = try Self.openPreview(in: app)
+        try Self.openPreview(in: app)
 
-        XCTAssertTrue(app.descendants(matching: .any)["preview.group.new"].exists, "the new exclusions group should show")
-        XCTAssertTrue(app.descendants(matching: .any)["preview.group.reapplied"].exists, "the re-applications group should show")
-        XCTAssertTrue(app.descendants(matching: .any)["preview.group.returned"].exists, "the returns to backup group should show")
-        XCTAssertEqual(app.staticTexts["preview.group.new.count"].text, "1")
-        XCTAssertEqual(app.staticTexts["preview.group.reapplied.count"].text, "1")
-        XCTAssertEqual(app.staticTexts["preview.group.returned.count"].text, "1")
-
-        XCTAssertFalse(app.staticTexts["preview.group.new.detail"].exists, "the diagnosis starts collapsed")
-        app.descendants(matching: .any)["preview.group.new"].click()
-        let detail = app.staticTexts["preview.group.new.detail"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 2), "expanding the group shows the diagnosis")
-        XCTAssertTrue(detail.text.contains("node_modules"))
+        XCTAssertEqual(
+            app.staticTexts["preview.caption"].text, "The scan found 3 changes. Uncheck a folder to skip it.")
+        XCTAssertEqual(app.staticTexts["preview.section.exclude"].text, "Exclude from backup")
+        XCTAssertEqual(app.staticTexts["preview.section.reapply"].text, "Reapply exclusion")
+        XCTAssertEqual(app.staticTexts["preview.section.return"].text, "Return to backup")
+        XCTAssertEqual(app.staticTexts["preview.count"].text, "3 of 3 changes selected")
+        XCTAssertEqual(app.checkBoxes.matching(NSPredicate(format: "identifier BEGINSWITH 'preview.check.'")).count, 3)
+        for name in ["node_modules", "lost", "tmp"] {
+            XCTAssertEqual(app.checkBoxes["preview.check.\(name)"].value as? Int, 1, "a change starts checked")
+        }
     }
 
-    // While the flow runs it shows the progress state: the scanning state until the
-    // scan completes into the preview, then the applying state until it applies.
+    // Unchecking a change updates the footer count, and applying leaves the
+    // unchecked change as it was.
+    func testUncheckingAChangeUpdatesTheCountAndSkipsItOnApply() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let app = Self.launchApp(fixture: fixture)
+        defer { app.terminate() }
+
+        try Self.openPreview(in: app)
+        app.checkBoxes["preview.check.node_modules"].click()
+        XCTAssertEqual(app.staticTexts["preview.count"].text, "2 of 3 changes selected")
+
+        app.buttons["preview.apply"].click()
+
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 2 changes · Just now")
+        XCTAssertEqual(app.staticTexts["status.lastScan"].text, "1 folder excluded, 1 returned to backup")
+        XCTAssertFalse(fixture.isExcluded("node_modules"), "the unchecked change stays untouched")
+        XCTAssertTrue(fixture.isExcluded("lost"))
+    }
+
+    // While the flow runs it shows the scanning state until the preview is ready,
+    // then the applying progress until the flow completes.
     func testTheFlowShowsTheScanningAndApplyingStatesWhileItRuns() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let app = Self.launchApp(fixture: fixture, environment: ["VEILED_SCAN_DELAY": "4000"])
         defer { app.terminate() }
 
-        _ = try Self.openPreview(in: app)
+        try Self.openPreview(in: app, waitingForChanges: false)
         let scanning = app.staticTexts["preview.scanning.headline"]
         XCTAssertTrue(scanning.waitForExistence(timeout: 3), "the flow shows the scanning state while the scan runs")
         XCTAssertEqual(scanning.text, "Scanning folders…")
-        XCTAssertEqual(app.staticTexts["preview.scanning.body"].text, "Checking folders and Git ignore rules. This may take a while.")
-        XCTAssertFalse(app.staticTexts["preview.applying.headline"].exists, "applying comes after the scan")
 
-        let group = app.descendants(matching: .any)["preview.group.new"]
-        XCTAssertTrue(group.waitForExistence(timeout: 10), "the scan completes into the preview")
-
-        app.buttons["preview.apply"].click()
+        let apply = app.buttons["preview.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 10), "the scan completes into the preview")
+        apply.click()
         let applying = app.staticTexts["preview.applying.headline"]
-        XCTAssertTrue(applying.waitForExistence(timeout: 3), "the flow shows the applying state while it applies")
-        XCTAssertEqual(applying.text, "Applying changes…")
-        XCTAssertEqual(app.staticTexts["preview.applying.body"].text, "Please keep Veiled open while changes are applied.")
+        XCTAssertTrue(applying.waitForExistence(timeout: 3), "the footer shows the progress while it applies")
+        XCTAssertTrue(applying.text.hasPrefix("Applying 0 of 3"), "got \(applying.text)")
+        XCTAssertFalse(app.buttons["preview.apply"].isEnabled, "the controls disable while applying")
+        XCTAssertFalse(app.buttons["preview.cancel"].isEnabled)
 
         XCTAssertTrue(
-            app.staticTexts["applied.counts"].waitForExistence(timeout: 10),
-            "the applying state lasts until the flow completes"
-        )
+            app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10),
+            "the sheet closes when the flow completes")
     }
 
-    // Confirming runs the scan again and applies the result of the moment with no
-    // second confirmation; the final screen lists what was actually applied, and
-    // the dashboard shows the summary the state file now holds.
-    func testConfirmingAppliesTheScanAndShowsWhatWasApplied() throws {
+    // Applying runs the scan again with no second confirmation, closes the sheet,
+    // and the Overview header reports the result.
+    func testApplyingClosesTheSheetAndTheHeaderReportsTheResult() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let app = Self.launchApp(fixture: fixture)
         defer { app.terminate() }
 
-        let preview = try Self.openPreview(in: app)
+        try Self.openPreview(in: app)
         app.buttons["preview.apply"].click()
 
-        let applied = app.staticTexts["applied.counts"]
-        XCTAssertTrue(applied.waitForExistence(timeout: 10), "confirming should land on the applied screen")
-        XCTAssertEqual(app.staticTexts["applied.counts"].text, "2 applied, 1 returned")
-        XCTAssertTrue(app.staticTexts["applied.group.new.detail"].text.contains("node_modules"))
-        XCTAssertTrue(app.staticTexts["applied.group.reapplied.detail"].text.contains("/lost"))
-        XCTAssertTrue(app.staticTexts["applied.group.returned.detail"].text.contains("/tmp"))
-
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 3 changes · Just now")
+        XCTAssertFalse(app.descendants(matching: .any)["preview.frame"].exists, "the sheet closes")
         XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 folders excluded, 1 returned to backup")
     }
 
-    // When the scan cannot update some folders, the final screen shows the partial
-    // result: the counts of what applied and the folders that could not be updated.
-    func testTheFinalScreenShowsThePartialResultWhenSomeFoldersCouldNotBeUpdated() throws {
+    // Cancel closes the sheet without applying.
+    func testCancelClosesWithoutApplying() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let app = Self.launchApp(fixture: fixture)
+        defer { app.terminate() }
+
+        try Self.openPreview(in: app)
+        app.buttons["preview.cancel"].click()
+
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(fixture.isExcluded("lost"))
+        XCTAssertEqual(app.staticTexts["status.noScan"].text, "No scan has run")
+    }
+
+    // A scan with nothing to change shows the empty state with one Done button.
+    func testNoChangesShowsTheEmptyStateWithDone() throws {
+        let fixture = try Fixture(empty: true)
+        defer { fixture.cleanUp() }
+        let app = Self.launchApp(fixture: fixture)
+        defer { app.terminate() }
+
+        try Self.openPreview(in: app, waitingForChanges: false)
+
+        XCTAssertTrue(app.staticTexts["preview.empty.headline"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["preview.empty.headline"].text, "No Changes Needed")
+        XCTAssertEqual(app.staticTexts["preview.empty.body"].text, "Every folder already matches your rules.")
+        XCTAssertFalse(app.buttons["preview.apply"].exists)
+        app.buttons["preview.done"].click()
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 5))
+    }
+
+    // When the apply cannot update a folder, the sheet shows the partial result
+    // with the failed folder and its reason.
+    func testThePartialResultShowsTheFailedFolderAndOffersTryAgain() throws {
         let fixture = try Fixture(unwritable: "node_modules")
         defer { fixture.cleanUp() }
         let app = Self.launchApp(fixture: fixture)
         defer { app.terminate() }
 
-        _ = try Self.openPreview(in: app)
+        try Self.openPreview(in: app)
         app.buttons["preview.apply"].click()
 
-        let headline = app.staticTexts["applied.partial.headline"]
-        XCTAssertTrue(headline.waitForExistence(timeout: 10), "the final screen shows the partial result")
-        XCTAssertEqual(headline.text, "Some folders could not be updated")
-        XCTAssertEqual(app.staticTexts["applied.partial.body"].text, "0 folders updated. 1 folder could not be excluded.")
+        let headline = app.staticTexts["partial.headline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10), "the sheet shows the partial result")
+        XCTAssertEqual(headline.text, "Some Changes Could Not Be Applied")
+        XCTAssertEqual(
+            app.staticTexts["partial.body"].text,
+            "0 of 1 changes were applied. Veiled could not change the folder below. Check that it has Full Disk Access and try again.")
+        XCTAssertTrue(app.staticTexts["partial.failure"].exists, "the failed folder shows its reason")
+        XCTAssertTrue(app.buttons["partial.tryAgain"].exists)
 
-        XCTAssertFalse(app.staticTexts["applied.partial.failure"].exists, "the folders start behind the review action")
-        app.buttons["applied.partial.review"].click()
-        let failure = app.staticTexts["applied.partial.failure"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 2), "the review shows the folder that could not be updated")
-        XCTAssertTrue(failure.text.contains(fixture.scan.appending(path: "node_modules").path))
+        app.buttons["partial.tryAgain"].click()
+        XCTAssertTrue(
+            app.staticTexts["partial.headline"].waitForExistence(timeout: 10), "Try Again reruns the apply and fails again here")
+        app.buttons["preview.done"].click()
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 5))
     }
 
     // MARK: Helpers
@@ -129,16 +178,18 @@ final class PreviewApplyUITests: XCTestCase {
         return app
     }
 
-    /// Opens the preview window from the dashboard's preview action.
-    private static func openPreview(in app: XCUIApplication) throws -> XCUIElement {
+    /// Opens the scan sheet from the dashboard's preview action, and waits for the
+    /// changes unless the test observes the scan itself.
+    private static func openPreview(in app: XCUIApplication, waitingForChanges: Bool = true) throws {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         let button = dashboard.buttons["overview.previewScan"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the dashboard should offer the preview")
         button.click()
-        let preview = app.descendants(matching: .any)["preview.frame"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        return preview
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForExistence(timeout: 5))
+        if waitingForChanges {
+            XCTAssertTrue(app.buttons["preview.apply"].waitForExistence(timeout: 10), "the preview should be ready")
+        }
     }
 }
 
@@ -150,7 +201,11 @@ private struct Fixture {
     let data: URL
     let scan: URL
 
-    init(unwritable: String? = nil) throws {
+    func isExcluded(_ name: String) -> Bool {
+        getxattr(scan.appending(path: name).path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) >= 0
+    }
+
+    init(unwritable: String? = nil, empty: Bool = false) throws {
         root = FileManager.default.temporaryDirectory.appending(path: "veiled-ui-\(UUID().uuidString)")
         data = root.appending(path: "data")
         scan = root.appending(path: "scan")
@@ -162,6 +217,7 @@ private struct Fixture {
         // legacy registry holding the lost attribute and the unconfirmed entry.
         let roots = [scan.path].map { "\"\($0)\"" }.joined(separator: ", ")
         try Data("search_paths = [\(roots)]\n".utf8).write(to: data.appending(path: "config.toml"))
+        if empty { return }
         if let unwritable {
             let folder = scan.appending(path: unwritable)
             try manager.createDirectory(at: folder, withIntermediateDirectories: false)
