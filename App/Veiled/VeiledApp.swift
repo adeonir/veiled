@@ -29,10 +29,36 @@ func DashboardWindow(state: AppState) -> some Scene {
     WindowGroup("Dashboard", id: "dashboard") {
         DashboardView()
             .environment(state)
+            .background(WindowControlsPosition())
     }
+    .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 920, height: 570)
     .windowResizability(.contentSize)
     .defaultLaunchBehavior(.suppressed)
+}
+
+private struct WindowControlsPosition: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        ControlsPositionView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class ControlsPositionView: NSView {
+        private weak var positionedWindow: NSWindow?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, positionedWindow !== window else { return }
+            positionedWindow = window
+            DispatchQueue.main.async {
+                for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                    guard let button = window.standardWindowButton(kind) else { continue }
+                    button.setFrameOrigin(NSPoint(x: button.frame.origin.x + 10, y: button.frame.origin.y - 10))
+                }
+            }
+        }
+    }
 }
 
 /// Opens the dashboard at launch in a UI test, since the menu bar item and the
