@@ -31,8 +31,8 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["preview.section.return"].text, "Return to backup")
         XCTAssertEqual(app.staticTexts["preview.count"].text, "3 of 3 changes selected")
         XCTAssertEqual(app.checkBoxes.matching(NSPredicate(format: "identifier BEGINSWITH 'preview.check.'")).count, 3)
-        for change in fixture.changePaths {
-            XCTAssertEqual(app.checkBoxes["preview.check.\(change)"].value as? Int, 1, "a change starts checked")
+        for name in ["node_modules", "lost", "tmp"] {
+            XCTAssertEqual(app.checkBoxes["preview.check.\(name)"].value as? Int, 1, "a change starts checked")
         }
     }
 
@@ -45,12 +45,12 @@ final class PreviewApplyUITests: XCTestCase {
         defer { app.terminate() }
 
         try Self.openPreview(in: app)
-        app.checkBoxes["preview.check.\(fixture.scan.appending(path: "node_modules").path)"].click()
+        app.checkBoxes["preview.check.node_modules"].click()
         XCTAssertEqual(app.staticTexts["preview.count"].text, "2 of 3 changes selected")
 
         app.buttons["preview.apply"].click()
 
-        XCTAssertTrue(app.staticTexts["dashboard.subtitle"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 2 changes · Just now")
         XCTAssertEqual(app.staticTexts["status.lastScan"].text, "1 folder excluded, 1 returned to backup")
         XCTAssertFalse(fixture.isExcluded("node_modules"), "the unchecked change stays untouched")
@@ -80,8 +80,8 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["preview.cancel"].isEnabled)
 
         XCTAssertTrue(
-            app.staticTexts["dashboard.subtitle"].waitForExistence(timeout: 10), "the sheet closes when the flow completes")
-        XCTAssertFalse(app.buttons["preview.apply"].exists)
+            app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10),
+            "the sheet closes when the flow completes")
     }
 
     // Applying runs the scan again with no second confirmation, closes the sheet,
@@ -95,7 +95,7 @@ final class PreviewApplyUITests: XCTestCase {
         try Self.openPreview(in: app)
         app.buttons["preview.apply"].click()
 
-        XCTAssertTrue(app.staticTexts["dashboard.subtitle"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 3 changes · Just now")
         XCTAssertFalse(app.descendants(matching: .any)["preview.frame"].exists, "the sheet closes")
         XCTAssertEqual(app.staticTexts["status.lastScan"].text, "2 folders excluded, 1 returned to backup")
@@ -200,11 +200,6 @@ private struct Fixture {
     let root: URL
     let data: URL
     let scan: URL
-
-    /// The folders the preview lists, in table order.
-    var changePaths: [String] {
-        ["node_modules", "lost", "tmp"].map { scan.appending(path: $0).path }
-    }
 
     func isExcluded(_ name: String) -> Bool {
         getxattr(scan.appending(path: name).path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) >= 0

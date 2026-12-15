@@ -166,7 +166,7 @@ struct ScanSheet: View {
             .toggleStyle(.checkbox)
             .disabled(applying)
             .frame(width: Self.folderWidth + 24, alignment: .leading)
-            .accessibilityIdentifier("preview.check.\(change.path)")
+            .accessibilityIdentifier("preview.check.\(change.folder)")
             Text(change.path)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
