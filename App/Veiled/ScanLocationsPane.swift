@@ -1,10 +1,9 @@
 import SwiftUI
 
 /// The scan locations pane: the search and ignored paths the scan uses, each in a
-/// table of equal height with `+` and `−` in its footer. The config holds them, so
-/// they load with the automation model.
+/// table of equal height with `+` and `−` in its footer.
 struct ScanLocationsPane: View {
-    private let model = AutomationModel.shared
+    @State private var model = ScanLocationsModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -12,7 +11,7 @@ struct ScanLocationsPane: View {
                 title: "Search paths",
                 hint: "These folders and their subfolders are scanned.",
                 paths: model.searchPaths,
-                saving: model.pathsSaving,
+                saving: model.saving,
                 identifier: "scanLocations.searchPaths",
                 dialogMessage: "Choose a folder to scan",
                 onAdd: { path in Task { await model.addSearchPath(path) } },
@@ -22,13 +21,13 @@ struct ScanLocationsPane: View {
                 title: "Ignored paths",
                 hint: "These folders are skipped during scans.",
                 paths: model.ignorePaths,
-                saving: model.pathsSaving,
+                saving: model.saving,
                 identifier: "scanLocations.ignorePaths",
                 dialogMessage: "Choose a folder to skip during scans",
                 onAdd: { path in Task { await model.addIgnorePath(path) } },
                 onRemove: { path in Task { await model.removeIgnorePath(path) } }
             )
-            if let error = model.pathsError {
+            if let error = model.error {
                 Text(error)
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.statusOff)
@@ -39,7 +38,7 @@ struct ScanLocationsPane: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scanLocations.pane")
         .task {
-            await model.loadIfNeeded()
+            await model.load()
         }
     }
 }

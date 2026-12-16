@@ -8,7 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		02CD5A933E6F10E9E78B0761 /* VeiledApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE81DC25857210CF377D6A4 /* VeiledApp.swift */; };
-		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_96BEC57F-2042-4994-A1AC-58A3568C75E9" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_20C971D8-F6AE-46A0-BA59-AB2D420F3CF5" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		0E445BF9BAC9E1347831F805 /* StateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0C0F74C4102CCB40A8C8C6 /* StateCard.swift */; };
 		14CC8E4577871F1B9CB557EA /* ScanStatusSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC0FA3A5A92C9F39715D885 /* ScanStatusSection.swift */; };
 		159D5B91FB34284CA2C46032 /* ImpactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B8065F2CEA16ECE813E414B /* ImpactView.swift */; };
@@ -42,6 +42,7 @@
 		D247132E8D1239F05DE3B89B /* VeiledUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D8684F5CF968C64A3100F3 /* VeiledUITests.swift */; };
 		EC76CA311BB9D097502681EB /* PreviewApplyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14567642EEBC759E0FD1F58 /* PreviewApplyUITests.swift */; };
 		EDC38CF585D0F2D3B6F3355D /* PaneStateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FB29CDD3B1F9A1F45942B99 /* PaneStateUITests.swift */; };
+		F1CED192925E1827E2EE5B96 /* ScanLocationsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5521422C47636D7496B8943D /* ScanLocationsModel.swift */; };
 		FD7B7AD7859B1470D3F43BB9 /* AutomationPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3558C5F00EEE0D4E0B6CB5F6 /* AutomationPane.swift */; };
 /* End PBXBuildFile section */
 
@@ -95,6 +96,7 @@
 		45FB984D9CC2E323C2054A21 /* ScanLocationsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLocationsPane.swift; sourceTree = "<group>"; };
 		4B8065F2CEA16ECE813E414B /* ImpactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactView.swift; sourceTree = "<group>"; };
 		4F5D5BA5D9427C1AC32D33EE /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		5521422C47636D7496B8943D /* ScanLocationsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLocationsModel.swift; sourceTree = "<group>"; };
 		56A05071D5D00E0954404BC5 /* ExclusionsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExclusionsPane.swift; sourceTree = "<group>"; };
 		6370CBC0B09BEFA33E9A6139 /* RulesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesModel.swift; sourceTree = "<group>"; };
 		640A4E7747B5919941FF328A /* DiskAccessWarning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskAccessWarning.swift; sourceTree = "<group>"; };
@@ -174,6 +176,7 @@
 				E21F00D5AAEFCA9F62A7B66E /* RulesPane.swift */,
 				05F2F9F67F5F0D34B14BDA05 /* RunTimeFormat.swift */,
 				B55656C352A2C722293BC00B /* ScanFlow.swift */,
+				5521422C47636D7496B8943D /* ScanLocationsModel.swift */,
 				45FB984D9CC2E323C2054A21 /* ScanLocationsPane.swift */,
 				B5EA2EF7CCAFED0EFDD44A8E /* ScanSheet.swift */,
 				EBC0FA3A5A92C9F39715D885 /* ScanStatusSection.swift */,
@@ -348,6 +351,7 @@
 				7EBB8C3D8EF41C6296795E23 /* RulesPane.swift in Sources */,
 				49C53E31137A5610C717D316 /* RunTimeFormat.swift in Sources */,
 				2B1542760DF871D0C51CFE12 /* ScanFlow.swift in Sources */,
+				F1CED192925E1827E2EE5B96 /* ScanLocationsModel.swift in Sources */,
 				A6BA57823DE8453A3448EA47 /* ScanLocationsPane.swift in Sources */,
 				700CA96BE5C3DD90A4966D5A /* ScanSheet.swift in Sources */,
 				14CC8E4577871F1B9CB557EA /* ScanStatusSection.swift in Sources */,
@@ -364,7 +368,7 @@
 /* Begin PBXTargetDependency section */
 		426FBC3366A27B33D6C946DF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_96BEC57F-2042-4994-A1AC-58A3568C75E9" /* veiled */;
+			productRef = "TEMP_20C971D8-F6AE-46A0-BA59-AB2D420F3CF5" /* veiled */;
 		};
 		855FB41D19F8A6E938D0D701 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -613,7 +617,7 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = VeiledCore;
 		};
-		"TEMP_96BEC57F-2042-4994-A1AC-58A3568C75E9" /* veiled */ = {
+		"TEMP_20C971D8-F6AE-46A0-BA59-AB2D420F3CF5" /* veiled */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = veiled;
 		};
