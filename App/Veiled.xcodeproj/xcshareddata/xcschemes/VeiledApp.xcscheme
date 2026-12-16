@@ -16,9 +16,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "2FF4CE8516BE7C18189FC25C"
-               BuildableName = "Veiled.app"
-               BlueprintName = "Veiled"
+               BlueprintIdentifier = "51F32BDBEE09AC70F37F89C6"
+               BuildableName = "VeiledApp.app"
+               BlueprintName = "VeiledApp"
                ReferencedContainer = "container:Veiled.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -61,9 +61,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "2FF4CE8516BE7C18189FC25C"
-            BuildableName = "Veiled.app"
-            BlueprintName = "Veiled"
+            BlueprintIdentifier = "51F32BDBEE09AC70F37F89C6"
+            BuildableName = "VeiledApp.app"
+            BlueprintName = "VeiledApp"
             ReferencedContainer = "container:Veiled.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -108,9 +108,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "2FF4CE8516BE7C18189FC25C"
-            BuildableName = "Veiled.app"
-            BlueprintName = "Veiled"
+            BlueprintIdentifier = "51F32BDBEE09AC70F37F89C6"
+            BuildableName = "VeiledApp.app"
+            BlueprintName = "VeiledApp"
             ReferencedContainer = "container:Veiled.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -127,9 +127,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "2FF4CE8516BE7C18189FC25C"
-            BuildableName = "Veiled.app"
-            BlueprintName = "Veiled"
+            BlueprintIdentifier = "51F32BDBEE09AC70F37F89C6"
+            BuildableName = "VeiledApp.app"
+            BlueprintName = "VeiledApp"
             ReferencedContainer = "container:Veiled.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

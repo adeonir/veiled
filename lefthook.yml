@@ -25,4 +25,4 @@ pre-commit:
         - 'App/project.yml'
         - 'Sources/**/*.swift'
         - 'Package.swift'
-      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE xcodebuild build -project App/Veiled.xcodeproj -scheme Veiled -destination 'platform=macOS,arch=arm64' -quiet
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE xcodebuild build -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS,arch=arm64' -quiet

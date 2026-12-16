@@ -42,4 +42,4 @@ jobs:
 
       - name: Build app and run unit tests
         working-directory: .
-        run: xcodebuild test -project App/Veiled.xcodeproj -scheme Veiled -destination 'platform=macOS' -only-testing:VeiledTests -quiet
+        run: xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests -quiet

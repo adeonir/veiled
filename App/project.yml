@@ -13,7 +13,7 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
 targets:
-  Veiled:
+  VeiledApp:
     type: application
     platform: macOS
     sources:
@@ -40,6 +40,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app
+        # The target name differs from the package's `veiled` so their build
+        # folders do not collide on a case-insensitive filesystem.
+        PRODUCT_NAME: Veiled
+        PRODUCT_MODULE_NAME: VeiledApp
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # The CLI inside the bundle occupies Contents/MacOS/veiled; on a
         # case-insensitive filesystem that name collides with the app's own
@@ -57,7 +61,7 @@ targets:
     sources:
       - path: UnitTests
     dependencies:
-      - target: Veiled
+      - target: VeiledApp
       - package: VeiledPackage
         product: VeiledCore
     settings:
@@ -73,17 +77,17 @@ targets:
     sources:
       - path: UITests
     dependencies:
-      - target: Veiled
+      - target: VeiledApp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app.uitests
-        TEST_TARGET_NAME: Veiled
+        TEST_TARGET_NAME: VeiledApp
         GENERATE_INFOPLIST_FILE: true
 schemes:
-  Veiled:
+  VeiledApp:
     build:
       targets:
-        Veiled: all
+        VeiledApp: all
         VeiledTests: [test]
         VeiledUITests: [test]
     run:

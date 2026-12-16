@@ -1,6 +1,6 @@
 import XCTest
 import VeiledCore
-@testable import Veiled
+@testable import VeiledApp
 
 /// The rules pane's state on a config in a temporary data directory.
 @MainActor
