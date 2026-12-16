@@ -67,7 +67,9 @@ final class UpdatesModel {
             }
             pathLinkError = nil
         } catch {
-            pathLinkError = error.localizedDescription
+            pathLinkError = active
+                ? "Could not install the veiled command"
+                : "Could not remove the veiled command"
         }
         pathLinkActive = link.isActive
     }

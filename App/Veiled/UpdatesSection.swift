@@ -6,16 +6,33 @@ struct UpdatesSection: View {
     @State private var model = UpdatesModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 20) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Veiled \(model.installedVersion)")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 13, weight: .semibold))
                         .accessibilityIdentifier("updates.version")
                     if case .available(let version) = model.check {
-                        Text("Version \(version) available")
-                            .font(.system(size: 13, weight: .bold))
+                        (Text("Version \(version) available").bold().foregroundStyle(.primary)
+                            + Text(" · The app restarts after installation."))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                             .accessibilityIdentifier("updates.available")
+                    }
+                    if case .upToDate = model.check {
+                        Text("You're up to date")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("updates.upToDate")
+                    }
+                    if model.checkFailed {
+                        Text("Could not check for updates")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Palette.statusOff)
+                            .accessibilityIdentifier("updates.checkFailure")
+                        Text("Check your connection and try again.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -23,36 +40,26 @@ struct UpdatesSection: View {
             }
             .settingsCard()
 
-            if model.checkFailed {
-                StateCard(
-                    tone: .failure,
-                    eyebrow: "Updates",
-                    title: "Could not check for updates",
-                    message: "Check your connection and try again.",
-                    actionTitle: "Try Again",
-                    actionIdentifier: "updates.retry"
-                ) {
-                    Task { await model.checkForUpdates() }
-                }
-                .accessibilityIdentifier("updates.checkFailure")
-            }
-
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Command-line tool")
-                        .font(.system(size: 11))
-                    Text(
-                        model.pathLinkActive
-                            ? "veiled is available in PATH, linked to the app"
-                            : "the veiled command is not linked to the app"
-                    )
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .semibold))
                     if let error = model.pathLinkError {
                         Text(error)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.red)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Palette.statusOff)
                             .accessibilityIdentifier("updates.pathLinkError")
+                        Text("Check folder permissions and try again.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(
+                            model.pathLinkActive
+                                ? LocalizedStringKey("Use the **veiled** command in Terminal")
+                                : LocalizedStringKey("The **veiled** command is not installed")
+                        )
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -61,6 +68,7 @@ struct UpdatesSection: View {
                     set: { model.setPathLink($0) }
                 ))
                 .toggleStyle(.switch)
+                .controlSize(.small)
                 .accessibilityLabel("Command-line tool")
                 .accessibilityIdentifier("updates.pathLink")
             }
@@ -70,24 +78,35 @@ struct UpdatesSection: View {
 
     @ViewBuilder
     private var checkButton: some View {
+        if model.checkFailed {
+            Button("Try Again") {
+                Task { await model.checkForUpdates() }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("updates.retry")
+        } else {
+            stateButton
+        }
+    }
+
+    @ViewBuilder
+    private var stateButton: some View {
         switch model.check {
-        case .initial, .available:
+        case .initial, .upToDate:
             Button("Check for Updates") {
                 Task { await model.checkForUpdates() }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("updates.check")
+        case .available:
+            // Installation arrives with the distribution spec; until then the
+            // button only shows the state the mockup defines.
+            Button("Install Update") {}
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("updates.install")
         case .checking:
             Button("Checking…") {}
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(true)
-                .accessibilityIdentifier("updates.check")
-        case .upToDate:
-            Button("You're up to date") {}
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(true)
                 .accessibilityIdentifier("updates.check")
         }
