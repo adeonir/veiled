@@ -10,7 +10,7 @@ struct OverviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 20) {
                 spaceSavedCard
                 dailyScanCard
                 configurationCard
