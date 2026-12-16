@@ -56,6 +56,8 @@ struct RulesPane: View {
                 if model.isDraftShown {
                     RuleDraftForm(model: model)
                 }
+
+                ScanPathsSection()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

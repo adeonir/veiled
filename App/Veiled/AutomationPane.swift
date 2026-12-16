@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The automation pane: turning the daily scan on and off, the launch-at-login
-/// option, and the search and ignored paths the scan uses.
+/// The automation pane: turning the daily scan on and off and the launch-at-login
+/// option.
 struct AutomationPane: View {
     @Environment(AppState.self) private var state
     private let model = AutomationModel.shared
@@ -24,28 +24,6 @@ struct AutomationPane: View {
                     .accessibilityIdentifier("automation.dailyScanOff")
                 }
                 loginItemCard
-                PathsCard(
-                    title: "Search paths",
-                    hint: "Folders the scan looks in for development artifacts.",
-                    paths: model.searchPaths,
-                    saving: model.pathsSaving,
-                    fieldIdentifier: "automation.searchPathField",
-                    addIdentifier: "automation.addSearchPath",
-                    removePrefix: "automation.removeSearchPath",
-                    onAdd: { path in Task { await model.addSearchPath(path) } },
-                    onRemove: { path in Task { await model.removeSearchPath(path) } }
-                )
-                PathsCard(
-                    title: "Ignored paths",
-                    hint: "Folders the scan never touches, even inside a search path.",
-                    paths: model.ignorePaths,
-                    saving: model.pathsSaving,
-                    fieldIdentifier: "automation.ignorePathField",
-                    addIdentifier: "automation.addIgnorePath",
-                    removePrefix: "automation.removeIgnorePath",
-                    onAdd: { path in Task { await model.addIgnorePath(path) } },
-                    onRemove: { path in Task { await model.removeIgnorePath(path) } }
-                )
                 if let error = state.agentError {
                     Text(error)
                         .font(.system(size: 11))
@@ -57,12 +35,6 @@ struct AutomationPane: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("automation.loginItemError")
-                }
-                if let error = model.pathsError {
-                    Text(error)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("automation.pathsError")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,75 +85,6 @@ struct AutomationPane: View {
             .toggleStyle(.switch)
             .labelsHidden()
             .accessibilityIdentifier("automation.loginItem")
-        }
-        .settingsCard()
-    }
-}
-
-/// One path list card: the rows with their remove buttons and the add field. The
-/// rows show the paths the saved config holds after the last edit.
-private struct PathsCard: View {
-    let title: String
-    let hint: String
-    let paths: [String]
-    let saving: Bool
-    let fieldIdentifier: String
-    let addIdentifier: String
-    let removePrefix: String
-    let onAdd: (String) -> Void
-    let onRemove: (String) -> Void
-
-    @State private var newPath = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-            Text(hint)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            if paths.isEmpty {
-                Text("No paths")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(paths, id: \.self) { path in
-                HStack(spacing: 8) {
-                    Text(path)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(path)
-                    Spacer()
-                    Button {
-                        onRemove(path)
-                    } label: {
-                        Text("−")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .disabled(saving)
-                    .accessibilityIdentifier("\(removePrefix).\(path)")
-                    .accessibilityLabel("Remove \(path)")
-                }
-                if path != paths.last {
-                    Divider()
-                }
-            }
-            HStack(spacing: 8) {
-                TextField("Add folder path", text: $newPath)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
-                    .accessibilityIdentifier(fieldIdentifier)
-                Button("+") {
-                    onAdd(newPath)
-                    newPath = ""
-                }
-                .disabled(newPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
-                .accessibilityLabel("Add path")
-                .accessibilityIdentifier(addIdentifier)
-            }
         }
         .settingsCard()
     }
