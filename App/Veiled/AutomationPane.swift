@@ -8,34 +8,9 @@ struct AutomationPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 20) {
                 dailyScanCard
-                if !state.automation.isActive {
-                    StateCard(
-                        tone: .empty,
-                        eyebrow: "Automation",
-                        title: "Daily scan is off",
-                        message: "Turn it on to scan automatically every day.",
-                        actionTitle: "Turn On",
-                        actionIdentifier: "automation.turnOn"
-                    ) {
-                        Task { await state.setAutomation(true) }
-                    }
-                    .accessibilityIdentifier("automation.dailyScanOff")
-                }
                 loginItemCard
-                if let error = state.agentError {
-                    Text(error)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("automation.agentError")
-                }
-                if let error = model.loginItemError {
-                    Text(error)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("automation.loginItemError")
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -51,10 +26,16 @@ struct AutomationPane: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Daily scan")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Running in the background")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .bold))
+                if let error = state.agentError {
+                    FailureLines(message: error, identifier: "automation.agentError")
+                } else {
+                    Text(state.automation.isActive
+                        ? "Running in the background"
+                        : "Turn it on to scan automatically every day.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Toggle("Daily scan", isOn: Binding(
@@ -62,6 +43,7 @@ struct AutomationPane: View {
                 set: { active in Task { await state.setAutomation(active) } }
             ))
             .toggleStyle(.switch)
+            .controlSize(.small)
             .labelsHidden()
             .accessibilityIdentifier("automation.dailyScan")
         }
@@ -72,10 +54,14 @@ struct AutomationPane: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Launch at login")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Show Veiled in the menu bar after restarting")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .bold))
+                if let error = model.loginItemError {
+                    FailureLines(message: error, identifier: "automation.loginItemError")
+                } else {
+                    Text("Show Veiled in the menu bar after restarting")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Toggle("Launch at login", isOn: Binding(
@@ -83,10 +69,27 @@ struct AutomationPane: View {
                 set: { active in Task { await model.setLoginItem(active) } }
             ))
             .toggleStyle(.switch)
+            .controlSize(.small)
             .labelsHidden()
             .accessibilityIdentifier("automation.loginItem")
         }
         .settingsCard()
+    }
+}
+
+/// A toggle that failed: what failed in bold red, and what to do next.
+private struct FailureLines: View {
+    let message: String
+    let identifier: String
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(Palette.statusOff)
+            .accessibilityIdentifier(identifier)
+        Text("Allow Veiled in Login Items and try again.")
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
     }
 }
 

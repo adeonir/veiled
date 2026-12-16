@@ -186,7 +186,7 @@ final class AppState {
             }
             agentError = nil
         } catch {
-            agentError = error.localizedDescription
+            agentError = active ? "Could not turn on the daily scan" : "Could not turn off the daily scan"
         }
         automation = await Self.automationStatus(agent: agent, now: Date())
     }

@@ -99,8 +99,8 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(dashboard.buttons["New Rule"].exists, "the empty rules state should offer creating a rule")
     }
 
-    // With the daily scan off, the Automation pane shows the state and the action
-    // that turns it on.
+    // With the daily scan off, the daily scan card says what turning it on does,
+    // and the toggle turns it on.
     func testAutomationPaneShowsTheDailyScanOffState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -113,22 +113,17 @@ final class PaneStateUITests: XCTestCase {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         dashboard.buttons["sidebar.item.automation"].click()
-        XCTAssertTrue(
-            dashboard.staticTexts["Daily scan is off"].waitForExistence(timeout: 5),
-            "the automation pane should say the daily scan is off"
-        )
-        XCTAssertTrue(
-            dashboard.staticTexts["Turn it on to scan automatically every day."].exists,
-            "the state should say what turning it on does"
-        )
+        let hint = dashboard.staticTexts["Turn it on to scan automatically every day."]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), "the daily scan card should say what turning it on does")
 
-        let turnOn = dashboard.buttons["Turn On"]
-        XCTAssertTrue(turnOn.exists, "the state should offer turning the daily scan on")
-        turnOn.click()
-
-        Self.awaitDisappearance(of: dashboard.staticTexts["Daily scan is off"])
         let toggle = app.descendants(matching: .any)["automation.dailyScan"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the pane keeps the daily scan toggle")
+        XCTAssertTrue(toggle.exists, "the pane keeps the daily scan toggle")
+        toggle.click()
+
+        XCTAssertTrue(
+            dashboard.staticTexts["Running in the background"].waitForExistence(timeout: 5),
+            "the card says the daily scan runs once it is on"
+        )
         XCTAssertTrue(Self.isOn(toggle), "turning the daily scan on activates the agent")
     }
 

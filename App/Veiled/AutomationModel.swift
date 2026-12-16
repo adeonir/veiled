@@ -53,7 +53,7 @@ final class AutomationModel {
             }
             loginItemError = nil
         } catch {
-            loginItemError = error.localizedDescription
+            loginItemError = active ? "Could not turn on launch at login" : "Could not turn off launch at login"
         }
         loginItemActive = await loginItem.isRegistered()
     }
