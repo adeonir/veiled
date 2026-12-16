@@ -89,7 +89,9 @@ private struct DashboardContentHeader: View {
             }
             Spacer()
             if pane == .overview {
-                Button("Preview Scan", action: onPreviewScan)
+                Button(action: onPreviewScan) {
+                    Label("Preview Scan", systemImage: "eye")
+                }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
                 .accessibilityIdentifier("overview.previewScan")
