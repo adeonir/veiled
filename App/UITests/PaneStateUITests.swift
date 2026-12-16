@@ -33,7 +33,6 @@ final class PaneStateUITests: XCTestCase {
             "the empty exclusions state should say where folders come from"
         )
         XCTAssertTrue(dashboard.buttons["exclusions.plus"].exists, "the footer should offer adding a folder")
-        XCTAssertTrue(dashboard.staticTexts["Drag a folder from Finder here"].exists, "the drop area should say what it takes")
     }
 
     // A search without a match shows the empty search state naming the term, with
@@ -165,8 +164,8 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertFalse(fixture.isExcluded(locked), "the refused folder should keep no exclusion attribute")
     }
 
-    // A rule that cannot be saved shows the error state, and the saved rules stay
-    // unchanged.
+    // A rule that cannot be saved shows the failure in the sheet, and the saved
+    // rules stay unchanged.
     func testRuleThatCannotBeSavedShowsTheErrorStateAndKeepsTheRule() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -182,22 +181,23 @@ final class PaneStateUITests: XCTestCase {
         dashboard.buttons["sidebar.item.rules"].click()
         dashboard.buttons["rules.new"].click()
 
-        let nameField = dashboard.textFields["rules.nameField"]
+        let nameField = app.textFields["rules.nameField"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5), "the rule form should carry the name field")
         nameField.click()
         nameField.typeText("tmp")
-        dashboard.buttons["rules.save"].click()
+        app.buttons["rules.save"].click()
 
         XCTAssertTrue(
-            dashboard.staticTexts["Could not save rule"].waitForExistence(timeout: 10),
-            "a rule that cannot be saved should show the error state"
+            app.staticTexts["rules.saveFailure"].waitForExistence(timeout: 10),
+            "a rule that cannot be saved should show the failure in the sheet"
         )
-        XCTAssertTrue(
-            dashboard.staticTexts["Your changes were not saved. Try again."].exists,
-            "the error state should say the changes were not saved"
+        XCTAssertEqual(
+            app.staticTexts["rules.saveFailure"].value as? String,
+            "Could not save rule. Your changes were not saved. Try again.",
+            "the failure should say the changes were not saved"
         )
-        XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
-        XCTAssertTrue(dashboard.buttons["Cancel"].exists, "the error state should offer dismissing it")
+        XCTAssertTrue(app.buttons["rules.save"].isEnabled, "Save Rule should stay available to try again")
+        XCTAssertTrue(app.buttons["rules.cancel"].exists, "the sheet should offer dismissing it")
 
         XCTAssertTrue(try fixture.readRules().isEmpty, "the saved rules should stay unchanged")
     }

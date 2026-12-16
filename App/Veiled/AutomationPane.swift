@@ -58,7 +58,7 @@ struct AutomationPane: View {
                 if let error = model.loginItemError {
                     FailureLines(message: error, identifier: "automation.loginItemError")
                 } else {
-                    Text("Show Veiled in the menu bar after restarting")
+                    Text("Show in the menu bar after restarting")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }

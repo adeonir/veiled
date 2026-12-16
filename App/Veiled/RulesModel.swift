@@ -15,12 +15,13 @@ struct RuleDraft: Equatable {
         Rule(name: name).problem
     }
 
-    /// The reason in the words the field shows.
+    /// The reason in the words the field shows. An empty name shows the field's
+    /// hint instead, so the form opens without an error.
     var nameProblemMessage: String? {
         switch nameProblem {
-        case .emptyName: "A name is required"
+        case .emptyName: nil
         case .slashInName: "The name may not contain a slash"
-        case .builtinName: "This name is already on the Veiled list"
+        case .builtinName: "This name is already on the list"
         case nil: nil
         }
     }
@@ -49,6 +50,8 @@ final class RulesModel {
     private(set) var loadError: String?
     /// The last save failed: the draft is kept and the pane reports the failure.
     private(set) var saveFailed = false
+    /// The last removal failed: the rule is kept and the pane reports the failure.
+    private(set) var removeFailed = false
     private(set) var isDraftShown = false
     var draft = RuleDraft()
 
@@ -90,21 +93,20 @@ final class RulesModel {
         draft = RuleDraft()
     }
 
-    /// Removes the rule the draft edits. A failed removal keeps the rule and
-    /// the draft, and the pane reports the failure.
-    func removeEditedRule() {
-        guard isDraftShown, let index = draft.editingIndex else { return }
+    /// Removes the rule at `index`. A failed removal keeps the rule, and the
+    /// pane reports the failure.
+    func removeRule(at index: Int) {
+        guard rules.indices.contains(index) else { return }
         do {
             try store.updateConfig { config in
                 if config.rules.indices.contains(index) {
                     config.rules.remove(at: index)
                 }
             }
-            saveFailed = false
+            removeFailed = false
             load()
-            discardDraft()
         } catch {
-            saveFailed = true
+            removeFailed = true
         }
     }
 

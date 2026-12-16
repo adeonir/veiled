@@ -57,7 +57,7 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(sidebar.frame.width, 186, accuracy: 1, "the sidebar is 186 wide")
         XCTAssertEqual(sidebar.frame.height, 570, accuracy: 1, "the sidebar runs the window's full height")
         XCTAssertTrue(sidebar.staticTexts["Veiled"].exists, "the brand sits in the sidebar")
-        for pane in ["overview", "exclusions", "rules", "automation", "updates"] {
+        for pane in ["overview", "exclusions", "scanLocations", "rules", "automation", "updates"] {
             XCTAssertTrue(sidebar.buttons["sidebar.item.\(pane)"].exists, "the \(pane) row")
         }
 
@@ -141,9 +141,9 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(dashboard.staticTexts["status.nextScan"].text, "Next scan Off")
     }
 
-    // Creating a rule validates the name inline: required, no slash, not a
-    // builtin name; an invalid rule cannot be saved, a valid one without
-    // siblings is saved and listed.
+    // Creating a rule validates the name inline: no slash, not a builtin name,
+    // and an empty name shows the hint; an invalid rule cannot be saved, a
+    // valid one without siblings is saved and listed.
     func testRulesPaneValidatesTheNameInlineWhileCreating() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -160,28 +160,28 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(new.waitForExistence(timeout: 5), "the rules pane should offer creating a rule")
         new.click()
 
-        let nameField = dashboard.textFields["rules.nameField"]
+        let nameField = app.textFields["rules.nameField"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "A name is required")
-        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+        XCTAssertFalse(app.staticTexts["rules.nameProblem"].exists, "an empty name shows the hint, not an error")
+        XCTAssertFalse(app.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "node_modules")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "This name is already on the Veiled list")
-        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+        XCTAssertEqual(app.staticTexts["rules.nameProblem"].text, "This name is already on the list")
+        XCTAssertFalse(app.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "a/b")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
-        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+        XCTAssertEqual(app.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
+        XCTAssertFalse(app.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "tmp")
-        XCTAssertFalse(dashboard.staticTexts["rules.nameProblem"].exists)
-        XCTAssertTrue(dashboard.buttons["rules.save"].isEnabled)
+        XCTAssertFalse(app.staticTexts["rules.nameProblem"].exists)
+        XCTAssertTrue(app.buttons["rules.save"].isEnabled)
 
-        dashboard.buttons["rules.save"].click()
+        app.buttons["rules.save"].click()
         let row = dashboard.descendants(matching: .any)["rules.name.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the saved rule should be listed")
         XCTAssertEqual(row.text, "tmp")
-        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "the name decides")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "None")
     }
 
     // Editing a rule validates the name inline with the same reasons.
@@ -195,29 +195,32 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         dashboard.buttons["sidebar.item.rules"].click()
 
-        let edit = dashboard.buttons["rules.edit.0"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 5), "the listed rule should offer editing")
+        let listed = dashboard.descendants(matching: .any)["rules.name.0"]
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), "the rule should be listed")
+        listed.click()
+        let edit = dashboard.buttons["rules.edit"]
+        XCTAssertTrue(edit.isEnabled, "the selected rule should offer editing")
         edit.click()
 
-        let nameField = dashboard.textFields["rules.nameField"]
+        let nameField = app.textFields["rules.nameField"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         XCTAssertEqual(nameField.value as? String, "gen")
 
         Self.setField(nameField, to: "node_modules")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "This name is already on the Veiled list")
-        XCTAssertFalse(dashboard.buttons["rules.save"].isEnabled)
+        XCTAssertEqual(app.staticTexts["rules.nameProblem"].text, "This name is already on the list")
+        XCTAssertFalse(app.buttons["rules.save"].isEnabled)
 
         Self.setField(nameField, to: "a/b")
-        XCTAssertEqual(dashboard.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
+        XCTAssertEqual(app.staticTexts["rules.nameProblem"].text, "The name may not contain a slash")
 
         Self.setField(nameField, to: "tmp2")
-        XCTAssertFalse(dashboard.staticTexts["rules.nameProblem"].exists)
+        XCTAssertFalse(app.staticTexts["rules.nameProblem"].exists)
 
-        dashboard.buttons["rules.save"].click()
+        app.buttons["rules.save"].click()
         let row = dashboard.descendants(matching: .any)["rules.name.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the edited rule should replace the old name")
         XCTAssertEqual(row.text, "tmp2")
-        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "Next to a.txt")
+        XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "a.txt")
     }
 
     // Without disk access, the dashboard shows the warning with the shortcut

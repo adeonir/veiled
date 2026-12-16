@@ -3,7 +3,7 @@ import SwiftUI
 import VeiledCore
 
 /// The exclusions pane: folders are added by the header's Add Folder, the table
-/// footer's `+`, or by dragging from Finder, found by search, removed with `−` or
+/// footer's `+`, or by dropping them from Finder on the table, found by search, removed with `−` or
 /// all at once. The pane footer carries the count and the last measurement with
 /// an action to recalculate. The model is owned by the dashboard, whose header
 /// adds folders.
@@ -50,17 +50,16 @@ struct ExclusionsPane: View {
                     RoundedRectangle(cornerRadius: 8).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                .dropDestination(for: URL.self) { urls, _ in
+                    Task { await model.addDropped(urls.map(\.path)) }
+                    return true
+                }
             }
 
-            dropArea
             actions
         }
         .task {
             await model.load()
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            Task { await model.addDropped(urls.map(\.path)) }
-            return true
         }
         .confirmationDialog("Remove all exclusions?", isPresented: $confirmingRemoveAll, titleVisibility: .visible) {
             Button("Remove All", role: .destructive) {
@@ -158,28 +157,6 @@ struct ExclusionsPane: View {
         }
     }
 
-    /// The drop target for folders dragged from Finder.
-    private var dropArea: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "arrow.down.doc")
-                .font(.system(size: 13))
-                .foregroundStyle(Palette.accentSoft)
-                .frame(width: 16, height: 16)
-            Text("Drag a folder from Finder here")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 72)
-        .background(Palette.groupFill, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Palette.separatorStrong, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("exclusions.drop")
-    }
-
     /// The table, or the state that explains why there is none: no folder
     /// excluded yet, or no folder matching the search.
     @ViewBuilder
@@ -253,12 +230,15 @@ struct ExclusionsPane: View {
 /// footer's `+`.
 @MainActor
 enum FolderDialog {
-    static func present(onChoose: @escaping (String) -> Void) {
+    static func present(
+        message: String = "Choose a folder to keep out of backups",
+        onChoose: @escaping (String) -> Void
+    ) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a folder to keep out of backups"
+        panel.message = message
         panel.directoryURL = URL(fileURLWithPath: dialogDirectory)
         guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) else { return }
         panel.beginSheetModal(for: window) { response in

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The dashboard's sidebar: the Veiled brand and symbol above the five pane rows,
+/// The dashboard's sidebar: the Veiled brand and symbol above the six pane rows,
 /// with the selected row marked by the system's veil tint.
 struct DashboardSidebar: View {
     @Binding var selection: DashboardPane

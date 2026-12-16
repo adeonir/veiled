@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The dashboard window: the settings window the design draws, with the sidebar's
-/// brand and five panes, and one pane at a time in the content area.
+/// brand and six panes, and one pane at a time in the content area.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
@@ -59,6 +59,7 @@ struct DashboardView: View {
         switch pane {
         case .overview: OverviewView()
         case .exclusions: ExclusionsPane(model: exclusions)
+        case .scanLocations: ScanLocationsPane()
         case .rules: RulesPane(model: rulesModel)
         case .automation: AutomationPane()
         case .updates: UpdatesSection()
@@ -108,8 +109,10 @@ private struct DashboardContentHeader: View {
                 .accessibilityIdentifier("exclusions.add")
             }
             if pane == .rules {
-                Button("New Rule") {
+                Button {
                     rulesModel.beginCreation()
+                } label: {
+                    Label("New Rule", systemImage: "plus")
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(rulesModel.isDraftShown)
