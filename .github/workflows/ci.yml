@@ -39,3 +39,7 @@ jobs:
       - name: Test Swift
         working-directory: .
         run: scripts/check-cli swift
+
+      - name: Build app and run unit tests
+        working-directory: .
+        run: xcodebuild test -project App/Veiled.xcodeproj -scheme Veiled -destination 'platform=macOS' -only-testing:VeiledTests -quiet
