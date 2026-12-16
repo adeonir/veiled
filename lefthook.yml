@@ -13,3 +13,16 @@ pre-commit:
       root: rust/
       glob: '*.rs'
       run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE cargo test --bin veiled
+    - name: swift-test
+      glob:
+        - 'Sources/**/*.swift'
+        - 'Tests/**/*.swift'
+        - 'Package.swift'
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE swift test
+    - name: app-build
+      glob:
+        - 'App/**/*.swift'
+        - 'App/project.yml'
+        - 'Sources/**/*.swift'
+        - 'Package.swift'
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE xcodebuild build -project App/Veiled.xcodeproj -scheme Veiled -destination 'platform=macOS,arch=arm64' -quiet
