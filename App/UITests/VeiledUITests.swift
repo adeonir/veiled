@@ -431,7 +431,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the configuration card")
         XCTAssertTrue(dashboard.staticTexts["Valid"].exists, "the config validity")
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.progressBar"].exists, "the segmented progress bar")
-        XCTAssertFalse(dashboard.descendants(matching: .any)["overview.lastScan"].exists, "no scan has run")
         XCTAssertFalse(dashboard.staticTexts["Managed exclusions"].exists, "the old list is gone")
         XCTAssertFalse(dashboard.staticTexts["No exclusions are managed yet."].exists)
     }

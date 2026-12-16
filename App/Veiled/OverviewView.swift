@@ -20,10 +20,6 @@ struct OverviewView: View {
             if let segments = state.impact.segments, !segments.isEmpty {
                 spaceByFolder(segments)
             }
-
-            if case .summary(let summary) = state.scanSummary {
-                LastScanCard(summary: summary)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
@@ -178,95 +174,6 @@ private struct CardTitle: View {
         Text(text)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.secondary)
-    }
-}
-
-/// The folders the last scan excluded from and included in the backup, one row
-/// per folder name with the sizes of same-name folders added up. A long list
-/// scrolls inside the height the pane leaves.
-private struct LastScanCard: View {
-    let summary: ScanSummary
-
-    private struct Row: Identifiable {
-        let name: String
-        let bytes: UInt64
-        var id: String { name }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardTitle(text: "Last scan")
-            ViewThatFits(in: .vertical) {
-                changes
-                ScrollView {
-                    changes
-                }
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Palette.groupFill, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("overview.lastScan")
-    }
-
-    @ViewBuilder
-    private var changes: some View {
-        let excluded = Self.rows(summary.excludedFromBackup)
-        let included = Self.rows(summary.includedInBackup)
-        if excluded.isEmpty && included.isEmpty {
-            // A summary written before the folder lists existed still has its counts.
-            Text(summary.applied + summary.returned == 0
-                ? "No changes"
-                : ScanStatusSection.resultText(applied: summary.applied, returned: summary.returned))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("status.lastScan")
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if !excluded.isEmpty {
-                    group("Excluded from backup", rows: excluded, identifier: "lastScan.excluded")
-                }
-                if !included.isEmpty {
-                    group("Included in backup", rows: included, identifier: "lastScan.included")
-                }
-            }
-        }
-    }
-
-    private func group(_ title: String, rows: [Row], identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            ForEach(rows) { row in
-                HStack(spacing: 8) {
-                    Text(row.name)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    Text(DiskSize.format(row.bytes))
-                        .monospacedDigit()
-                }
-                .font(.system(size: 13))
-                .frame(height: 16)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(identifier)
-    }
-
-    /// One row per folder name, the sizes of same-name folders added up, largest first.
-    private static func rows(_ folders: [ScanSummary.Folder]) -> [Row] {
-        Dictionary(grouping: folders) { ($0.path as NSString).lastPathComponent }
-            .map { name, folders in
-                Row(name: name, bytes: folders.reduce(UInt64(0)) {
-                    $0.addingReportingOverflow($1.bytes).overflow ? .max : $0 + $1.bytes
-                })
-            }
-            .sorted { $0.bytes == $1.bytes ? $0.name < $1.name : $0.bytes > $1.bytes }
     }
 }
 

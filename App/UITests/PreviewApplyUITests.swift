@@ -52,10 +52,6 @@ final class PreviewApplyUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 2 changes · Just now")
-        let excluded = app.descendants(matching: .any)["lastScan.excluded"]
-        XCTAssertTrue(excluded.staticTexts["lost"].waitForExistence(timeout: 5), "the reapplied folder left the backup")
-        XCTAssertFalse(excluded.staticTexts["node_modules"].exists, "the unchecked folder is not listed")
-        XCTAssertTrue(app.descendants(matching: .any)["lastScan.included"].staticTexts["tmp"].exists)
         XCTAssertFalse(fixture.isExcluded("node_modules"), "the unchecked change stays untouched")
         XCTAssertTrue(fixture.isExcluded("lost"))
     }
@@ -101,10 +97,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["dashboard.subtitle"].text, "Last scan applied 3 changes · Just now")
         XCTAssertFalse(app.descendants(matching: .any)["preview.frame"].exists, "the sheet closes")
-        let excluded = app.descendants(matching: .any)["lastScan.excluded"]
-        XCTAssertTrue(excluded.staticTexts["node_modules"].waitForExistence(timeout: 5), "the new folder left the backup")
-        XCTAssertTrue(excluded.staticTexts["lost"].exists, "the reapplied folder left the backup")
-        XCTAssertTrue(app.descendants(matching: .any)["lastScan.included"].staticTexts["tmp"].exists)
     }
 
     // Cancel closes the sheet without applying.
