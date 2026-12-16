@@ -20,4 +20,10 @@ Contexto do Veiled: utilitário macOS que mantém artefatos de desenvolvimento f
 
 - **Registrado:** exclusão sob rastreio do Veiled, com caminho e bytes poupados no registro gerenciado. _Avoid_: excluído.
 - **Excluído do Time Machine:** caminho com o atributo de exclusão presente e respeitado pelo backup. _Avoid_: ignorado.
-- **Reaplicado:** exclusão registrada cujo atributo de exclusão foi reescrito porque não estava mais presente na pasta. _Avoid_: re-excluído, restaurado.
+
+### Pasta e backup
+
+- **Fora do backup (Out of backup):** o estado de uma pasta que o Time Machine não copia. _Avoid_: removida do backup, excluída do backup.
+- **No backup (In backup):** o estado de uma pasta que o Time Machine copia normalmente. _Avoid_: incluída no backup.
+- **Saiu do backup (Excluded from backup):** o evento de um scan que deixa uma pasta fora do backup, qualquer que seja o estado anterior dela. _Avoid_: removida do backup, reaplicado, re-excluído.
+- **Entrou no backup (Included in backup):** o evento de um scan que deixa uma pasta no backup. _Avoid_: voltou ao backup, devolvida ao backup, returned to backup, restaurado.
