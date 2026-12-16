@@ -125,6 +125,7 @@ struct OverviewView: View {
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 134, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.groupFill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
