@@ -10,3 +10,6 @@ docs
 /rust/target
 /.build
 /.swiftpm
+
+# Xcode per-user state
+xcuserdata/
