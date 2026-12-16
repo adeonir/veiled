@@ -40,6 +40,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # The CLI inside the bundle occupies Contents/MacOS/veiled; on a
         # case-insensitive filesystem that name collides with the app's own
         # executable, so the app's executable carries a distinct name.
