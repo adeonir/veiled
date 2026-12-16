@@ -57,7 +57,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var paneContent: some View {
         switch pane {
-        case .overview: OverviewView(onManageExclusions: { pane = .exclusions })
+        case .overview: OverviewView()
         case .exclusions: ExclusionsPane(model: exclusions)
         case .rules: RulesPane(model: rulesModel)
         case .automation: AutomationPane()

@@ -406,9 +406,9 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(registry["paths"] as? [String], [fresh])
     }
 
-    // The Overview lists the managed exclusions with the saved space per folder, the
-    // daemon state, the config validity, and the installed version.
-    func testOverviewListsExclusionsWithSavedSpaceAndStatus() throws {
+    // The Overview shows the saved space, the space by folder with its legend, the
+    // daemon state, and the config validity.
+    func testOverviewShowsSavedSpaceByFolderAndStatus() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
         let folder = try Self.makeFolder(named: "node_modules", bytes: 2048, inside: base)
@@ -420,35 +420,20 @@ final class VeiledUITests: XCTestCase {
 
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        XCTAssertTrue(dashboard.staticTexts["node_modules"].waitForExistence(timeout: 5), "the managed exclusion")
-        XCTAssertTrue(dashboard.staticTexts["2 KB"].exists, "the saved space per folder")
-        XCTAssertEqual(dashboard.staticTexts["overview.outOfBackup.caption"].text, "1 folder excluded")
+        let legend = dashboard.descendants(matching: .any)["overview.legend"]
+        XCTAssertTrue(legend.staticTexts["node_modules"].waitForExistence(timeout: 5), "the folder in the legend")
+        XCTAssertTrue(legend.staticTexts["2 KB"].exists, "the saved space per folder")
+        XCTAssertTrue(dashboard.staticTexts["Space by folder"].exists)
+        XCTAssertEqual(dashboard.staticTexts["overview.outOfBackup.caption"].text, "1 folder out of backup")
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.daemon"].exists, "the daily scan card")
         XCTAssertTrue(dashboard.staticTexts["Inactive"].exists, "the daily scan pill")
         XCTAssertEqual(dashboard.staticTexts["status.nextScan"].text, "Next scan Off")
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.config"].exists, "the configuration card")
         XCTAssertTrue(dashboard.staticTexts["Valid"].exists, "the config validity")
-        let version = dashboard.staticTexts
-            .matching(NSPredicate(format: "label MATCHES %@ OR value MATCHES %@", #"^Veiled \d+(\.\d+)*$"#, #"^Veiled \d+(\.\d+)*$"#)).firstMatch
-        XCTAssertTrue(version.waitForExistence(timeout: 5), "the installed version")
         XCTAssertTrue(dashboard.descendants(matching: .any)["overview.progressBar"].exists, "the segmented progress bar")
-        for header in ["Folder", "Path", "Space saved"] {
-            XCTAssertTrue(dashboard.staticTexts[header].exists, "the \(header) column")
-        }
+        XCTAssertFalse(dashboard.descendants(matching: .any)["overview.lastScan"].exists, "no scan has run")
         XCTAssertFalse(dashboard.staticTexts["Managed exclusions"].exists, "the old list is gone")
         XCTAssertFalse(dashboard.staticTexts["No exclusions are managed yet."].exists)
-    }
-
-    // Manage exclusions switches to the Exclusions pane.
-    func testManageExclusionsSwitchesToTheExclusionsPane() throws {
-        let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
-        defer { app.terminate() }
-
-        let dashboard = app.dashboard()
-        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        dashboard.buttons["overview.manageExclusions"].click()
-        XCTAssertEqual(dashboard.staticTexts["dashboard.title"].value as? String, "Exclusions")
-        XCTAssertTrue(dashboard.textFields["exclusions.search"].waitForExistence(timeout: 5))
     }
 
     // An invalid configuration is shown inside the Configuration card with a
