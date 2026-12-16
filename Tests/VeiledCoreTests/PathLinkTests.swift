@@ -1,0 +1,102 @@
+import Foundation
+import Testing
+@testable import VeiledCore
+
+@Suite struct PathLinkTests {
+    private func makeDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// A link that the app did not create: same path, destination somewhere else.
+    private func makeForeignLink(in directory: URL) throws {
+        try FileManager.default.createSymbolicLink(
+            atPath: directory.appendingPathComponent("veiled").path,
+            withDestinationPath: "/somewhere/else"
+        )
+    }
+
+    /// The link's destination, nil when the link is absent; a dangling link still has one.
+    private func destination(of link: PathLink) -> String? {
+        try? FileManager.default.destinationOfSymbolicLink(atPath: link.linkURL.path)
+    }
+
+    @Test func activationCreatesTheLinkToTheProgram() throws {
+        let directory = try makeDirectory()
+        let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
+        let link = PathLink(directory: directory, programURL: program)
+
+        try link.activate()
+
+        #expect(destination(of: link) == program.path)
+    }
+
+    @Test func activationWhenTheLinkIsAlreadyActiveLeavesItInPlace() throws {
+        let directory = try makeDirectory()
+        let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
+        let link = PathLink(directory: directory, programURL: program)
+        try link.activate()
+
+        try link.activate()
+
+        #expect(destination(of: link) == program.path)
+    }
+
+    @Test func activationWhenAnotherLinkOccupiesThePathFails() throws {
+        let directory = try makeDirectory()
+        try makeForeignLink(in: directory)
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+
+        #expect(throws: (any Error).self) { try link.activate() }
+    }
+
+    @Test func deactivationRemovesTheLink() throws {
+        let directory = try makeDirectory()
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+        try link.activate()
+
+        try link.deactivate()
+
+        #expect(destination(of: link) == nil)
+    }
+
+    @Test func deactivationWithoutTheLinkChangesNothing() throws {
+        let directory = try makeDirectory()
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+
+        try link.deactivate()
+
+        #expect(destination(of: link) == nil)
+    }
+
+    @Test func deactivationKeepsALinkTheAppDidNotCreate() throws {
+        let directory = try makeDirectory()
+        try makeForeignLink(in: directory)
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+
+        try link.deactivate()
+
+        #expect(destination(of: link) == "/somewhere/else")
+    }
+
+    @Test func reportsTheLinkActiveWhileItExists() throws {
+        let directory = try makeDirectory()
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+        #expect(!link.isActive)
+
+        try link.activate()
+        #expect(link.isActive)
+
+        try link.deactivate()
+        #expect(!link.isActive)
+    }
+
+    @Test func reportsAnotherLinkAsInactive() throws {
+        let directory = try makeDirectory()
+        try makeForeignLink(in: directory)
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+
+        #expect(!link.isActive)
+    }
+}

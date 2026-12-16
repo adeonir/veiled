@@ -6,7 +6,7 @@ use indicatif::ProgressBar;
 use crate::{config, daemon, disksize, registry};
 
 pub fn execute(refresh: bool) -> Result<(), Box<dyn std::error::Error>> {
-    print_diagnostics()?;
+    print_diagnostics();
 
     let mut guard = registry::Registry::locked()?;
     let mut reg = guard.load()?;
@@ -44,19 +44,19 @@ pub fn execute(refresh: bool) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn print_diagnostics() -> Result<(), Box<dyn std::error::Error>> {
-    if daemon::is_installed()? {
+fn print_diagnostics() {
+    if daemon::plist_path().is_some_and(|path| path.exists()) {
         println!("{} {}", style("Plist:").bold(), style("installed").green());
 
-        let loaded = if daemon::is_loaded() {
-            style("loaded").green()
-        } else {
-            style("not loaded").yellow()
+        let loaded = match daemon::state() {
+            daemon::ServiceState::Registered => style("registered").green(),
+            daemon::ServiceState::RequiresApproval => style("requires approval").yellow(),
+            daemon::ServiceState::NotRegistered => style("not registered").yellow(),
         };
         println!("{} {loaded}", style("Daemon:").bold());
 
-        match daemon::binary_path() {
-            Ok(path) => {
+        match daemon::program_path() {
+            Some(path) => {
                 let state = if path.is_file() {
                     style("found").green()
                 } else {
@@ -64,11 +64,7 @@ fn print_diagnostics() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 println!("{} {state} {}", style("Binary:").bold(), path.display());
             }
-            Err(e) => println!(
-                "{} {} ({e})",
-                style("Binary:").bold(),
-                style("unknown").red()
-            ),
+            None => println!("{} {}", style("Binary:").bold(), style("unknown").red()),
         }
     } else {
         println!(
@@ -85,6 +81,4 @@ fn print_diagnostics() -> Result<(), Box<dyn std::error::Error>> {
             println!("{}", style(e).dim());
         }
     }
-
-    Ok(())
 }

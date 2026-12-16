@@ -323,20 +323,6 @@ fn is_excluded(path: &Path) -> bool {
 
 // -- status diagnostics --
 
-fn install_plist(sandbox: &Sandbox, binary: &Path) {
-    let agents = sandbox.home.path().join("Library/LaunchAgents");
-    fs::create_dir_all(&agents).unwrap();
-    let binary = binary.display().to_string().replace('&', "&amp;");
-    fs::write(
-        agents.join("com.veiled.agent.plist"),
-        format!(
-            "<plist version=\"1.0\">\n<dict>\n<key>ProgramArguments</key>\n<array>\n\
-             <string>{binary}</string>\n<string>run</string>\n</array>\n</dict>\n</plist>\n"
-        ),
-    )
-    .unwrap();
-}
-
 fn status(sandbox: &Sandbox) -> assert_cmd::assert::Assert {
     sandbox.veiled().arg("status").assert().success()
 }
@@ -355,31 +341,19 @@ fn status_reports_a_missing_plist_without_checking_the_daemon() {
 }
 
 #[test]
-fn status_reports_the_daemon_and_an_existing_binary() {
+fn run_warns_when_the_pinned_disk_access_is_missing() {
     let sandbox = Sandbox::new();
-    let binary = sandbox.home.path().join("tools & apps");
-    fs::write(&binary, "").unwrap();
-    install_plist(&sandbox, &binary);
+    fs::write(sandbox.file("config.toml"), "auto_update = false\n").unwrap();
 
-    status(&sandbox)
-        .stdout(predicate::str::contains("Plist: installed"))
-        .stdout(predicate::str::contains("Daemon:"))
-        .stdout(predicate::str::contains(format!(
-            "Binary: found {}",
-            binary.display()
-        )));
-}
-
-#[test]
-fn status_reports_a_missing_binary() {
-    let sandbox = Sandbox::new();
-    let binary = sandbox.home.path().join("gone/veiled");
-    install_plist(&sandbox, &binary);
-
-    status(&sandbox).stdout(predicate::str::contains(format!(
-        "Binary: missing {}",
-        binary.display()
-    )));
+    sandbox
+        .veiled()
+        .env("VEILED_DISK_ACCESS", "missing")
+        .args(["run", "--dry-run"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "warning: full disk access is missing",
+        ));
 }
 
 #[test]

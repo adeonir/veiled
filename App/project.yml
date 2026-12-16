@@ -1,0 +1,99 @@
+name: Veiled
+options:
+  bundleIdPrefix: com.veiled
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  VeiledPackage:
+    path: ../
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+targets:
+  VeiledApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: Veiled
+      - path: Support/com.veiled.agent.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
+    dependencies:
+      - package: VeiledPackage
+        product: VeiledCore
+      - package: VeiledPackage
+        product: veiled
+        link: false
+        embed: true
+        copy:
+          destination: executables
+    info:
+      path: Veiled/Info.plist
+      properties:
+        CFBundleDisplayName: Veiled
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app
+        # The target name differs from the package's `veiled` so their build
+        # folders do not collide on a case-insensitive filesystem.
+        PRODUCT_NAME: Veiled
+        PRODUCT_MODULE_NAME: VeiledApp
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # The CLI inside the bundle occupies Contents/MacOS/veiled; on a
+        # case-insensitive filesystem that name collides with the app's own
+        # executable, so the app's executable carries a distinct name.
+        EXECUTABLE_NAME: VeiledApp
+        # The package target `veiled` shares the app's case-insensitive
+        # intermediate folder and picks up GeneratedAssetSymbols.swift; the
+        # app uses no generated asset symbols.
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+  VeiledTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: UnitTests
+    dependencies:
+      - target: VeiledApp
+      - package: VeiledPackage
+        product: VeiledCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app.tests
+        GENERATE_INFOPLIST_FILE: true
+        # The app's executable is VeiledApp, not the target name the default assumes.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp
+        BUNDLE_LOADER: $(TEST_HOST)
+  VeiledUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: VeiledApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app.uitests
+        TEST_TARGET_NAME: VeiledApp
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  VeiledApp:
+    build:
+      targets:
+        VeiledApp: all
+        VeiledTests: [test]
+        VeiledUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VeiledTests
+        - VeiledUITests

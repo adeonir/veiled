@@ -32,6 +32,19 @@ struct RunScanTests {
     }
 
     @Test
+    func runWarnsWhenThePinnedDiskAccessIsMissing() throws {
+        var fixture = try RunFixture()
+        fixture.diskAccess = "missing"
+        defer { fixture.cleanUp() }
+        try fixture.writeConfig(extraExclusions: [])
+
+        let result = try fixture.run("--dry-run")
+
+        #expect(result.status == 0)
+        #expect(result.stderr.contains("warning: full disk access is missing"))
+    }
+
+    @Test
     func runMigratesConfigAndAppliesTheScanWithCountsAndSavedSpace() throws {
         let fixture = try RunFixture()
         defer { fixture.cleanUp() }
@@ -173,6 +186,9 @@ private struct RunFixture {
     let root: URL
     let data: URL
     let scan: URL
+    /// The `VEILED_DISK_ACCESS` pin the runs carry: `granted` keeps the existing
+    /// assertions' empty stderr; `missing` exercises the missing-access warning.
+    var diskAccess = "granted"
 
     var legacyConfig: URL { data.appending(path: "config.toml") }
     var legacyRegistry: URL { data.appending(path: "registry.json") }
@@ -244,6 +260,7 @@ private struct RunFixture {
             "HOME": root.path,
             "CFFIXED_USER_HOME": root.path,
             "VEILED_CONFIG_DIR": data.path,
+            "VEILED_DISK_ACCESS": diskAccess,
         ]) { _, fixture in fixture }
         process.arguments = ["run"] + flags
         let stdout = Pipe()

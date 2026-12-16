@@ -16,3 +16,16 @@ indent_size = 4
 
 [Makefile]
 indent_style = tab
+
+# Xcode regenerates these formats with tabs; converting them churns the diffs.
+[*.plist]
+indent_style = tab
+indent_size = 4
+
+[*.pbxproj]
+indent_style = tab
+indent_size = 4
+
+[*.xcscheme]
+indent_style = tab
+indent_size = 4

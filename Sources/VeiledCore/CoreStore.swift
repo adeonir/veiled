@@ -302,6 +302,7 @@ public struct CoreStore: Sendable {
         var object: [String: Any] = ["paths": registry.paths]
         object["saved_bytes"] = registry.savedBytes
         object["last_update_check"] = registry.lastUpdateCheck
+        object["saved_bytes_measured_at"] = registry.savedBytesMeasuredAt
         try write(Self.json(object), to: coreRegistryURL)
         removeLegacy(["registry.json"])
     }
@@ -312,6 +313,27 @@ public struct CoreStore: Sendable {
         for name in names {
             try? fileManager.removeItem(at: directory.appendingPathComponent(name))
         }
+    }
+
+    // MARK: Scan state
+
+    var scanStateURL: URL { directory.appendingPathComponent("core/scan.json") }
+
+    /// Saves the summary of the last completed scan, replacing the previous one.
+    /// The write is atomic under the exclusive lock, so a reader never sees a
+    /// partial file.
+    public func saveScanSummary(_ summary: ScanSummary) throws {
+        try locked {
+            try write(try Self.json(summary.jsonObject), to: scanStateURL)
+        }
+    }
+
+    /// Loads the summary of the last completed scan. `nil` means no scan has run;
+    /// a state file that cannot be parsed throws.
+    public func loadScanSummary() throws -> ScanSummary? {
+        guard let text = try read(scanStateURL),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return try wrap(scanStateURL) { try ScanSummary(table: Self.table(json: text)) }
     }
 
     // MARK: Files

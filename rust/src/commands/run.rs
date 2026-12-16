@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -9,6 +10,7 @@ use crate::{config, daemon, disksize, registry, scanner, tmutil, updater, verbos
 const UPDATE_COOLDOWN_SECS: i64 = 86_400; // 24 hours
 
 pub fn execute(dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
+    check_disk_access();
     if dry_run {
         return preview();
     }
@@ -153,6 +155,34 @@ fn warn_on_failure(result: Result<(), String>) -> Option<()> {
     result
         .map_err(|e| eprintln!("{} {e}", style("warning:").yellow().bold()))
         .ok()
+}
+
+/// Reports the disk access the surface checks at run time, the way the app does in
+/// its warning: a missing access must not turn into a silently incomplete scan. A
+/// probe that does not exist proves nothing, so only a permission refusal warns.
+/// The `VEILED_DISK_ACCESS` environment pins the result for tests (`granted` or
+/// `missing`), following the app's pin.
+fn check_disk_access() {
+    const PROBE: &str = "/Library/Application Support/com.apple.TCC";
+    match std::env::var("VEILED_DISK_ACCESS").ok().as_deref() {
+        Some("granted") => return,
+        Some("missing") => {
+            warn_missing_access();
+            return;
+        }
+        _ => {}
+    }
+    match fs::read_dir(PROBE) {
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => warn_missing_access(),
+        _ => {}
+    }
+}
+
+fn warn_missing_access() {
+    eprintln!(
+        "{} full disk access is missing; system folders may be missed - grant it in System Settings > Privacy & Security > Full Disk Access",
+        style("warning:").yellow().bold()
+    );
 }
 
 fn reconcile(reg: &mut registry::Registry, candidates: Vec<PathBuf>) -> Vec<String> {
