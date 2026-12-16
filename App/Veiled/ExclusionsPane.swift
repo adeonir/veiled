@@ -2,16 +2,17 @@ import AppKit
 import SwiftUI
 import VeiledCore
 
-/// The exclusions pane: folders are added by the header's Add Folder, the footer's
-/// `+`, or by dragging from Finder, found by search, removed with `−` or all at
-/// once, and the footer carries the count and the last measurement with an action
-/// to recalculate. The model is owned by the dashboard, whose header adds folders.
+/// The exclusions pane: folders are added by the header's Add Folder, the table
+/// footer's `+`, or by dragging from Finder, found by search, removed with `−` or
+/// all at once. The pane footer carries the count and the last measurement with
+/// an action to recalculate. The model is owned by the dashboard, whose header
+/// adds folders.
 struct ExclusionsPane: View {
     @Bindable var model: ExclusionsModel
     @State private var confirmingRemoveAll = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 20) {
             searchField
 
             if model.failure != nil {
@@ -52,6 +53,7 @@ struct ExclusionsPane: View {
             }
 
             dropArea
+            actions
         }
         .task {
             await model.load()
@@ -91,8 +93,7 @@ struct ExclusionsPane: View {
             .padding(-SearchFieldCell.ringWidth)
     }
 
-    /// The footer: the `+` and `−` controls, the folder count, the last
-    /// measurement with its recalculation, and Remove All.
+    /// The table footer: the `+` and `−` controls.
     private var footer: some View {
         HStack(spacing: 8) {
             Button {
@@ -116,6 +117,16 @@ struct ExclusionsPane: View {
             .help("Remove the selected exclusion")
             .accessibilityLabel("Remove")
             .accessibilityIdentifier("exclusions.minus")
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+    }
+
+    /// The footer of the pane: the folder count, and the last measurement with
+    /// its recalculation and Remove All.
+    private var actions: some View {
+        HStack(spacing: 12) {
             Text(model.countLabel)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -145,23 +156,25 @@ struct ExclusionsPane: View {
             .disabled(model.entries.isEmpty)
             .accessibilityIdentifier("exclusions.removeAll")
         }
-        .padding(.horizontal, 12)
-        .frame(height: 30)
     }
 
     /// The drop target for folders dragged from Finder.
     private var dropArea: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.down.doc")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.accentSoft)
+                .frame(width: 16, height: 16)
             Text("Drag a folder from Finder here")
                 .font(.system(size: 13))
+                .foregroundStyle(.secondary)
         }
-        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity)
         .frame(height: 72)
+        .background(Palette.groupFill, in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color(nsColor: .separatorColor), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                .strokeBorder(Palette.separatorStrong, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("exclusions.drop")
@@ -206,9 +219,11 @@ struct ExclusionsPane: View {
             TableColumn("Folder") { entry in
                 HStack(spacing: 6) {
                     Image(systemName: "folder")
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                        .frame(width: 14, height: 14)
                     Text(entry.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 13))
                         .lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
@@ -223,11 +238,12 @@ struct ExclusionsPane: View {
             }
             TableColumn("Space saved") { entry in
                 Text(model.sizes[entry.path].map(DiskSize.format) ?? "")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13).monospacedDigit())
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .accessibilityIdentifier("exclusions.size")
             }
             .width(min: 90, ideal: 104, max: 140)
+            .alignment(.trailing)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
     }
@@ -322,6 +338,10 @@ private struct SearchField: NSViewRepresentable {
 /// Redraws when editing starts and ends, so the cell shows the ring only while
 /// the field has focus.
 private final class FocusTrackingField: NSTextField {
+    /// SwiftUI lays the field out by its alignment rect; the text field's default
+    /// insets would widen it past the blocks around it.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
+
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         needsDisplay = true

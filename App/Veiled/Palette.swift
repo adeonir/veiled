@@ -8,6 +8,8 @@ enum Palette {
     static let primaryPressed = hex(0x6949B0)
     /// The wash behind the selected sidebar row, applied at 16%.
     static let selection = hex(0xA78BFA)
+    /// The soft violet of accent icons, such as the drop area arrow.
+    static let accentSoft = hex(0xA78BFA)
 
     /// The on state of the scan status dot and loose success icons.
     static let success = dynamic(light: 0x188A50, dark: 0x5FD49A)
@@ -37,6 +39,8 @@ enum Palette {
     static let borderColor = NSColor(name: nil) { appearance in
         isDark(appearance) ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.1)
     }
+    /// The dashed outline of the drop area.
+    static let separatorStrong = dynamic(light: 0xD2D2D6, dark: 0x48484C)
     /// The ring around a focused field: the primary violet at 50%.
     static let focusRingColor = color(0x8060CD).withAlphaComponent(0.5)
 
