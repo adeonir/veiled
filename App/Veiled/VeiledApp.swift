@@ -25,17 +25,25 @@ struct VeiledApp: App {
 /// The dashboard window. It waits for the app menu or the popover; the UI test
 /// scaffold opens its own window with the same view. The settings window keeps
 /// the size the design draws.
-func DashboardWindow(state: AppState) -> some Scene {
+@MainActor func DashboardWindow(state: AppState) -> some Scene {
     Window("Dashboard", id: "dashboard") {
         DashboardView()
             .environment(state)
             .background(WindowControlsPosition())
+            // The hidden title bar still reserves its height above the content, so
+            // the window would add it to the content's height; the view gives it back.
+            .padding(.top, -titleBarHeight)
     }
     .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 920, height: 570)
     .windowResizability(.contentSize)
     .defaultLaunchBehavior(.suppressed)
 }
+
+/// The height of the title bar of a titled window.
+@MainActor private let titleBarHeight = NSWindow.frameRect(
+    forContentRect: .zero, styleMask: [.titled, .closable, .miniaturizable]
+).height
 
 private struct WindowControlsPosition: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {

@@ -23,7 +23,9 @@ struct DashboardSidebar: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
+        // The top clears the window controls: 16 of margin, the 11 pt controls, and 16 of gap.
+        .padding(.top, 43)
+        .padding([.horizontal, .bottom], 16)
         .frame(width: 186, alignment: .topLeading)
         .frame(maxHeight: .infinity)
         .background(Self.background)
