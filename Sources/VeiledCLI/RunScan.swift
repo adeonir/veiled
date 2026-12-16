@@ -46,11 +46,7 @@ enum RunScan {
     /// scheduled runs the agent performs too. A failed write keeps the scan's own output
     /// as the record of the run.
     private static func saveSummary(_ applied: ScanRunner.Applied, store: CoreStore) {
-        let summary = ScanSummary(
-            date: .now,
-            applied: applied.excluded.count + applied.reapplied.count,
-            returned: applied.returned.count,
-            error: applied.failures.isEmpty ? nil : applied.failures.map(\.message).joined(separator: "; "))
+        let summary = ScanSummary(date: .now, applied: applied)
         do {
             try store.saveScanSummary(summary)
         } catch {

@@ -167,15 +167,10 @@ final class ScanFlow {
         }.value
     }
 
-    /// The summary a completed scan replaces in the state file: the counts of the
-    /// exclusions it applied and returned, and the error when there is one.
+    /// The summary a completed scan replaces in the state file: the counts and the
+    /// folders of the exclusions it applied and returned, and the error when there is one.
     private static func summary(for applied: ScanRunner.Applied) -> ScanSummary {
-        let failures = applied.failures.isEmpty ? nil : applied.failures.map(\.message).joined(separator: "; ")
-        let summary = ScanSummary(
-            date: .now,
-            applied: applied.excluded.count + applied.reapplied.count,
-            returned: applied.returned.count,
-            error: failures)
+        let summary = ScanSummary(date: .now, applied: applied)
         do {
             try store().saveScanSummary(summary)
             return summary
@@ -185,7 +180,9 @@ final class ScanFlow {
                 applied: summary.applied,
                 returned: summary.returned,
                 error: [summary.error, "could not save the scan summary: \(error.localizedDescription)"]
-                    .compactMap { $0 }.joined(separator: "; "))
+                    .compactMap { $0 }.joined(separator: "; "),
+                excludedFromBackup: summary.excludedFromBackup,
+                includedInBackup: summary.includedInBackup)
         }
     }
 }

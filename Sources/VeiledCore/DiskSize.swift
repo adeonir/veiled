@@ -26,12 +26,26 @@ public enum DiskSize {
 
     /// Sums the sizes of all paths, measuring each one concurrently.
     public static func totalSize(of paths: [String]) -> UInt64 {
-        let sizes = Locked([UInt64]())
-        DispatchQueue.concurrentPerform(iterations: paths.count) { i in
-            let size = directorySize(at: paths[i])
-            sizes.mutate { $0.append(size) }
+        sum(of: paths, in: sizes(of: paths))
+    }
+
+    /// Measures each distinct path concurrently, keyed by path.
+    public static func sizes(of paths: [String]) -> [String: UInt64] {
+        let distinct = Array(Set(paths))
+        let sizes = Locked([String: UInt64]())
+        DispatchQueue.concurrentPerform(iterations: distinct.count) { i in
+            let size = directorySize(at: distinct[i])
+            sizes.mutate { $0[distinct[i]] = size }
         }
-        return sizes.value.reduce(0) { $0.addingReportingOverflow($1).overflow ? .max : $0 + $1 }
+        return sizes.value
+    }
+
+    /// Sums the measured size of each path, once per occurrence in `paths`.
+    public static func sum(of paths: [String], in sizes: [String: UInt64]) -> UInt64 {
+        paths.reduce(0) { total, path in
+            let size = sizes[path] ?? 0
+            return total.addingReportingOverflow(size).overflow ? .max : total + size
+        }
     }
 
     /// Whole KB, MB or GB values print without a decimal; others print one decimal.

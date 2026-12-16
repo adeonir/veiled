@@ -324,13 +324,7 @@ public struct CoreStore: Sendable {
     /// partial file.
     public func saveScanSummary(_ summary: ScanSummary) throws {
         try locked {
-            var object: [String: Any] = [
-                "finished_at": Int(summary.date.timeIntervalSince1970),
-                "applied": summary.applied,
-                "returned": summary.returned,
-            ]
-            if let error = summary.error { object["error"] = error }
-            try write(try Self.json(object), to: scanStateURL)
+            try write(try Self.json(summary.jsonObject), to: scanStateURL)
         }
     }
 

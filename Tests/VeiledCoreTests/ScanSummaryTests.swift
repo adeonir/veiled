@@ -45,6 +45,32 @@ private struct Fixture {
         #expect(try f.store.loadScanSummary() == summary)
     }
 
+    @Test func summaryRoundTripsWithItsFolders() throws {
+        let f = try Fixture()
+        let summary = ScanSummary(
+            date: Date(timeIntervalSince1970: 1_764_600_000), applied: 1, returned: 2,
+            excludedFromBackup: [.init(path: "/p/build", bytes: 180)],
+            includedInBackup: [.init(path: "/p/.venv", bytes: 1_400), .init(path: "/p/__pycache__", bytes: 0)])
+        try f.store.saveScanSummary(summary)
+        #expect(try f.store.loadScanSummary() == summary)
+    }
+
+    // A state file written before the folder lists existed loads with empty lists.
+    @Test func stateFileWithoutFolderListsLoadsWithEmptyLists() throws {
+        let f = try Fixture()
+        try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 4, "returned": 1}"#)
+        let summary = try #require(try f.store.loadScanSummary())
+        #expect(summary.applied == 4)
+        #expect(summary.excludedFromBackup.isEmpty)
+        #expect(summary.includedInBackup.isEmpty)
+    }
+
+    @Test func malformedFolderListThrows() throws {
+        let f = try Fixture()
+        try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 1, "returned": 0, "excluded_from_backup": [{"path": "/p/build"}]}"#)
+        #expect(throws: (any Error).self) { try f.store.loadScanSummary() }
+    }
+
     @Test func failedScanSummaryRoundTripsWithItsError() throws {
         let f = try Fixture()
         let date = Date(timeIntervalSince1970: 1_764_600_000)

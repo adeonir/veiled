@@ -32,6 +32,8 @@ public enum ScanRunner {
         public var failures: [Reconfirmation.Failure]
         public var totalExclusions: Int
         public var savedBytes: UInt64?
+        /// The measured size of each excluded, reapplied, and returned folder.
+        public var folderBytes: [String: UInt64] = [:]
     }
 
     /// Computes the preview: the config migration would produce and the registry as
@@ -77,11 +79,16 @@ public enum ScanRunner {
             applied.reapplied = outcome.reapplied
             applied.returned = outcome.returned
             applied.failures = failed
+            var measured: [String: UInt64] = [:]
             if registry.paths != pathsBeforeScan || registry.savedBytes == nil {
-                let bytes = DiskSize.totalSize(of: registry.paths)
+                measured = DiskSize.sizes(of: registry.paths)
+                let bytes = DiskSize.sum(of: registry.paths, in: measured)
                 registry.savedBytes = bytes > 0 ? bytes : nil
                 registry.savedBytesMeasuredAt = bytes > 0 ? Int64(Date.now.timeIntervalSince1970) : nil
             }
+            let changed = Set(applied.excluded + applied.reapplied + applied.returned)
+            measured.merge(DiskSize.sizes(of: Array(changed.filter { measured[$0] == nil }))) { current, _ in current }
+            applied.folderBytes = measured.filter { changed.contains($0.key) }
             applied.totalExclusions = registry.paths.count
             applied.savedBytes = registry.savedBytes
         }

@@ -62,6 +62,22 @@ private struct Fixture {
         #expect(!TimeMachine.isExcluded(returning))
     }
 
+    // The summary lists the new and reapplied folders as excluded from the backup
+    // and the returned folder as included, each with its measured size.
+    @Test func summaryOfAnAppliedScanListsTheFoldersWithTheirSizes() throws {
+        let (fixture, new, lost, returning) = try seeded()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try Data(count: 300).write(to: URL(fileURLWithPath: "\(new)/file"))
+        try Data(count: 200).write(to: URL(fileURLWithPath: "\(lost)/file"))
+        try Data(count: 100).write(to: URL(fileURLWithPath: "\(returning)/file"))
+
+        let applied = try ScanRunner.apply(store: fixture.store)
+        let summary = ScanSummary(date: .now, applied: applied)
+
+        #expect(summary.excludedFromBackup == [.init(path: new, bytes: 300), .init(path: lost, bytes: 200)])
+        #expect(summary.includedInBackup == [.init(path: returning, bytes: 100)])
+    }
+
     @Test func skippedChangesLeaveAttributeRegistryAndConfigUntouched() throws {
         let (fixture, new, lost, returning) = try seeded()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
