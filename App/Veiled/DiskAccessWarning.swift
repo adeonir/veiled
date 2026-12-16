@@ -9,45 +9,29 @@ struct DiskAccessWarning: View {
     var popover = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: popover ? 4 : 8) {
-            HStack(spacing: 6) {
-                if !popover {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color(nsColor: .systemRed))
-                        .font(.system(size: 13))
-                }
-                Text("Full Disk Access required")
-                    .font(.system(size: popover ? 12 : 13, weight: popover ? .semibold : .bold))
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Full Disk Access required")
+                .font(.system(size: popover ? 12 : 13, weight: .semibold))
             Text(explanation)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
-            if popover {
-                Button {
-                    openSystemSettings()
-                } label: {
-                    Text("Open System Settings")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.top, 4)
-                .accessibilityIdentifier("diskAccess.openSystemSettings")
-            } else {
-                Button("Open System Settings") {
-                    openSystemSettings()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .accessibilityIdentifier("diskAccess.openSystemSettings")
+            Button {
+                openSystemSettings()
+            } label: {
+                Text("Open System Settings")
+                    .frame(maxWidth: popover ? .infinity : nil)
             }
+            .buttonStyle(PrimaryButtonStyle())
+            .padding(.top, 4)
+            .accessibilityIdentifier("diskAccess.openSystemSettings")
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .systemRed).opacity(popover ? 0.12 : 0.08), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(nsColor: .systemRed).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color(nsColor: .systemRed).opacity(popover ? 1 : 0.5), lineWidth: 1)
+                .strokeBorder(Color(nsColor: .systemRed), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("diskAccess.warning")
