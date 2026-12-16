@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_08B292DB-1ACA-4365-B6A7-20BA1E32BE59" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1358AA672F48AC01CA89A4AB /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42B21A34F1D8CFD2256DC22 /* OverviewView.swift */; };
 		15D67C596D44B79A75F28AFC /* ImpactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F960AA0CBEF92605943C6F0 /* ImpactView.swift */; };
 		2A1EFB31B6EFFE13A97BCF69 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB6F82F08E5660CE35BB32B6 /* Assets.xcassets */; };
@@ -513,7 +513,7 @@
 /* Begin PBXTargetDependency section */
 		426FBC3366A27B33D6C946DF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */;
+			productRef = "TEMP_08B292DB-1ACA-4365-B6A7-20BA1E32BE59" /* veiled */;
 		};
 		8279C3DA5A2B0C51613213D0 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -532,6 +532,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -626,6 +627,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -814,7 +816,7 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = VeiledCore;
 		};
-		"TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */ = {
+		"TEMP_08B292DB-1ACA-4365-B6A7-20BA1E32BE59" /* veiled */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = veiled;
 		};

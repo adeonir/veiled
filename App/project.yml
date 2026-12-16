@@ -45,6 +45,10 @@ targets:
         # case-insensitive filesystem that name collides with the app's own
         # executable, so the app's executable carries a distinct name.
         EXECUTABLE_NAME: VeiledApp
+        # The package target `veiled` shares the app's case-insensitive
+        # intermediate folder and picks up GeneratedAssetSymbols.swift; the
+        # app uses no generated asset symbols.
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
   VeiledTests:
