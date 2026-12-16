@@ -7,11 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_D4313719-101F-48CF-AA5A-F6F9E6C81147" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		050741519A394FAC3AA55E13 /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1358AA672F48AC01CA89A4AB /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42B21A34F1D8CFD2256DC22 /* OverviewView.swift */; };
 		15D67C596D44B79A75F28AFC /* ImpactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F960AA0CBEF92605943C6F0 /* ImpactView.swift */; };
 		2A1EFB31B6EFFE13A97BCF69 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB6F82F08E5660CE35BB32B6 /* Assets.xcassets */; };
 		2B04A9A2078430B2F839C847 /* UpdatesPaneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28E0B4822F1F356CBA4080F8 /* UpdatesPaneUITests.swift */; };
+		32D213CE00ADE48E437BAD06 /* RulesModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607608CF3DAC4CBF874C927F /* RulesModelTests.swift */; };
 		3623B30CE3AB1B6F98AA222E /* DashboardSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CF464CF9C12FFE5BDC2E5F3 /* DashboardSidebar.swift */; };
 		4380821D722E66BEFF6BFB8E /* ExclusionsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE6724FC62966CA07632E07 /* ExclusionsPane.swift */; };
 		49138E60D19A13FE87ADCB29 /* VeiledSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A45ABC4494AA29F2959FA16C /* VeiledSymbol.swift */; };
@@ -30,6 +31,7 @@
 		8A7C80F56D8CC500A77D2D6B /* AutomationPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535E053C1362FF4D5B630592 /* AutomationPane.swift */; };
 		8E1D90A1C5CAEA1C3F82E662 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B300AA46C98C7213A5040C3 /* Palette.swift */; };
 		97B4E7184C3299364ACD597C /* VeiledCore in Frameworks */ = {isa = PBXBuildFile; productRef = 064604A33C13B36487B705FB /* VeiledCore */; };
+		9C702ED24D99C858EBBF596D /* ScanLocationsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA3CAAE400741D129779FCB /* ScanLocationsModelTests.swift */; };
 		9FD870F38E1D38367E933484 /* ScanLocationsPaneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E3F27C5824D203B9EC7CCE /* ScanLocationsPaneUITests.swift */; };
 		A6E0AA153DD2BC2B8B0F3904 /* RulesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A85A275BCB268A7A01C143FB /* RulesPane.swift */; };
 		AFB0423537E4B12D9BABE5B9 /* StateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24313632FB25CC1FE435B02E /* StateCard.swift */; };
@@ -44,9 +46,17 @@
 		E67CF9965CC8BFDDDB1E4511 /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64927567C15295771A0F865 /* PopoverView.swift */; };
 		EC76CA311BB9D097502681EB /* PreviewApplyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14567642EEBC759E0FD1F58 /* PreviewApplyUITests.swift */; };
 		EDC38CF585D0F2D3B6F3355D /* PaneStateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FB29CDD3B1F9A1F45942B99 /* PaneStateUITests.swift */; };
+		FCE0B56043F1C5B3155D29B3 /* VeiledCore in Frameworks */ = {isa = PBXBuildFile; productRef = 32C629EBB0C67841264ADA9E /* VeiledCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		BD2C9B984BDBAFB1CD1D7006 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 94A925F9BEC95C5B3C3C18EF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2FF4CE8516BE7C18189FC25C;
+			remoteInfo = Veiled;
+		};
 		D9F1315C20D269653E5C29E4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 94A925F9BEC95C5B3C3C18EF /* Project object */;
@@ -92,17 +102,20 @@
 		2925CE2B84DB3ADB4BCB2480 /* com.veiled.agent.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = com.veiled.agent.plist; sourceTree = "<group>"; };
 		3754554F2BEA73AA8E3709B4 /* Veiled.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Veiled.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		38CA3B351286F5EEA97B91A0 /* DashboardPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPane.swift; sourceTree = "<group>"; };
+		3EA157851B402D296F6098E9 /* VeiledTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VeiledTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		45621E2E947B89BEC007D111 /* RulesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesModel.swift; sourceTree = "<group>"; };
 		4BF3460782EF6A2F0C373937 /* RunTimeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTimeFormat.swift; sourceTree = "<group>"; };
 		4F960AA0CBEF92605943C6F0 /* ImpactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactView.swift; sourceTree = "<group>"; };
 		535E053C1362FF4D5B630592 /* AutomationPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationPane.swift; sourceTree = "<group>"; };
 		5CF464CF9C12FFE5BDC2E5F3 /* DashboardSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardSidebar.swift; sourceTree = "<group>"; };
+		607608CF3DAC4CBF874C927F /* RulesModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesModelTests.swift; sourceTree = "<group>"; };
 		623EC48D04F5FC052E5BE486 /* ScanLocationsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLocationsPane.swift; sourceTree = "<group>"; };
 		6B300AA46C98C7213A5040C3 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		7753FF7041CD88925F2C5C8C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		876313080C15AF18CB5B38C4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		8ED272B59C0C3B769C3636A6 /* ExclusionsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExclusionsModel.swift; sourceTree = "<group>"; };
 		98E6B56757F69D35F6F9ED24 /* ScanFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanFlow.swift; sourceTree = "<group>"; };
+		9CA3CAAE400741D129779FCB /* ScanLocationsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanLocationsModelTests.swift; sourceTree = "<group>"; };
 		A45ABC4494AA29F2959FA16C /* VeiledSymbol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeiledSymbol.swift; sourceTree = "<group>"; };
 		A85A275BCB268A7A01C143FB /* RulesPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesPane.swift; sourceTree = "<group>"; };
 		A87A0189DA7B9A631BDC9310 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
@@ -128,6 +141,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				97B4E7184C3299364ACD597C /* VeiledCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B75A1EC8D5C9C8F7BE3C51CF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FCE0B56043F1C5B3155D29B3 /* VeiledCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +229,7 @@
 				2BFE03AEA16501443732C74F /* Packages */,
 				F50D8469F77AE0F394BCB7AE /* Support */,
 				E00F59BC99B797FFE450DF91 /* UITests */,
+				DE96C324BD63CF9811028A95 /* UnitTests */,
 				B547365A3CF089481F121B0D /* Veiled */,
 				ECE400AAB4980E99473519AA /* Products */,
 			);
@@ -259,6 +281,15 @@
 			path = ScanLocations;
 			sourceTree = "<group>";
 		};
+		DE96C324BD63CF9811028A95 /* UnitTests */ = {
+			isa = PBXGroup;
+			children = (
+				607608CF3DAC4CBF874C927F /* RulesModelTests.swift */,
+				9CA3CAAE400741D129779FCB /* ScanLocationsModelTests.swift */,
+			);
+			path = UnitTests;
+			sourceTree = "<group>";
+		};
 		E00F59BC99B797FFE450DF91 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
@@ -276,6 +307,7 @@
 			isa = PBXGroup;
 			children = (
 				3754554F2BEA73AA8E3709B4 /* Veiled.app */,
+				3EA157851B402D296F6098E9 /* VeiledTests.xctest */,
 				B9AA331DD62F1A4541E3697F /* VeiledUITests.xctest */,
 			);
 			name = Products;
@@ -325,6 +357,26 @@
 			productReference = 3754554F2BEA73AA8E3709B4 /* Veiled.app */;
 			productType = "com.apple.product-type.application";
 		};
+		689369F3168EFBB013426952 /* VeiledTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0ED699CE18C34EA7FBFF0AAC /* Build configuration list for PBXNativeTarget "VeiledTests" */;
+			buildPhases = (
+				6EF505A2470CFD56313B34EA /* Sources */,
+				B75A1EC8D5C9C8F7BE3C51CF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8279C3DA5A2B0C51613213D0 /* PBXTargetDependency */,
+			);
+			name = VeiledTests;
+			packageProductDependencies = (
+				32C629EBB0C67841264ADA9E /* VeiledCore */,
+			);
+			productName = VeiledTests;
+			productReference = 3EA157851B402D296F6098E9 /* VeiledTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		A387F759843155233DA0E790 /* VeiledUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F2B09EA0DC8634D8C791A8A4 /* Build configuration list for PBXNativeTarget "VeiledUITests" */;
@@ -355,6 +407,9 @@
 					2FF4CE8516BE7C18189FC25C = {
 						ProvisioningStyle = Manual;
 					};
+					689369F3168EFBB013426952 = {
+						ProvisioningStyle = Manual;
+					};
 					A387F759843155233DA0E790 = {
 						ProvisioningStyle = Manual;
 						TestTargetID = 2FF4CE8516BE7C18189FC25C;
@@ -379,6 +434,7 @@
 			projectRoot = "";
 			targets = (
 				2FF4CE8516BE7C18189FC25C /* Veiled */,
+				689369F3168EFBB013426952 /* VeiledTests */,
 				A387F759843155233DA0E790 /* VeiledUITests */,
 			);
 		};
@@ -396,6 +452,15 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		6EF505A2470CFD56313B34EA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				32D213CE00ADE48E437BAD06 /* RulesModelTests.swift in Sources */,
+				9C702ED24D99C858EBBF596D /* ScanLocationsModelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		99D8C0A3F9DA2E33E20F7FF9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -448,7 +513,12 @@
 /* Begin PBXTargetDependency section */
 		426FBC3366A27B33D6C946DF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_D4313719-101F-48CF-AA5A-F6F9E6C81147" /* veiled */;
+			productRef = "TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */;
+		};
+		8279C3DA5A2B0C51613213D0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2FF4CE8516BE7C18189FC25C /* Veiled */;
+			targetProxy = BD2C9B984BDBAFB1CD1D7006 /* PBXContainerItemProxy */;
 		};
 		855FB41D19F8A6E938D0D701 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -474,6 +544,23 @@
 				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app;
 				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		52DFD1828160FDDE1E7BEC10 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp";
 			};
 			name = Debug;
 		};
@@ -551,6 +638,23 @@
 				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app;
 				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		94AF0F60614B307B7AA79FE0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp";
 			};
 			name = Release;
 		};
@@ -656,6 +760,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0ED699CE18C34EA7FBFF0AAC /* Build configuration list for PBXNativeTarget "VeiledTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				52DFD1828160FDDE1E7BEC10 /* Debug */,
+				94AF0F60614B307B7AA79FE0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		AE034871F0904C30588A6F84 /* Build configuration list for PBXProject "Veiled" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -697,7 +810,11 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = VeiledCore;
 		};
-		"TEMP_D4313719-101F-48CF-AA5A-F6F9E6C81147" /* veiled */ = {
+		32C629EBB0C67841264ADA9E /* VeiledCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VeiledCore;
+		};
+		"TEMP_A868CF78-1E06-42A5-8254-3182C561E500" /* veiled */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = veiled;
 		};

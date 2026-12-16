@@ -30,6 +30,20 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "689369F3168EFBB013426952"
+               BuildableName = "VeiledTests.xctest"
+               BlueprintName = "VeiledTests"
+               ReferencedContainer = "container:Veiled.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "A387F759843155233DA0E790"
                BuildableName = "VeiledUITests.xctest"
                BlueprintName = "VeiledUITests"
@@ -54,6 +68,17 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "689369F3168EFBB013426952"
+               BuildableName = "VeiledTests.xctest"
+               BlueprintName = "VeiledTests"
+               ReferencedContainer = "container:Veiled.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
          <TestableReference
             skipped = "NO"
             parallelizable = "NO">
