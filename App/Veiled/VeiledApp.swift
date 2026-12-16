@@ -26,7 +26,7 @@ struct VeiledApp: App {
 /// scaffold opens its own window with the same view. The settings window keeps
 /// the size the design draws.
 func DashboardWindow(state: AppState) -> some Scene {
-    WindowGroup("Dashboard", id: "dashboard") {
+    Window("Dashboard", id: "dashboard") {
         DashboardView()
             .environment(state)
             .background(WindowControlsPosition())
