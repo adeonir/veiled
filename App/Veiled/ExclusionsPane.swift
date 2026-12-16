@@ -12,10 +12,7 @@ struct ExclusionsPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Search by name or path", text: $model.query)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .accessibilityIdentifier("exclusions.search")
+            searchField
 
             if model.failure != nil {
                 StateCard(
@@ -85,6 +82,13 @@ struct ExclusionsPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exclusions.pane")
+    }
+
+    /// The search field: the magnifier and the query on the content background.
+    private var searchField: some View {
+        SearchField(placeholder: "Search by name or path", text: $model.query, identifier: "exclusions.search")
+            // The view reaches past the 28 pt field by the width of the focus ring.
+            .padding(-SearchFieldCell.ringWidth)
     }
 
     /// The footer: the `+` and `−` controls, the folder count, the last
@@ -251,5 +255,160 @@ enum FolderDialog {
     /// `VEILED_OPEN_PANEL_DIR` pins for UI tests, which cannot navigate the panel.
     private static var dialogDirectory: String {
         ProcessInfo.processInfo.environment["VEILED_OPEN_PANEL_DIR"] ?? NSHomeDirectory()
+    }
+}
+
+/// A search field drawn as the design draws it: the magnifier and the query on the
+/// content background inside a hairline, with the violet ring outside it while
+/// the field has focus.
+private struct SearchField: NSViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    let identifier: String
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = FocusTrackingField()
+        field.cell = SearchFieldCell(textCell: "")
+        field.isEditable = true
+        field.isSelectable = true
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 13)
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.cell?.usesSingleLineMode = true
+        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
+            .font: NSFont.systemFont(ofSize: 13),
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ])
+        field.setAccessibilityIdentifier(identifier)
+        field.delegate = context.coordinator
+        field.stringValue = text
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        if field.stringValue != text {
+            field.stringValue = text
+        }
+    }
+
+    /// The field takes the width it is offered and the height of the field with its ring,
+    /// not the text field's own height.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 240, height: 28 + 2 * SearchFieldCell.ringWidth)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text)
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        let text: Binding<String>
+
+        init(text: Binding<String>) {
+            self.text = text
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            text.wrappedValue = field.stringValue
+        }
+    }
+}
+
+/// Redraws when editing starts and ends, so the cell shows the ring only while
+/// the field has focus.
+private final class FocusTrackingField: NSTextField {
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        needsDisplay = true
+        return became
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        super.textDidEndEditing(notification)
+        needsDisplay = true
+    }
+}
+
+/// Draws the search field inside the room its view leaves for the ring: the
+/// background, the hairline or, with focus, the violet ring, and the magnifier,
+/// and places the text after the magnifier.
+private final class SearchFieldCell: NSTextFieldCell {
+    /// The width of the focus ring, which the view adds around the field.
+    static let ringWidth: CGFloat = 3
+    private static let radius: CGFloat = 6
+    /// 12 of padding, the 16 pt magnifier, and 8 of gap before the text.
+    private static let textInset: CGFloat = 36
+    private static let icon = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
+        .withSymbolConfiguration(
+            NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.secondaryLabelColor])))
+
+    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let field = cellFrame.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
+        let outline = NSBezierPath(roundedRect: field, xRadius: Self.radius, yRadius: Self.radius)
+        Palette.contentColor.setFill()
+        outline.fill()
+        if (controlView as? NSTextField)?.currentEditor() != nil {
+            let ring = NSBezierPath(
+                roundedRect: field.insetBy(dx: -Self.ringWidth / 2, dy: -Self.ringWidth / 2),
+                xRadius: Self.radius + Self.ringWidth / 2, yRadius: Self.radius + Self.ringWidth / 2)
+            ring.lineWidth = Self.ringWidth
+            Palette.focusRingColor.setStroke()
+            ring.stroke()
+        } else {
+            let hairline = NSBezierPath(
+                roundedRect: field.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.radius, yRadius: Self.radius)
+            hairline.lineWidth = 1
+            Palette.borderColor.setStroke()
+            hairline.stroke()
+        }
+        if let icon = Self.icon {
+            let origin = NSPoint(
+                x: field.minX + 12 + (16 - icon.size.width) / 2,
+                y: field.midY - icon.size.height / 2)
+            icon.draw(
+                in: NSRect(origin: origin, size: icon.size), from: .zero, operation: .sourceOver,
+                fraction: 1, respectFlipped: true, hints: nil)
+        }
+        drawInterior(withFrame: cellFrame, in: controlView)
+    }
+
+    /// The editor that macOS lays over the field while it has focus paints no
+    /// background, so the magnifier the cell draws stays visible.
+    override func setUpFieldEditorAttributes(_ textObj: NSText) -> NSText {
+        let editor = super.setUpFieldEditorAttributes(textObj)
+        editor.drawsBackground = false
+        (editor as? NSTextView)?.backgroundColor = .clear
+        return editor
+    }
+
+    override func edit(
+        withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?
+    ) {
+        super.edit(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(
+        withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, start selStart: Int,
+        length selLength: Int
+    ) {
+        super.select(
+            withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj, delegate: delegate,
+            start: selStart, length: selLength)
+    }
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        let field = rect.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
+        let height = (font ?? .systemFont(ofSize: 13)).boundingRectForFont.height.rounded(.up)
+        return NSRect(
+            x: field.minX + Self.textInset,
+            y: field.midY - height / 2,
+            width: max(0, field.width - Self.textInset - 12),
+            height: height)
     }
 }

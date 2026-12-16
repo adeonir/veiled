@@ -27,6 +27,19 @@ enum Palette {
         isDark(appearance) ? NSColor(white: 1, alpha: 0.05) : NSColor(white: 0, alpha: 0.04)
     })
 
+    /// The background of fields and tables: white in Light, near black in Dark.
+    static let content = Color(nsColor: contentColor)
+    static let contentColor = NSColor(name: nil) { appearance in
+        isDark(appearance) ? color(0x1E1E1E) : color(0xFFFFFF)
+    }
+    /// The hairline around fields and tables: black 10% in Light, white 10% in Dark.
+    static let border = Color(nsColor: borderColor)
+    static let borderColor = NSColor(name: nil) { appearance in
+        isDark(appearance) ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.1)
+    }
+    /// The ring around a focused field: the primary violet at 50%.
+    static let focusRingColor = color(0x8060CD).withAlphaComponent(0.5)
+
     /// The backup meter, from the largest folder to the other folders.
     static let meter: [Color] = [
         hex(0x009B5D), hex(0xFF8531), hex(0x809BCE), hex(0xEB534E), hex(0xEAB308),
