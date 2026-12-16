@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Veiled",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     products: [
         .executable(name: "veiled", targets: ["VeiledCLI"]),
         .library(name: "VeiledCore", targets: ["VeiledCore"]),
