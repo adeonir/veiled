@@ -30,20 +30,25 @@ struct DashboardView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if state.diskAccess == .missing {
-                DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
-            }
             DashboardContentHeader(
                 pane: pane,
                 rulesModel: rulesModel,
                 exclusions: exclusions,
                 onPreviewScan: { scanning = true }
             )
+            if state.diskAccess == .missing {
+                DiskAccessWarning(explanation: "Some folders could not be scanned. Grant access to scan every folder.")
+            }
             paneContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(24)
         .frame(width: 734, height: 570, alignment: .topLeading)
+        .background(Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 50 / 255, green: 50 / 255, blue: 50 / 255, alpha: 1)
+                : NSColor(srgbRed: 236 / 255, green: 236 / 255, blue: 236 / 255, alpha: 1)
+        }))
         .sheet(isPresented: $scanning) {
             ScanSheet(onClose: { scanning = false })
         }
