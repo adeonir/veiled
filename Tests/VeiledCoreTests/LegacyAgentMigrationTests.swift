@@ -9,6 +9,12 @@ private enum RegistrationFailure: LocalizedError {
     var errorDescription: String? { "registration denied" }
 }
 
+private enum RemovalFailure: LocalizedError {
+    case denied
+
+    var errorDescription: String? { "permission denied" }
+}
+
 struct LegacyAgentMigrationTests {
     private func makeHome() throws -> URL {
         let home = FileManager.default.temporaryDirectory
@@ -42,6 +48,8 @@ struct LegacyAgentMigrationTests {
             operations: .init(
                 isLoaded: { _ in calls.append("isLoaded"); return true },
                 bootout: { _ in calls.append("bootout") },
+                bootstrap: { _ in calls.append("bootstrap") },
+                removeItem: { _ in calls.append("remove") },
                 register: { calls.append("register") }
             ))
 
@@ -58,6 +66,7 @@ struct LegacyAgentMigrationTests {
         let plist = try plantPlist(in: home)
         var loadedTargets: [String] = []
         var bootedTargets: [String] = []
+        var bootstrapped: [URL] = []
         var registered = false
 
         let outcome = LegacyAgentMigration.migrate(
@@ -65,6 +74,8 @@ struct LegacyAgentMigrationTests {
             operations: .init(
                 isLoaded: { target in loadedTargets.append(target); return false },
                 bootout: { target in bootedTargets.append(target) },
+                bootstrap: { url in bootstrapped.append(url) },
+                removeItem: { try FileManager.default.removeItem(at: $0) },
                 register: { registered = true }
             ))
 
@@ -73,7 +84,8 @@ struct LegacyAgentMigrationTests {
         #expect(!outcome.wasActive)
         #expect(outcome.failure == nil)
         #expect(loadedTargets == [target])
-        #expect(bootedTargets == [target])
+        #expect(bootedTargets.isEmpty)
+        #expect(bootstrapped.isEmpty)
         #expect(!registered)
         #expect(!FileManager.default.fileExists(atPath: plist.path))
     }
@@ -87,12 +99,15 @@ struct LegacyAgentMigrationTests {
         var registered = 0
         var bootedBeforeRegistering = false
         var plistExistedWhenRegistering: Bool?
+        var bootstrapped: [URL] = []
 
         let outcome = LegacyAgentMigration.migrate(
             home: home,
             operations: .init(
                 isLoaded: { _ in true },
                 bootout: { _ in booted = true },
+                bootstrap: { url in bootstrapped.append(url) },
+                removeItem: { try FileManager.default.removeItem(at: $0) },
                 register: {
                     registered += 1
                     bootedBeforeRegistering = booted
@@ -106,32 +121,71 @@ struct LegacyAgentMigrationTests {
         #expect(registered == 1)
         #expect(bootedBeforeRegistering)
         #expect(plistExistedWhenRegistering == false)
+        #expect(bootstrapped.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: plist.path))
     }
 
     @Test
-    func migrationReportsARegistrationFailureAfterRemovingTheLegacyPlist() throws {
+    func migrationRestoresTheActiveLegacyPlistWhenRegistrationFails() throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let plist = try plantPlist(in: home)
+        let original = try Data(contentsOf: plist)
         var registered = false
+        var bootstrapped: [URL] = []
+        var plistExistedWhenBootstrapping: Bool?
 
         let outcome = LegacyAgentMigration.migrate(
             home: home,
             operations: .init(
                 isLoaded: { _ in true },
                 bootout: { _ in },
+                bootstrap: { url in
+                    bootstrapped.append(url)
+                    plistExistedWhenBootstrapping = FileManager.default.fileExists(atPath: url.path)
+                },
+                removeItem: { try FileManager.default.removeItem(at: $0) },
                 register: {
                     registered = true
                     throw RegistrationFailure.denied
                 }
             ))
 
-        #expect(outcome.migrated)
+        #expect(!outcome.migrated)
         #expect(outcome.wasActive)
         #expect(outcome.failure?.contains("registration denied") == true)
         #expect(registered)
-        #expect(!FileManager.default.fileExists(atPath: plist.path))
+        #expect(bootstrapped == [plist])
+        #expect(plistExistedWhenBootstrapping == true)
+        #expect(try Data(contentsOf: plist) == original)
+    }
+
+    @Test
+    func migrationKeepsAnActiveLegacyJobWhenRemovingThePlistFails() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let plist = try plantPlist(in: home)
+        var booted = false
+        var bootstrapped = false
+        var registered = false
+
+        let outcome = LegacyAgentMigration.migrate(
+            home: home,
+            operations: .init(
+                isLoaded: { _ in true },
+                bootout: { _ in booted = true },
+                bootstrap: { _ in bootstrapped = true },
+                removeItem: { _ in throw RemovalFailure.denied },
+                register: { registered = true }
+            ))
+
+        #expect(!outcome.migrated)
+        #expect(outcome.wasActive)
+        #expect(outcome.failure?.contains("could not remove the legacy agent plist: permission denied") == true)
+        #expect(!booted)
+        #expect(!bootstrapped)
+        #expect(!registered)
+        #expect(FileManager.default.fileExists(atPath: plist.path))
     }
 
     @Test
@@ -147,6 +201,8 @@ struct LegacyAgentMigrationTests {
             operations: .init(
                 isLoaded: { _ in calls.append("isLoaded"); return true },
                 bootout: { _ in calls.append("bootout") },
+                bootstrap: { _ in calls.append("bootstrap") },
+                removeItem: { _ in calls.append("remove") },
                 register: { calls.append("register") }
             ))
 

@@ -14,15 +14,21 @@ public enum LegacyAgentMigration {
     public struct Operations {
         public var isLoaded: (String) -> Bool
         public var bootout: (String) -> Void
+        public var bootstrap: (URL) -> Void
+        public var removeItem: (URL) throws -> Void
         public var register: () throws -> Void
 
         public init(
             isLoaded: @escaping (String) -> Bool,
             bootout: @escaping (String) -> Void,
+            bootstrap: @escaping (URL) -> Void,
+            removeItem: @escaping (URL) throws -> Void,
             register: @escaping () throws -> Void
         ) {
             self.isLoaded = isLoaded
             self.bootout = bootout
+            self.bootstrap = bootstrap
+            self.removeItem = removeItem
             self.register = register
         }
 
@@ -33,6 +39,12 @@ public enum LegacyAgentMigration {
                 },
                 bootout: { target in
                     _ = runLaunchctl(arguments: ["bootout", target])
+                },
+                bootstrap: { plist in
+                    _ = runLaunchctl(arguments: ["bootstrap", "gui/\(getuid())", plist.path])
+                },
+                removeItem: { plist in
+                    try FileManager.default.removeItem(at: plist)
                 },
                 register: {
                     try AgentService().register()
@@ -85,12 +97,22 @@ public enum LegacyAgentMigration {
             return Outcome(migrated: false, wasActive: false, failure: nil)
         }
 
+        let saved: Data
+        do {
+            saved = try Data(contentsOf: plist)
+        } catch {
+            return Outcome(
+                migrated: false,
+                wasActive: false,
+                failure: "could not read the legacy agent plist: \(error.localizedDescription)"
+            )
+        }
+
         let target = "gui/\(getuid())/\(label)"
         let wasActive = operations.isLoaded(target)
-        operations.bootout(target)
 
         do {
-            try FileManager.default.removeItem(at: plist)
+            try operations.removeItem(plist)
         } catch {
             return Outcome(
                 migrated: false,
@@ -103,14 +125,29 @@ public enum LegacyAgentMigration {
             return Outcome(migrated: true, wasActive: false, failure: nil)
         }
 
+        operations.bootout(target)
+
         do {
             try operations.register()
             return Outcome(migrated: true, wasActive: true, failure: nil)
         } catch {
+            let registrationFailure = "could not register the agent: \(error.localizedDescription)"
+            do {
+                try FileManager.default.createDirectory(
+                    at: plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try saved.write(to: plist, options: .atomic)
+                operations.bootstrap(plist)
+            } catch {
+                return Outcome(
+                    migrated: false,
+                    wasActive: true,
+                    failure: "\(registrationFailure); could not restore the legacy agent plist: \(error.localizedDescription)"
+                )
+            }
             return Outcome(
-                migrated: true,
+                migrated: false,
                 wasActive: true,
-                failure: "could not register the agent: \(error.localizedDescription)"
+                failure: registrationFailure
             )
         }
     }
