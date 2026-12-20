@@ -5,7 +5,9 @@ on:
     tags: ["v*"]
 
 env:
-  CARGO_TERM_COLOR: always
+  VEILED_NOTARY_PROFILE: notary
+  VEILED_SPARKLE_ACCOUNT: veiled
+  SPARKLE_VERSION: 2.11.0
 
 jobs:
   release:
@@ -18,80 +20,113 @@ jobs:
       - name: Check the version matches the tag
         run: |
           version="${GITHUB_REF_NAME#v}"
-          cli_version="$(sed -n 's/^let veiledVersion = "\(.*\)"$/\1/p' Sources/VeiledCLI/main.swift)"
-          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -1)"
-          if [ "$cli_version" != "$version" ]; then
-            echo "::error::veiledVersion is $cli_version but the tag is $version"
-            exit 1
-          fi
-          if [ "$cargo_version" != "$version" ]; then
-            echo "::error::Cargo.toml is $cargo_version but the tag is $version"
+          app_version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION: "\(.*\)"$/\1/p' App/project.yml | head -1)"
+          if [ "$app_version" != "$version" ]; then
+            echo "::error::MARKETING_VERSION is $app_version but the tag is $version"
             exit 1
           fi
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin
-
-      - name: Build arm64
-        working-directory: rust
-        run: cargo build --release
-
-      - name: Build x64
-        working-directory: rust
-        run: cargo build --release --target x86_64-apple-darwin
-
-      - name: Prepare binaries
+      - name: Install Sparkle tools
         run: |
-          cp rust/target/release/veiled veiled-macos-arm64
-          cp rust/target/x86_64-apple-darwin/release/veiled veiled-macos-x64
+          curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
+            -o "$RUNNER_TEMP/sparkle.tar.xz"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP"
+          for tool in generate_keys sign_update generate_appcast; do
+            if [ ! -x "$RUNNER_TEMP/bin/$tool" ]; then
+              echo "::error::Sparkle tool $tool is missing from the release archive"
+              exit 1
+            fi
+          done
+          echo "SPARKLE_BIN_DIR=$RUNNER_TEMP/bin" >> "$GITHUB_ENV"
 
-      - name: Compute checksums
-        id: hashes
+      - name: Import Developer ID certificate
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
-          shasum -a 256 veiled-macos-arm64 > veiled-macos-arm64.sha256
-          shasum -a 256 veiled-macos-x64 > veiled-macos-x64.sha256
-          echo "arm64=$(awk '{print $1}' veiled-macos-arm64.sha256)" >> "$GITHUB_OUTPUT"
-          echo "x64=$(awk '{print $1}' veiled-macos-x64.sha256)" >> "$GITHUB_OUTPUT"
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" \
+            -k "$keychain" -P "$CERTIFICATE_PASSWORD" -A
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -s "$keychain"
+          rm -f "$RUNNER_TEMP/certificate.p12"
 
-      - name: Create release
-        run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" \
-              veiled-macos-arm64 \
-              veiled-macos-arm64.sha256 \
-              veiled-macos-x64 \
-              veiled-macos-x64.sha256 \
-              --clobber
-          else
-            gh release create "${{ github.ref_name }}" \
-              veiled-macos-arm64 \
-              veiled-macos-arm64.sha256 \
-              veiled-macos-x64 \
-              veiled-macos-x64.sha256 \
-              --title "${{ github.ref_name }}" \
-              --generate-notes
+          identity="$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          if [ -z "$identity" ]; then
+            echo "::error::No Developer ID Application identity found in the imported certificate"
+            exit 1
           fi
+          echo "VEILED_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Configure notarization
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool store-credentials "$VEILED_NOTARY_PROFILE" \
+            --keychain "$RUNNER_TEMP/build.keychain-db" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD"
+
+      - name: Import Sparkle EdDSA key
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle-ed-key"
+          "$SPARKLE_BIN_DIR/generate_keys" \
+            --account "$VEILED_SPARKLE_ACCOUNT" -f "$RUNNER_TEMP/sparkle-ed-key"
+          rm -f "$RUNNER_TEMP/sparkle-ed-key"
+
+      - name: Build signed and notarized distribution
+        run: |
+          set -eo pipefail
+          scripts/package-distribution | tee "$RUNNER_TEMP/package.log"
+          distribution_dir="$(sed -n 's/^Distribution directory: //p' "$RUNNER_TEMP/package.log" | tail -1)"
+          if [ -z "$distribution_dir" ] || [ ! -f "$distribution_dir/Veiled.zip" ]; then
+            echo "::error::package-distribution did not produce Veiled.zip"
+            exit 1
+          fi
+          echo "DISTRIBUTION_DIR=$distribution_dir" >> "$GITHUB_ENV"
+
+      - name: Generate Sparkle appcast
+        run: |
+          mkdir -p release
+          cp "$DISTRIBUTION_DIR/Veiled.zip" release/Veiled.zip
+          "$SPARKLE_BIN_DIR/generate_appcast" \
+            --account "$VEILED_SPARKLE_ACCOUNT" \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/" \
+            -o release/appcast.xml \
+            release
+          if [ ! -s release/appcast.xml ]; then
+            echo "::error::generate_appcast did not produce appcast.xml"
+            exit 1
+          fi
+
+      - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update Homebrew formula
-        if: env.HOMEBREW_TAP_TOKEN != ''
-        env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          VERSION="${{ github.ref_name }}"
-          VERSION="${VERSION#v}"
+          assets=(release/Veiled.zip release/appcast.xml)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi
 
-          git clone https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/adeonir/homebrew-tap.git /tmp/homebrew-tap
-          cd /tmp/homebrew-tap
-
-          sed -i '' "s/version \".*\"/version \"${VERSION}\"/" Formula/veiled.rb
-          sed -i '' "/veiled-macos-arm64/{n;s/sha256 \".*\"/sha256 \"${{ steps.hashes.outputs.arm64 }}\"/;}" Formula/veiled.rb
-          sed -i '' "/veiled-macos-x64/{n;s/sha256 \".*\"/sha256 \"${{ steps.hashes.outputs.x64 }}\"/;}" Formula/veiled.rb
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Formula/veiled.rb
-          git commit -m "veiled ${{ github.ref_name }}"
-          git push
+      - name: Remove build keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
