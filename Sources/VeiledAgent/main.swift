@@ -20,16 +20,18 @@ private func post(_ notice: ScanNotice) {
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     let done = DispatchSemaphore(value: 0)
     center.requestAuthorization(options: [.alert]) { granted, error in
-        defer { done.signal() }
         if let error {
             warn("could not request notification permission: \(error.localizedDescription)")
+            done.signal()
         } else if !granted {
             warn("notifications are not allowed")
+            done.signal()
         } else {
             center.add(request) { error in
                 if let error {
                     warn("could not post the notification: \(error.localizedDescription)")
                 }
+                done.signal()
             }
         }
     }
