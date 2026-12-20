@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import VeiledCore
 
@@ -101,7 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               environment["XCTestConfigurationFilePath"] == nil,
               environment["XCTestBundlePath"] == nil
         else { return }
-        LegacyAgentMigration.migrate()
+        let outcome = LegacyAgentMigration.migrate()
+        if let failure = outcome.failure {
+            FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
