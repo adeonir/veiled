@@ -32,7 +32,7 @@ public struct AgentService {
     /// Resolves the bundle root that owns an executable: the deepest ancestor directory whose
     /// `Contents` child contains the (symlink-resolved) executable. Nil when the path holds
     /// no bundle, such as a SwiftPM build product.
-    static func bundleRoot(ofExecutable url: URL?) -> URL? {
+    public static func bundleRoot(ofExecutable url: URL?) -> URL? {
         guard let url else { return nil }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         let parts = resolved.pathComponents

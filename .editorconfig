@@ -14,6 +14,9 @@ indent_size = 4
 [*.swift]
 indent_size = 4
 
+[scripts/*]
+indent_size = 4
+
 [Makefile]
 indent_style = tab
 

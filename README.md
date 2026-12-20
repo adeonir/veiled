@@ -9,7 +9,7 @@ Time Machine doesn't support wildcard exclusion rules -- only absolute paths. Th
 ## Install
 
 ```sh
-brew install adeonir/tap/veiled
+brew install --cask adeonir/tap/veiled
 ```
 
 ## Quick start

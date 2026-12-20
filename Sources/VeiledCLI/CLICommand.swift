@@ -27,23 +27,6 @@ func execute(_ invocation: CLIInvocation) async throws {
     case .add(let path): try ExclusionCommands().add(path)
     case .remove(let path): try ExclusionCommands().remove(path, verbose: invocation.verbose)
     case .status(let refresh): showStatus(refresh: refresh)
-    case .update:
-        let endpoint = debugReleaseEndpoint() ?? ReleaseChecker.latestReleaseURL
-        if let latest = try await ReleaseChecker().latestVersion(comparedTo: veiledVersion, endpoint: endpoint) {
-            print("Update available: \(veiledVersion) → \(latest)")
-        } else {
-            print("Already up to date (\(veiledVersion)).")
-        }
+    case .update: try runUpdate(verbose: invocation.verbose)
     }
-}
-
-/// The local endpoint the integration tests serve releases from; a release build ignores it.
-private func debugReleaseEndpoint() -> URL? {
-    #if DEBUG
-    guard let value = ProcessInfo.processInfo.environment["VEILED_RELEASES_URL"],
-          let url = URL(string: value), url.scheme == "http", url.host == "127.0.0.1" else { return nil }
-    return url
-    #else
-    return nil
-    #endif
 }

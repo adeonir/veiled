@@ -1,7 +1,8 @@
 import Darwin
 import Foundation
+import VeiledCore
 
-let veiledVersion = "0.0.12"
+let veiledVersion = VeiledVersion.current()
 
 do {
     switch try CLIRequest.parse(Array(CommandLine.arguments.dropFirst())) {
