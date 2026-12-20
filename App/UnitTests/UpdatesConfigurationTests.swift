@@ -28,4 +28,27 @@ final class UpdatesConfigurationTests: XCTestCase {
         XCTAssertEqual(info("SUAutomaticallyUpdate") as? Bool, false)
         XCTAssertEqual(info("SUAllowsAutomaticUpdates") as? Bool, false)
     }
+
+    func testTheBundledCommandReportsTheAppsVersion() throws {
+        let version = try XCTUnwrap(info("CFBundleShortVersionString") as? String)
+        let command = Bundle.main.bundleURL.appending(path: "Contents/MacOS/veiled")
+        let process = Process()
+        process.executableURL = command
+        process.arguments = ["--version"]
+        let stdout = Pipe()
+        let stderr = Pipe()
+        process.standardOutput = stdout
+        process.standardError = stderr
+        try process.run()
+        let output = stdout.fileHandleForReading.readDataToEndOfFile()
+        let errors = stderr.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+
+        XCTAssertEqual(process.terminationStatus, 0)
+        XCTAssertEqual(String(decoding: errors, as: UTF8.self), "")
+        XCTAssertEqual(
+            String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
+            "veiled \(version)"
+        )
+    }
 }
