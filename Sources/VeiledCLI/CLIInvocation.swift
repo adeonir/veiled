@@ -100,7 +100,7 @@ private enum CommandName: String, CaseIterable {
         case .add: "Add a directory to the custom exclusion list"
         case .remove: "Remove a directory from the exclusion list"
         case .status: "Show daemon state and exclusion stats"
-        case .update: "Check for the latest version"
+        case .update: "Update veiled to the latest version"
         }
     }
 

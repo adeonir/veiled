@@ -4,76 +4,165 @@ import Testing
 private final class UpdateBundleMarker {}
 
 struct UpdateCommandTests {
-    @Test(arguments: [
-        ("v0.0.13", "Update available: 0.0.12 → 0.0.13"),
-        ("0.0.12", "Already up to date (0.0.12)."),
-        ("v0.0.9", "Already up to date (0.0.12)."),
-        ("v0.0.12-beta.1", "Already up to date (0.0.12)."),
-    ])
-    func reportsReleaseWithoutInstalling(tag: String, expected: String) throws {
-        let result = try invokeUpdate(body: "{\"tag_name\":\"\(tag)\"}")
+    @Test
+    func updateChecksImmediatelyAndInstallsThroughSparkle() throws {
+        let bundle = try makeBundle()
+        let result = try invokeUpdate(bundle: bundle, status: 0)
+
         #expect(result.status == 0)
-        #expect(result.stdout.contains(expected))
+        #expect(result.stdout.contains("Update installed."))
+        #expect(result.stderr.isEmpty)
+        #expect(result.arguments == [
+            bundle.app.resolvingSymlinksInPath().path,
+            "--check-immediately",
+            "--user-agent-name",
+            "veiled",
+        ])
+    }
+
+    @Test
+    func updateReportsUpToDateWhenSparkleFindsNoUpdate() throws {
+        let bundle = try makeBundle()
+        let result = try invokeUpdate(bundle: bundle, status: 4)
+
+        #expect(result.status == 0)
+        #expect(result.stdout.contains("Already up to date (0.0.12)."))
         #expect(result.stderr.isEmpty)
     }
 
-    @Test(arguments: [(200, "{}"), (200, "invalid"), (503, "{}"), (200, "{\"tag_name\":\"bad\"}")])
-    func releaseFailuresReportCommandError(status: Int, body: String) throws {
-        let result = try invokeUpdate(body: body, status: status)
+    @Test
+    func updatePassesVerboseToSparkle() throws {
+        let bundle = try makeBundle()
+        let result = try invokeUpdate(bundle: bundle, arguments: ["update", "--verbose"], status: 0)
+
+        #expect(result.status == 0)
+        #expect(result.arguments == [
+            bundle.app.resolvingSymlinksInPath().path,
+            "--check-immediately",
+            "--user-agent-name",
+            "veiled",
+            "--verbose",
+        ])
+    }
+
+    @Test
+    func updateMapsSparkleFailuresToCommandError() throws {
+        for status: Int32 in [1, 2, 3, 5, 6, 8] {
+            let bundle = try makeBundle()
+            let result = try invokeUpdate(bundle: bundle, status: status)
+
+            #expect(result.status == 1)
+            #expect(result.stdout.isEmpty)
+            #expect(result.stderr.hasPrefix("error: "))
+        }
+    }
+
+    @Test
+    func updateReportsTheSparkleDiagnosticOnFailure() throws {
+        let bundle = try makeBundle()
+        let result = try invokeUpdate(bundle: bundle, status: 8, stderr: "cannot replace the app")
+
+        #expect(result.status == 1)
+        #expect(result.stdout.isEmpty)
+        #expect(result.stderr.hasPrefix("error: "))
+        #expect(result.stderr.contains("cannot replace the app"))
+    }
+
+    @Test
+    func updateWithoutTheSparkleHelperReportsCommandError() throws {
+        let bundle = try makeBundle(includeSparkle: false)
+        let result = try invokeUpdate(bundle: bundle, status: 0)
+
         #expect(result.status == 1)
         #expect(result.stdout.isEmpty)
         #expect(result.stderr.hasPrefix("error: "))
     }
+
+    @Test
+    func updateThroughASymlinkedCommandUpdatesTheBundleItPointsTo() throws {
+        let bundle = try makeBundle()
+        let linkDirectory = bundle.root.appending(path: "bin")
+        try FileManager.default.createDirectory(at: linkDirectory, withIntermediateDirectories: true)
+        let link = linkDirectory.appending(path: "veiled")
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: bundle.app.appending(path: "Contents/MacOS/veiled")
+        )
+
+        let result = try invokeUpdate(bundle: bundle, executable: link, status: 0)
+
+        #expect(result.status == 0)
+        #expect(result.arguments.first == bundle.app.resolvingSymlinksInPath().path)
+    }
 }
 
-private func invokeUpdate(body: String, status: Int = 200) throws -> (status: Int32, stdout: String, stderr: String) {
-    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let portFile = directory.appending(path: "port")
-    let server = Process()
-    server.executableURL = URL(filePath: "/usr/bin/python3")
-    server.arguments = ["-c", """
-    import http.server, os, sys
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            assert self.path == '/repos/adeonir/veiled/releases/latest'
-            self.send_response(int(sys.argv[2]))
-            self.end_headers()
-            self.wfile.write(sys.argv[3].encode())
-        def log_message(self, *args): pass
-    server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
-    with open(sys.argv[1] + '.tmp', 'w') as f: f.write(str(server.server_port))
-    os.replace(sys.argv[1] + '.tmp', sys.argv[1])
-    server.handle_request()
-    """, portFile.path, String(status), body]
-    try server.run()
-    defer { if server.isRunning { server.terminate() }; server.waitUntilExit() }
-    let deadline = Date().addingTimeInterval(10)
-    while !FileManager.default.fileExists(atPath: portFile.path), Date() < deadline {
-        Thread.sleep(forTimeInterval: 0.01)
+private struct FakeBundle {
+    let root: URL
+    let app: URL
+}
+
+private func makeBundle(includeSparkle: Bool = true) throws -> FakeBundle {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let app = root.appending(path: "Veiled.app")
+    let binaries = app.appending(path: "Contents/MacOS")
+    try FileManager.default.createDirectory(at: binaries, withIntermediateDirectories: true)
+    try FileManager.default.copyItem(
+        at: Bundle(for: UpdateBundleMarker.self).bundleURL.deletingLastPathComponent().appending(path: "veiled"),
+        to: binaries.appending(path: "veiled")
+    )
+    if includeSparkle {
+        let sparkle = binaries.appending(path: "sparkle")
+        let script = """
+        #!/bin/sh
+        : > "$VEILED_TEST_ARGS"
+        for argument in "$@"; do
+            printf '%s\\n' "$argument" >> "$VEILED_TEST_ARGS"
+        done
+        if [ -n "${VEILED_TEST_STDERR:-}" ]; then
+            printf '%s\\n' "$VEILED_TEST_STDERR" >&2
+        fi
+        exit "${VEILED_TEST_STATUS:-0}"
+        """
+        try Data(script.utf8).write(to: sparkle)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sparkle.path)
     }
-    let port = try String(contentsOf: portFile, encoding: .utf8)
+    return FakeBundle(root: root, app: app)
+}
+
+private func invokeUpdate(
+    bundle: FakeBundle,
+    executable: URL? = nil,
+    arguments: [String] = ["update"],
+    status: Int32 = 0,
+    stderr: String = ""
+) throws -> (status: Int32, stdout: String, stderr: String, arguments: [String]) {
+    defer { try? FileManager.default.removeItem(at: bundle.root) }
+    let argsFile = bundle.root.appending(path: "args")
     let process = Process()
-    let products = Bundle(for: UpdateBundleMarker.self).bundleURL.deletingLastPathComponent()
-    process.executableURL = products.appending(path: "veiled")
-    let before = try Data(contentsOf: process.executableURL!)
-    process.arguments = ["update"]
-    process.currentDirectoryURL = directory
+    process.executableURL = executable ?? bundle.app.appending(path: "Contents/MacOS/veiled")
+    process.arguments = arguments
+    process.currentDirectoryURL = bundle.root
     process.environment = [
-        "HOME": directory.path,
-        "VEILED_CONFIG_DIR": directory.appending(path: "config").path,
-        "VEILED_RELEASES_URL": "http://127.0.0.1:\(port)/repos/adeonir/veiled/releases/latest",
+        "HOME": bundle.root.path,
+        "VEILED_CONFIG_DIR": bundle.root.appending(path: "config").path,
+        "VEILED_TEST_ARGS": argsFile.path,
+        "VEILED_TEST_STATUS": String(status),
+        "VEILED_TEST_STDERR": stderr,
     ]
     let stdout = Pipe()
-    let stderr = Pipe()
+    let stderrPipe = Pipe()
     process.standardOutput = stdout
-    process.standardError = stderr
+    process.standardError = stderrPipe
     try process.run()
     let output = stdout.fileHandleForReading.readDataToEndOfFile()
-    let errors = stderr.fileHandleForReading.readDataToEndOfFile()
+    let errors = stderrPipe.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
-    #expect(try Data(contentsOf: process.executableURL!) == before)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() == ["port"])
-    return (process.terminationStatus, String(decoding: output, as: UTF8.self), String(decoding: errors, as: UTF8.self))
+    let recorded = (try? String(contentsOf: argsFile, encoding: .utf8)) ?? ""
+    let recordedArguments = recorded.split(separator: "\n").map(String.init)
+    return (
+        process.terminationStatus,
+        String(decoding: output, as: UTF8.self),
+        String(decoding: errors, as: UTF8.self),
+        recordedArguments
+    )
 }
