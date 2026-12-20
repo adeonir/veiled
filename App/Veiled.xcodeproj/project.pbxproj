@@ -20,6 +20,7 @@
 		4CA940FED350B4D9753A794E /* RulesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A85A275BCB268A7A01C143FB /* RulesPane.swift */; };
 		5C882F6CAE05E04693DFC3ED /* ImpactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F960AA0CBEF92605943C6F0 /* ImpactView.swift */; };
 		74AD317E00118BC0789DEE04 /* VeiledSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A45ABC4494AA29F2959FA16C /* VeiledSymbol.swift */; };
+		7841B7B91613EBCA6A1C9F0F /* VeiledAgent in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_E1DF02F6-B099-4111-893E-DE4EB7124EDB" /* VeiledAgent */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		7B16F00CB818F15E1C2C438F /* UpdatesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9A14E5DAC89E5EAC930278 /* UpdatesSection.swift */; };
 		7C3B2B6478CB341937BB1A2C /* Automation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5BFBC0A9AF0122E7E6DBA5 /* Automation.swift */; };
 		8526FFA86B88EC158C315315 /* ScanStatusSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D25EE4D16ADB52F95CDCD262 /* ScanStatusSection.swift */; };
@@ -74,6 +75,7 @@
 			dstSubfolderSpec = 6;
 			files = (
 				90868A715ABCC6208AADB23C /* veiled in Embed Dependencies */,
+				7841B7B91613EBCA6A1C9F0F /* VeiledAgent in Embed Dependencies */,
 			);
 			name = "Embed Dependencies";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -348,6 +350,7 @@
 			);
 			dependencies = (
 				E7A053D5500C6616423C4EBC /* PBXTargetDependency */,
+				9CF3CFA8EF9A9D5CBB22AC92 /* PBXTargetDependency */,
 			);
 			name = VeiledApp;
 			packageProductDependencies = (
@@ -524,6 +527,10 @@
 		E7A053D5500C6616423C4EBC /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			productRef = "TEMP_468BA57B-16B4-48EB-8D1E-BDCC36F3221E" /* veiled */;
+		};
+		9CF3CFA8EF9A9D5CBB22AC92 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = "TEMP_E1DF02F6-B099-4111-893E-DE4EB7124EDB" /* VeiledAgent */;
 		};
 /* End PBXTargetDependency section */
 
@@ -823,6 +830,10 @@
 		"TEMP_468BA57B-16B4-48EB-8D1E-BDCC36F3221E" /* veiled */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = veiled;
+		};
+		"TEMP_E1DF02F6-B099-4111-893E-DE4EB7124EDB" /* VeiledAgent */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VeiledAgent;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -5,12 +5,13 @@ import ServiceManagement
 ///
 /// The controller follows the BundleProgram semantics: the plist is a file inside the bundle at
 /// `Contents/Library/LaunchAgents/com.veiled.agent.plist`, and the program it points at is the
-/// CLI inside the same bundle (`Contents/MacOS/veiled`). The bundle owns the plist's content;
-/// the controller only queries, registers, unregisters, and launches the program.
+/// agent inside the same bundle (`Contents/MacOS/VeiledAgent`), which runs the CLI beside it.
+/// The bundle owns the plist's content; the controller only queries, registers, unregisters,
+/// and launches the program.
 ///
 /// Once the bundle exists, the app side must place the plist named `com.veiled.agent.plist`
 /// inside `Contents/Library/LaunchAgents` with the label `com.veiled.agent`, `BundleProgram`
-/// and `ProgramArguments` pointing at `Contents/MacOS/veiled` with the argument `run`,
+/// and `ProgramArguments` pointing at `Contents/MacOS/VeiledAgent`,
 /// `StartCalendarInterval` at hour 3 and minute 0, and `RunAtLoad` false. The plist carries no
 /// log paths: launchd refuses the home-relative ones the data directory needs (`EX_CONFIG`),
 /// and the absolute path is not known until the bundle is installed.
@@ -54,7 +55,7 @@ public struct AgentService {
         bundleURL.appending(path: "Contents/Library/LaunchAgents/\(Self.plistName)")
     }
 
-    /// The CLI inside the bundle that the plist runs.
+    /// The CLI inside the bundle that the agent runs.
     public var programURL: URL {
         bundleURL.appending(path: "Contents/MacOS/\(Self.programName)")
     }

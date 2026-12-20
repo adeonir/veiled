@@ -5,11 +5,10 @@
 	<key>Label</key>
 	<string>com.veiled.agent</string>
 	<key>BundleProgram</key>
-	<string>Contents/MacOS/veiled</string>
+	<string>Contents/MacOS/VeiledAgent</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>Contents/MacOS/veiled</string>
-		<string>run</string>
+		<string>Contents/MacOS/VeiledAgent</string>
 	</array>
 	<key>StartCalendarInterval</key>
 	<dict>
