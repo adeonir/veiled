@@ -19,11 +19,11 @@ if [[ -z "$identity" ]]; then
     exit 2
 fi
 if [[ -z "$sparkle_bin" ]]; then
-    echo "Set SPARKLE_BIN_DIR to the directory containing Sparkle's generate_keys and sign_update." >&2
+    echo "Set SPARKLE_BIN_DIR to the directory containing Sparkle's generate_keys, sign_update, and generate_appcast." >&2
     exit 2
 fi
-if [[ ! -x "$sparkle_bin/generate_keys" || ! -x "$sparkle_bin/sign_update" ]]; then
-    echo "Sparkle's generate_keys and sign_update must be executable in SPARKLE_BIN_DIR." >&2
+if [[ ! -x "$sparkle_bin/generate_keys" || ! -x "$sparkle_bin/sign_update" || ! -x "$sparkle_bin/generate_appcast" ]]; then
+    echo "Sparkle's generate_keys, sign_update, and generate_appcast must be executable in SPARKLE_BIN_DIR." >&2
     exit 2
 fi
 
@@ -32,7 +32,9 @@ work_dir=$(mktemp -d "$repo/.build/distribution.XXXXXX")
 archive_path="$work_dir/Veiled.xcarchive"
 app="$archive_path/Products/Applications/Veiled.app"
 submission="$work_dir/Veiled-notarization.zip"
-update_archive="$work_dir/Veiled.zip"
+feed_dir="$work_dir/feed"
+update_archive="$feed_dir/Veiled.zip"
+appcast_file="$feed_dir/appcast.xml"
 signature_file="$work_dir/Veiled.edSignature"
 public_key_file="$work_dir/SUPublicEDKey"
 
@@ -53,9 +55,24 @@ for executable in "$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent"
     fi
     codesign --force --options runtime --timestamp --sign "$identity" "$executable"
 done
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+if [[ -d "$sparkle" ]]; then
+    for nested in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle/Versions/B/Updater.app"; do
+        if [[ -e "$nested" ]]; then
+            codesign --force --options runtime --timestamp --sign "$identity" "$nested"
+        fi
+    done
+    codesign --force --options runtime --timestamp --sign "$identity" "$sparkle/Versions/B/Autoupdate"
+    codesign --force --options runtime --timestamp --sign "$identity" "$sparkle"
+fi
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
 
-for code in "$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent" "$app"; do
+codes_to_verify=("$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent")
+if [[ -d "$sparkle" ]]; then
+    codes_to_verify+=("$sparkle")
+fi
+codes_to_verify+=("$app")
+for code in "${codes_to_verify[@]}"; do
     codesign --verify --deep --strict --verbose=2 "$code"
     authority=$(codesign -dv --verbose=4 "$code" 2>&1 | sed -n 's/^Authority=//p' | head -1)
     if [[ "$authority" != "$identity" ]]; then
@@ -72,6 +89,7 @@ if [[ "$skip_notarization" == false ]]; then
     spctl -a -vvv -t execute "$app"
 fi
 
+mkdir -p "$feed_dir"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$update_archive"
 "$sparkle_bin/generate_keys" --account "$sparkle_account"
 "$sparkle_bin/generate_keys" --account "$sparkle_account" -p > "$public_key_file"
@@ -82,8 +100,18 @@ if [[ -z "$signature" ]]; then
     exit 1
 fi
 "$sparkle_bin/sign_update" --account "$sparkle_account" --verify "$update_archive" "$signature"
+appcast_args=(--account "$sparkle_account")
+if [[ -n "${VEILED_DOWNLOAD_URL_PREFIX:-}" ]]; then
+    appcast_args+=(--download-url-prefix "$VEILED_DOWNLOAD_URL_PREFIX")
+fi
+"$sparkle_bin/generate_appcast" "${appcast_args[@]}" "$feed_dir"
+if [[ ! -f "$appcast_file" ]] || ! grep -q 'sparkle:edSignature=' "$appcast_file"; then
+    echo "Sparkle did not produce a signed appcast." >&2
+    exit 1
+fi
 
 printf 'Distribution directory: %s\n' "$work_dir"
 printf 'Update archive: %s\n' "$update_archive"
+printf 'Appcast: %s\n' "$appcast_file"
 printf 'EdDSA signature: %s\n' "$signature_file"
 printf 'SUPublicEDKey: %s\n' "$(cat "$public_key_file")"

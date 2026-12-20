@@ -1,7 +1,8 @@
 import XCTest
 
 /// The updates pane observed through the dashboard window: the installed
-/// version, the check button's states, and the PATH link option.
+/// version, the check button, and the PATH link option. Sparkle's update check
+/// and its Install Update decision are validated manually on a Mac.
 ///
 /// The popover opens from the menu bar item, which the test runner cannot reach
 /// while the console session is locked; those surfaces are validated manually.
@@ -35,40 +36,6 @@ final class UpdatesPaneUITests: XCTestCase {
         let button = dashboard.buttons["updates.check"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         XCTAssertEqual(button.label, "Check for Updates")
-        XCTAssertTrue(button.isEnabled)
-    }
-
-    // The check button shows the checking state while the check runs.
-    func testCheckButtonShowsTheCheckingStateWhileTheCheckRuns() throws {
-        let app = Self.launchApp(["VEILED_UPDATE": "checking"])
-        defer { app.terminate() }
-
-        let dashboard = Self.dashboard(in: app)
-        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        dashboard.buttons["sidebar.item.updates"].click()
-        let button = dashboard.buttons["updates.check"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.click()
-        Self.wait(for: "Checking…", on: button)
-        XCTAssertEqual(button.label, "Checking…")
-        XCTAssertFalse(button.isEnabled)
-    }
-
-    // The check button shows the up-to-date state when the check finds no newer
-    // release; it does not install.
-    func testCheckButtonShowsTheUpToDateStateAfterTheCheck() throws {
-        let app = Self.launchApp(["VEILED_UPDATE": "upToDate"])
-        defer { app.terminate() }
-
-        let dashboard = Self.dashboard(in: app)
-        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        dashboard.buttons["sidebar.item.updates"].click()
-        let button = dashboard.buttons["updates.check"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.click()
-        let status = dashboard.staticTexts["updates.upToDate"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5), "the card should say the app is up to date")
-        XCTAssertEqual(button.label, "Check for Updates", "the check should be able to run again")
         XCTAssertTrue(button.isEnabled)
     }
 

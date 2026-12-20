@@ -78,7 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         migrateLegacyAgentIfNeeded()
+        refreshAgentRegistrationIfNeeded()
         installPathLinkIfNeeded()
+        UpdatesModel.shared.start()
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
         NSApp.setActivationPolicy(.regular)
         let window = NSWindow(
@@ -106,7 +108,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let outcome = LegacyAgentMigration.migrate()
         if let failure = outcome.failure {
             FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
+        } else if outcome.migrated && outcome.wasActive, let build = Self.bundleBuild {
+            UserDefaults.standard.set(build, forKey: AgentLaunchRefresh.lastBuildKey)
         }
+    }
+
+    /// Re-registers a registered agent when this launch runs a different bundle
+    /// build, so a Sparkle update's new agent plist and executable take effect.
+    private func refreshAgentRegistrationIfNeeded() {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["VEILED_UI_TEST"] != "1",
+              environment["XCTestConfigurationFilePath"] == nil,
+              environment["XCTestBundlePath"] == nil
+        else { return }
+        let defaults = UserDefaults.standard
+        let outcome = AgentLaunchRefresh.refresh(
+            lastBuild: defaults.string(forKey: AgentLaunchRefresh.lastBuildKey),
+            currentBuild: Self.bundleBuild
+        )
+        if let failure = outcome.failure {
+            FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
+        } else if let build = Self.bundleBuild {
+            defaults.set(build, forKey: AgentLaunchRefresh.lastBuildKey)
+        }
+    }
+
+    private static var bundleBuild: String? {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     }
 
     /// Creates the direct-download command link unless the person turned it off.
