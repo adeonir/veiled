@@ -43,10 +43,7 @@ final class UpdatesModel {
 
     /// Starts Sparkle's scheduled background checks. Tests keep the app offline.
     func start() {
-        guard environment["VEILED_UI_TEST"] != "1",
-              environment["XCTestConfigurationFilePath"] == nil,
-              environment["XCTestBundlePath"] == nil
-        else { return }
+        guard !isTestEnvironment else { return }
         updater.startUpdater()
     }
 
@@ -66,7 +63,9 @@ final class UpdatesModel {
             } else {
                 try link.deactivate()
             }
-            UserDefaults.standard.set(!active, forKey: PathLink.automaticActivationDisabledKey)
+            if !isTestEnvironment {
+                UserDefaults.standard.set(!active, forKey: PathLink.automaticActivationDisabledKey)
+            }
             pathLinkError = nil
         } catch {
             pathLinkError = active
@@ -74,6 +73,12 @@ final class UpdatesModel {
                 : "Could not remove the veiled command"
         }
         pathLinkActive = link.isActive
+    }
+
+    private var isTestEnvironment: Bool {
+        environment["VEILED_UI_TEST"] == "1"
+            || environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil
     }
 
     /// The link's directory: the `VEILED_PATH_LINK` environment pins it for UI

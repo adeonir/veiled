@@ -1,4 +1,6 @@
 import XCTest
+import VeiledCore
+@testable import VeiledApp
 
 /// The app's update configuration: Sparkle checks for versions in the
 /// background against the EdDSA-signed appcast and never installs without the
@@ -50,5 +52,35 @@ final class UpdatesConfigurationTests: XCTestCase {
             String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
             "veiled \(version)"
         )
+    }
+
+    @MainActor
+    func testThePathLinkToggleDoesNotPersistThePreferenceUnderTests() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "veiled-updates-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaults = UserDefaults.standard
+        let key = PathLink.automaticActivationDisabledKey
+        let original = defaults.object(forKey: key)
+        defaults.removeObject(forKey: key)
+        defer {
+            if let original {
+                defaults.set(original, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+        let program = directory.appending(path: "bundle/Contents/MacOS/veiled")
+        let link = PathLink(directory: directory, programURL: program)
+        let model = UpdatesModel(link: link, environment: ["VEILED_UI_TEST": "1"])
+
+        model.setPathLink(true)
+        XCTAssertTrue(link.isActive)
+        XCTAssertNil(defaults.object(forKey: key))
+
+        model.setPathLink(false)
+        XCTAssertFalse(link.isActive)
+        XCTAssertNil(defaults.object(forKey: key))
     }
 }
