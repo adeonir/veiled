@@ -124,8 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let defaults = UserDefaults.standard
         let outcome = AgentLaunchRefresh.refresh(
             lastBuild: defaults.string(forKey: AgentLaunchRefresh.lastBuildKey),
-            currentBuild: Self.bundleBuild
+            currentBuild: Self.bundleBuild,
+            pendingRefresh: defaults.bool(forKey: AgentLaunchRefresh.pendingRefreshKey)
         )
+        defaults.set(outcome.pendingRefresh, forKey: AgentLaunchRefresh.pendingRefreshKey)
         if let failure = outcome.failure {
             FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
         } else if let build = Self.bundleBuild {

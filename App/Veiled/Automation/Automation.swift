@@ -1,3 +1,4 @@
+import Foundation
 import ServiceManagement
 import VeiledCore
 
@@ -20,10 +21,12 @@ struct LiveDailyAgent: DailyAgentControlling {
 
     func register() async throws {
         try await Task.detached(priority: .utility) { try AgentService().register() }.value
+        UserDefaults.standard.set(false, forKey: AgentLaunchRefresh.pendingRefreshKey)
     }
 
     func unregister() async throws {
         try await Task.detached(priority: .utility) { try AgentService().unregister() }.value
+        UserDefaults.standard.set(false, forKey: AgentLaunchRefresh.pendingRefreshKey)
     }
 }
 

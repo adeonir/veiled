@@ -23,8 +23,52 @@ struct AgentLaunchRefreshTests {
             ))
 
         #expect(outcome.refreshed)
+        #expect(!outcome.pendingRefresh)
         #expect(outcome.failure == nil)
         #expect(calls == ["isRegistered", "unregister", "register"])
+    }
+
+    @Test
+    func refreshRetriesAPendingRegistrationOnALaterLaunch() {
+        var calls: [String] = []
+
+        let outcome = AgentLaunchRefresh.refresh(
+            lastBuild: "1",
+            currentBuild: "2",
+            pendingRefresh: true,
+            operations: .init(
+                isRegistered: { calls.append("isRegistered"); return false },
+                unregister: { calls.append("unregister") },
+                register: { calls.append("register") }
+            ))
+
+        #expect(outcome.refreshed)
+        #expect(!outcome.pendingRefresh)
+        #expect(outcome.failure == nil)
+        #expect(calls == ["register"])
+    }
+
+    @Test
+    func refreshKeepsThePendingRegistrationWhenItsRetryFails() {
+        var calls: [String] = []
+
+        let outcome = AgentLaunchRefresh.refresh(
+            lastBuild: "1",
+            currentBuild: "2",
+            pendingRefresh: true,
+            operations: .init(
+                isRegistered: { calls.append("isRegistered"); return false },
+                unregister: { calls.append("unregister") },
+                register: {
+                    calls.append("register")
+                    throw RefreshFailure.denied
+                }
+            ))
+
+        #expect(!outcome.refreshed)
+        #expect(outcome.pendingRefresh)
+        #expect(outcome.failure?.contains("registration denied") == true)
+        #expect(calls == ["register"])
     }
 
     @Test
@@ -80,6 +124,7 @@ struct AgentLaunchRefreshTests {
             ))
 
         #expect(!outcome.refreshed)
+        #expect(outcome.pendingRefresh)
         #expect(outcome.failure?.contains("registration denied") == true)
         #expect(calls == ["isRegistered", "unregister", "register"])
     }

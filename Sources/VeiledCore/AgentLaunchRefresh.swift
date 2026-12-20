@@ -6,9 +6,11 @@ import Foundation
 /// plist or executable changes. An agent the person turned off stays off.
 public enum AgentLaunchRefresh {
     public static let lastBuildKey = "agentRegistrationBundleBuild"
+    public static let pendingRefreshKey = "agentRegistrationRefreshPending"
 
     public struct Outcome: Equatable {
         public let refreshed: Bool
+        public let pendingRefresh: Bool
         public let failure: String?
     }
 
@@ -41,21 +43,43 @@ public enum AgentLaunchRefresh {
     public static func refresh(
         lastBuild: String?,
         currentBuild: String?,
+        pendingRefresh: Bool = false,
         operations: Operations = .live
     ) -> Outcome {
+        if pendingRefresh {
+            do {
+                try operations.register()
+                return Outcome(refreshed: true, pendingRefresh: false, failure: nil)
+            } catch {
+                return Outcome(
+                    refreshed: false,
+                    pendingRefresh: true,
+                    failure: "could not re-register the agent: \(error.localizedDescription)"
+                )
+            }
+        }
         guard let currentBuild, lastBuild != currentBuild else {
-            return Outcome(refreshed: false, failure: nil)
+            return Outcome(refreshed: false, pendingRefresh: false, failure: nil)
         }
         guard operations.isRegistered() else {
-            return Outcome(refreshed: false, failure: nil)
+            return Outcome(refreshed: false, pendingRefresh: false, failure: nil)
         }
         do {
             try operations.unregister()
-            try operations.register()
-            return Outcome(refreshed: true, failure: nil)
         } catch {
             return Outcome(
                 refreshed: false,
+                pendingRefresh: false,
+                failure: "could not re-register the agent: \(error.localizedDescription)"
+            )
+        }
+        do {
+            try operations.register()
+            return Outcome(refreshed: true, pendingRefresh: false, failure: nil)
+        } catch {
+            return Outcome(
+                refreshed: false,
+                pendingRefresh: true,
                 failure: "could not re-register the agent: \(error.localizedDescription)"
             )
         }
