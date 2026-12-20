@@ -1,0 +1,89 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+identity=${VEILED_SIGNING_IDENTITY:-}
+notary_profile=${VEILED_NOTARY_PROFILE:-notary}
+sparkle_account=${VEILED_SPARKLE_ACCOUNT:-veiled}
+sparkle_bin=${SPARKLE_BIN_DIR:-}
+skip_notarization=false
+
+case "${1:-}" in
+    --skip-notarization) skip_notarization=true ;;
+    "") ;;
+    *) echo "Usage: $0 [--skip-notarization]" >&2; exit 2 ;;
+esac
+
+if [[ -z "$identity" ]]; then
+    echo "Set VEILED_SIGNING_IDENTITY to the full Developer ID Application identity." >&2
+    exit 2
+fi
+if [[ -z "$sparkle_bin" ]]; then
+    echo "Set SPARKLE_BIN_DIR to the directory containing Sparkle's generate_keys and sign_update." >&2
+    exit 2
+fi
+if [[ ! -x "$sparkle_bin/generate_keys" || ! -x "$sparkle_bin/sign_update" ]]; then
+    echo "Sparkle's generate_keys and sign_update must be executable in SPARKLE_BIN_DIR." >&2
+    exit 2
+fi
+
+mkdir -p "$repo/.build"
+work_dir=$(mktemp -d "$repo/.build/distribution.XXXXXX")
+archive_path="$work_dir/Veiled.xcarchive"
+app="$archive_path/Products/Applications/Veiled.app"
+submission="$work_dir/Veiled-notarization.zip"
+update_archive="$work_dir/Veiled.zip"
+signature_file="$work_dir/Veiled.edSignature"
+public_key_file="$work_dir/SUPublicEDKey"
+
+xcodebuild \
+    -project "$repo/App/Veiled.xcodeproj" \
+    -scheme VeiledApp \
+    -configuration Release \
+    -derivedDataPath "$work_dir/DerivedData" \
+    -archivePath "$archive_path" \
+    CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGNING_REQUIRED=NO \
+    archive
+
+for executable in "$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent"; do
+    if [[ ! -f "$executable" ]]; then
+        echo "Missing nested executable: $executable" >&2
+        exit 1
+    fi
+    codesign --force --options runtime --timestamp --sign "$identity" "$executable"
+done
+codesign --force --options runtime --timestamp --sign "$identity" "$app"
+
+for code in "$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent" "$app"; do
+    codesign --verify --deep --strict --verbose=2 "$code"
+    authority=$(codesign -dv --verbose=4 "$code" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+    if [[ "$authority" != "$identity" ]]; then
+        echo "Unexpected signing authority for $code: $authority" >&2
+        exit 1
+    fi
+done
+
+ditto -c -k --sequesterRsrc --keepParent "$app" "$submission"
+if [[ "$skip_notarization" == false ]]; then
+    xcrun notarytool submit "$submission" --keychain-profile "$notary_profile" --wait
+    xcrun stapler staple "$app"
+    xcrun stapler validate "$app"
+    spctl -a -vvv -t execute "$app"
+fi
+
+ditto -c -k --sequesterRsrc --keepParent "$app" "$update_archive"
+"$sparkle_bin/generate_keys" --account "$sparkle_account"
+"$sparkle_bin/generate_keys" --account "$sparkle_account" -p > "$public_key_file"
+"$sparkle_bin/sign_update" --account "$sparkle_account" "$update_archive" > "$signature_file"
+signature=$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$signature_file")
+if [[ -z "$signature" ]]; then
+    echo "Sparkle did not produce an EdDSA signature." >&2
+    exit 1
+fi
+"$sparkle_bin/sign_update" --account "$sparkle_account" --verify "$update_archive" "$signature"
+
+printf 'Distribution directory: %s\n' "$work_dir"
+printf 'Update archive: %s\n' "$update_archive"
+printf 'EdDSA signature: %s\n' "$signature_file"
+printf 'SUPublicEDKey: %s\n' "$(cat "$public_key_file")"
