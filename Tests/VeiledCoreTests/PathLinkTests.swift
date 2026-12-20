@@ -141,4 +141,52 @@ import Testing
 
         #expect(!link.isActive)
     }
+
+    @Test func defaultDirectorySkipsAnUnwritableUsrLocalDirectory() throws {
+        let root = try makeDirectory()
+        let usrLocal = root.appending(path: "usr-local")
+        let homebrew = root.appending(path: "homebrew")
+        let home = root.appending(path: "home")
+        let local = home.appending(path: ".local/bin")
+        for directory in [usrLocal, homebrew, local] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: usrLocal.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: usrLocal.path) }
+
+        let chosen = PathLink.resolveDefaultDirectory(
+            environment: ["PATH": "\(homebrew.path):\(local.path)"],
+            homeDirectory: home,
+            programURL: root.appending(path: "bundle/Contents/MacOS/veiled"),
+            systemDirectories: [usrLocal, homebrew]
+        )
+
+        #expect(chosen == homebrew)
+    }
+
+    @Test func defaultDirectorySkipsADirectoryHoldingAnotherCommand() throws {
+        let root = try makeDirectory()
+        let usrLocal = root.appending(path: "usr-local")
+        let homebrew = root.appending(path: "homebrew")
+        let home = root.appending(path: "home")
+        let local = home.appending(path: ".local/bin")
+        for directory in [usrLocal, homebrew, local] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: usrLocal.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: usrLocal.path) }
+        try FileManager.default.createSymbolicLink(
+            atPath: homebrew.appending(path: "veiled").path,
+            withDestinationPath: "/somewhere/else"
+        )
+
+        let chosen = PathLink.resolveDefaultDirectory(
+            environment: ["PATH": "\(homebrew.path):\(local.path)"],
+            homeDirectory: home,
+            programURL: root.appending(path: "bundle/Contents/MacOS/veiled"),
+            systemDirectories: [usrLocal, homebrew]
+        )
+
+        #expect(chosen == local)
+    }
 }

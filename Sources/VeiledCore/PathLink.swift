@@ -8,8 +8,11 @@ public struct PathLink: Sendable {
     /// The command name the link exposes in PATH.
     public static let commandName = "veiled"
 
-    /// The default location of the link: `/usr/local/bin`, in the default PATH.
-    public static let defaultDirectory = URL(fileURLWithPath: "/usr/local/bin", isDirectory: true)
+    /// The default location of the link: the first writable PATH directory
+    /// that does not hold another `veiled` command. Prefers `/usr/local/bin`,
+    /// then Homebrew's bin, then `~/.local/bin` when present in PATH; falls
+    /// back to `/usr/local/bin` when none is available.
+    public static let defaultDirectory = resolveDefaultDirectory()
 
     public static let automaticActivationDisabledKey = "pathLinkAutomaticActivationDisabled"
 
@@ -35,6 +38,45 @@ public struct PathLink: Sendable {
         self.programURL = programURL ?? Bundle.main.bundleURL
             .appending(path: "Contents/MacOS/\(Self.commandName)")
         self.homebrewPrefixes = homebrewPrefixes
+    }
+
+    static func resolveDefaultDirectory(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        programURL: URL = Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(commandName)"),
+        fileManager: FileManager = .default,
+        systemDirectories: [URL] = [
+            URL(fileURLWithPath: "/usr/local/bin", isDirectory: true),
+            URL(fileURLWithPath: "/opt/homebrew/bin", isDirectory: true),
+        ]
+    ) -> URL {
+        let pathDirectories = Set((environment["PATH"] ?? "").split(separator: ":").map(String.init))
+        let candidates: [(URL, Bool)] = [
+            (systemDirectories[0], true),
+            (systemDirectories[1], false),
+            (homeDirectory.appending(path: ".local/bin"), false),
+        ]
+        let program = programURL.standardizedFileURL.resolvingSymlinksInPath().path
+
+        var isDirectory: ObjCBool = false
+        for (directory, alwaysConsidered) in candidates {
+            guard alwaysConsidered || pathDirectories.contains(directory.path),
+                  fileManager.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue,
+                  fileManager.isWritableFile(atPath: directory.path)
+            else { continue }
+
+            let linkURL = directory.appending(path: Self.commandName)
+            if let destination = try? fileManager.destinationOfSymbolicLink(atPath: linkURL.path) {
+                let target = URL(fileURLWithPath: destination, relativeTo: linkURL.deletingLastPathComponent())
+                    .standardizedFileURL.resolvingSymlinksInPath().path
+                guard target == program else { continue }
+            } else if fileManager.fileExists(atPath: linkURL.path) {
+                continue
+            }
+            return directory
+        }
+        return systemDirectories[0]
     }
 
     private var isCaskManaged: Bool {
