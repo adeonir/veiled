@@ -1,6 +1,42 @@
 import Darwin
 import Foundation
+@preconcurrency import UserNotifications
 import VeiledCore
+
+/// Writes a warning to standard error.
+private func warn(_ message: String) {
+    FileHandle.standardError.write(Data("warning: \(message)\n".utf8))
+}
+
+/// Posts the notice with the app's identity when the agent runs inside the app
+/// bundle. A bare package executable has no bundle identifier, and the
+/// notification center refuses to run without one.
+private func post(_ notice: ScanNotice) {
+    guard Bundle.main.bundleIdentifier != nil else { return }
+    let center = UNUserNotificationCenter.current()
+    let content = UNMutableNotificationContent()
+    content.title = notice.title
+    content.body = notice.body
+    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+    let done = DispatchSemaphore(value: 0)
+    center.requestAuthorization(options: [.alert]) { granted, error in
+        defer { done.signal() }
+        if let error {
+            warn("could not request notification permission: \(error.localizedDescription)")
+        } else if !granted {
+            warn("notifications are not allowed")
+        } else {
+            center.add(request) { error in
+                if let error {
+                    warn("could not post the notification: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+    if done.wait(timeout: .now() + 10) == .timedOut {
+        warn("the notification was not posted in time")
+    }
+}
 
 /// The scheduled agent launchd starts: it runs the embedded CLI's `run` command
 /// and, when the run fails before recording a summary, replaces the state file's
@@ -16,12 +52,14 @@ private func executableURL() -> URL {
 }
 
 private func recordFailure(_ message: String) -> Never {
+    let summary = ScanSummary(date: .now, applied: 0, returned: 0, error: message)
     do {
-        try CoreStore(directory: CoreStore.dataDirectory())
-            .saveScanSummary(ScanSummary(date: .now, applied: 0, returned: 0, error: message))
+        try CoreStore(directory: CoreStore.dataDirectory()).saveScanSummary(summary)
     } catch {
-        FileHandle.standardError.write(
-            Data("warning: could not save the scan summary: \(error.localizedDescription)\n".utf8))
+        warn("could not save the scan summary: \(error.localizedDescription)")
+    }
+    if let notice = ScanNotice(summary: summary) {
+        post(notice)
     }
     exit(1)
 }
@@ -56,4 +94,13 @@ guard process.terminationReason == .exit, process.terminationStatus == 0 else {
         FileHandle.standardError.write(Data("error: \(fallback)\n".utf8))
     }
     recordFailure(text.isEmpty ? fallback : text)
+}
+
+do {
+    if let summary = try CoreStore(directory: CoreStore.dataDirectory()).loadScanSummary(),
+       let notice = ScanNotice(summary: summary) {
+        post(notice)
+    }
+} catch {
+    warn("could not read the scan summary: \(error.localizedDescription)")
 }
