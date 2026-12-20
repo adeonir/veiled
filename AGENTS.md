@@ -73,16 +73,21 @@ Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `regis
 
 ## Quality Gates
 
-All four must pass before any change is considered complete:
+All five must pass before any change is considered complete:
 
 1. `cargo fmt -- --check` (in `rust/`)
 2. `cargo clippy --all-targets -- -D warnings` (in `rust/`)
 3. `cargo test` (in `rust/`)
 4. `swift test` (at the repository root)
+5. `xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests`
+
+`VeiledUITests` requires an interactive Automation Mode session and is not run in CI.
 
 ## Workflow
 
 - Plan features with the `write-spec` skill, break them down with `to-tasks`, and build them with `implement`; specs and tasks live in the issue tracker
+- Before calling a Linear MCP tool from `execute`, read its signature with `search({ query: '<tool>', namespace: 'linear' })`; do not guess argument keys
+- Only a spec's Expected behavior and Implementation decisions state requirements; risks, problem statements, and external preconditions in PRDs and specs are context, not requirements
 - Always use the `git-helpers` skill for commits, code reviews, and pull requests
 - Before proposing a feature, check the earlier PRDs and specs in `.artifacts/features/` and `docs/` (both git-ignored)
 
