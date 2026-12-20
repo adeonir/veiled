@@ -51,6 +51,27 @@ import Testing
         #expect(throws: (any Error).self) { try link.activate() }
     }
 
+    @Test func activationWhenTheCaskExposesTheCommandDoesNotDuplicateIt() throws {
+        let directory = try makeDirectory()
+        let prefix = directory.appendingPathComponent("homebrew")
+        let cask = prefix.appendingPathComponent("Caskroom/veiled")
+        try FileManager.default.createDirectory(at: cask, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: prefix.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
+        try FileManager.default.createSymbolicLink(
+            at: prefix.appendingPathComponent("bin/veiled"), withDestinationURL: program)
+        let link = PathLink(
+            directory: directory,
+            programURL: program,
+            homebrewPrefixes: [prefix]
+        )
+
+        try link.activate()
+
+        #expect(destination(of: link) == nil)
+    }
+
     @Test func deactivationRemovesTheLink() throws {
         let directory = try makeDirectory()
         let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
@@ -78,6 +99,27 @@ import Testing
         try link.deactivate()
 
         #expect(destination(of: link) == "/somewhere/else")
+    }
+
+    @Test func deactivationKeepsTheLinkManagedByTheCask() throws {
+        let directory = try makeDirectory()
+        let prefix = directory.appendingPathComponent("homebrew")
+        let linkDirectory = prefix.appendingPathComponent("bin")
+        let cask = prefix.appendingPathComponent("Caskroom/veiled")
+        try FileManager.default.createDirectory(at: cask, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: linkDirectory, withIntermediateDirectories: true)
+        let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
+        try FileManager.default.createSymbolicLink(
+            at: linkDirectory.appendingPathComponent("veiled"), withDestinationURL: program)
+        let link = PathLink(
+            directory: linkDirectory,
+            programURL: program,
+            homebrewPrefixes: [prefix]
+        )
+
+        try link.deactivate()
+
+        #expect(destination(of: link) == program.path)
     }
 
     @Test func reportsTheLinkActiveWhileItExists() throws {

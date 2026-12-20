@@ -65,6 +65,7 @@ final class UpdatesModel {
             } else {
                 try link.deactivate()
             }
+            UserDefaults.standard.set(!active, forKey: PathLink.automaticActivationDisabledKey)
             pathLinkError = nil
         } catch {
             pathLinkError = active
