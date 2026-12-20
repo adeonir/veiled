@@ -6,11 +6,13 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .executable(name: "veiled", targets: ["VeiledCLI"]),
+        .executable(name: "VeiledAgent", targets: ["VeiledAgent"]),
         .library(name: "VeiledCore", targets: ["VeiledCore"]),
     ],
     targets: [
         .target(name: "VeiledCore"),
         .executableTarget(name: "VeiledCLI", dependencies: ["VeiledCore"]),
+        .executableTarget(name: "VeiledAgent", dependencies: ["VeiledCore"]),
         .testTarget(name: "VeiledCLITests", dependencies: ["VeiledCLI"]),
         .testTarget(name: "VeiledCoreTests", dependencies: ["VeiledCore"]),
     ]

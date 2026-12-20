@@ -34,7 +34,7 @@ private func invokeUpdate(body: String, status: Int = 200) throws -> (status: In
     let server = Process()
     server.executableURL = URL(filePath: "/usr/bin/python3")
     server.arguments = ["-c", """
-    import http.server, sys
+    import http.server, os, sys
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             assert self.path == '/repos/adeonir/veiled/releases/latest'
@@ -43,7 +43,8 @@ private func invokeUpdate(body: String, status: Int = 200) throws -> (status: In
             self.wfile.write(sys.argv[3].encode())
         def log_message(self, *args): pass
     server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
-    with open(sys.argv[1], 'w') as f: f.write(str(server.server_port))
+    with open(sys.argv[1] + '.tmp', 'w') as f: f.write(str(server.server_port))
+    os.replace(sys.argv[1] + '.tmp', sys.argv[1])
     server.handle_request()
     """, portFile.path, String(status), body]
     try server.run()
