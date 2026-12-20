@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         migrateLegacyAgentIfNeeded()
+        installPathLinkIfNeeded()
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
         NSApp.setActivationPolicy(.regular)
         let window = NSWindow(
@@ -105,6 +106,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let outcome = LegacyAgentMigration.migrate()
         if let failure = outcome.failure {
             FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
+        }
+    }
+
+    /// Creates the direct-download command link unless the person turned it off.
+    /// Tests run with the real account settings, so they skip the change.
+    private func installPathLinkIfNeeded() {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["VEILED_UI_TEST"] != "1",
+              environment["XCTestConfigurationFilePath"] == nil,
+              environment["XCTestBundlePath"] == nil,
+              !UserDefaults.standard.bool(forKey: PathLink.automaticActivationDisabledKey)
+        else { return }
+        do {
+            try PathLink().activate()
+        } catch {
+            FileHandle.standardError.write(Data("warning: could not install the veiled command: \(error.localizedDescription)\n".utf8))
         }
     }
 
