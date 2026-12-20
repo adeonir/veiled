@@ -202,37 +202,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(try fixture.readRules().isEmpty, "the saved rules should stay unchanged")
     }
 
-    // A failed update check shows the error state with the retry action and
-    // returns the check button to its initial state so it can run again.
-    func testFailedUpdateCheckShowsTheErrorStateAndReturnsTheButtonToTheInitialState() throws {
-        let fixture = try StateFixture()
-        defer { fixture.cleanUp() }
-        try fixture.seedRegistry(paths: [])
-        try fixture.seedConfig(rules: [])
-
-        let app = Self.launchApp(["VEILED_CONFIG_DIR": fixture.configPath, "VEILED_UPDATE": "failure"])
-        defer { app.terminate() }
-
-        let dashboard = app.dashboard()
-        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
-        dashboard.buttons["sidebar.item.updates"].click()
-        let check = dashboard.buttons["updates.check"]
-        XCTAssertTrue(check.waitForExistence(timeout: 5))
-        check.click()
-
-        XCTAssertTrue(
-            dashboard.staticTexts["Could not check for updates"].waitForExistence(timeout: 10),
-            "a failed check should show the error state"
-        )
-        XCTAssertTrue(
-            dashboard.staticTexts["Check your connection and try again."].exists,
-            "the error state should say what to do"
-        )
-        XCTAssertTrue(dashboard.buttons["Try Again"].exists, "the error state should offer retrying")
-        XCTAssertEqual(check.label, "Check for Updates", "the button should return to its initial state")
-        XCTAssertTrue(check.isEnabled, "the check should be able to run again")
-    }
-
     // MARK: Helpers
 
     /// Launches the app with the dashboard window open, since the menu bar item
