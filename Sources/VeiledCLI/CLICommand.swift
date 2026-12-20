@@ -14,6 +14,10 @@ enum CLICommand {
 }
 
 func execute(_ invocation: CLIInvocation) async throws {
+    let migration = LegacyAgentMigration.migrate()
+    if let failure = migration.failure {
+        FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
+    }
     switch invocation.command {
     case .start: try startAgent()
     case .stop: try stopAgent()

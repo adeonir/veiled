@@ -1,4 +1,5 @@
 import SwiftUI
+import VeiledCore
 
 @main
 struct VeiledApp: App {
@@ -75,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var scaffoldWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        migrateLegacyAgentIfNeeded()
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
         NSApp.setActivationPolicy(.regular)
         let window = NSWindow(
@@ -89,6 +91,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         scaffoldWindow = window
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Replaces the legacy CLI LaunchAgent with the app's SMAppService registration.
+    /// Tests run with the real account home, so they skip the change.
+    private func migrateLegacyAgentIfNeeded() {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["VEILED_UI_TEST"] != "1",
+              environment["XCTestConfigurationFilePath"] == nil,
+              environment["XCTestBundlePath"] == nil
+        else { return }
+        LegacyAgentMigration.migrate()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
