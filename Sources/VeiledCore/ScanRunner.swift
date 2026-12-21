@@ -118,8 +118,7 @@ public enum ScanRunner {
 
     private static func prune(_ registry: inout Registry, report: ((String) -> Void)?) {
         registry.paths.removeAll { path in
-            var directory: ObjCBool = false
-            let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
+            let exists = ArtifactScanner.isRealDirectory(path)
             if !exists { report?("pruning stale entry: \(path)") }
             return !exists
         }
