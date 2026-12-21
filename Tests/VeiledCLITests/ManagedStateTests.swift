@@ -158,6 +158,7 @@ private struct ManagedStateFixture {
         process.arguments = arguments
         process.environment = [
             "HOME": home.path,
+            "CFFIXED_USER_HOME": home.path,
             "PATH": home.path,
             "VEILED_CONFIG_DIR": config.path,
         ]
