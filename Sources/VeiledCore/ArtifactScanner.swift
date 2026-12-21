@@ -71,11 +71,18 @@ public enum ArtifactScanner {
                 report?("refused \(folder.path): expected a sibling named \(folder.siblings.joined(separator: ", "))")
             }
         }
-        // The name search finds a parent of a listed folder too, so both filters cover every result.
-        return results.filter {
-            !isIgnored($0, ignorePaths: ignored, searchPaths: searchPaths)
-                && !holdsKeptFolder($0, ignorePaths: ignored, ignoredByGit: listed)
-        }
+        return results.filter { !isIgnored($0, ignorePaths: ignored, searchPaths: searchPaths) }
+    }
+
+    /// Whether the name search finds the folder: a known or custom name with a required sibling
+    /// beside it, or one that needs none. Such a folder is excluded or kept as a whole.
+    static func matchesByName(_ path: String, rules: [Rule]) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        guard let siblings = Builtins.siblings(for: name, rules: rules) else { return false }
+        if siblings.isEmpty { return true }
+        let parent = (path as NSString).deletingLastPathComponent
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent)) ?? []
+        return siblings.contains { pattern in names.contains { matches(pattern, $0) } }
     }
 
     /// Whether `ignore_paths` keeps a found folder in the backup: the folder is listed, or lies inside

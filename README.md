@@ -80,7 +80,7 @@ siblings = ["codegen.yml"]
 
 - **search_paths** -- Directories to scan for projects. Defaults to `["~"]`, the home folder.
 - **extra_exclusions** -- Additional directory paths to exclude beyond the built-in list. Defaults to `[]`.
-- **ignore_paths** -- Paths to skip entirely during scans. A folder listed here stays in the backup, even when its name matches or git ignores it; a path in `extra_exclusions` is still excluded. Defaults to `["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]`.
+- **ignore_paths** -- Paths to skip entirely during scans. A folder listed here stays in the backup, even when its name matches or git ignores it; a path in `extra_exclusions` is still excluded. A folder found by its name, such as `vendor`, is excluded or kept as a whole: listing a folder inside it has no effect, so list the folder itself. Defaults to `["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]`.
 - **auto_update** -- Check for new versions automatically when running a scan. Defaults to `true`.
 - **config_version** -- Marks a config that needs no [migration](#migration).
 - **rules** -- [Custom rules](#custom-rules). Defaults to none.

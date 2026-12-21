@@ -139,13 +139,16 @@ private struct Home {
         #expect(box.scan(ignore: ["\(box.home)/app/sub/keep"]) == ["\(box.home)/app/sub/generated"])
     }
 
-    @Test func aParentMatchedByNameIsNotExcludedWhenGitListsItWithAnIgnoredFolder() throws {
+    // git lists vendor/ and vendor/mylib/ here, and the name search finds vendor.
+    @Test func aFolderMatchedByNameIsExcludedOrKeptAsAWhole() throws {
         let box = try Home()
         try box.gitInit("app")
-        try box.write("app/.gitignore", "dist/*\n")
-        try box.write("app/package.json")
-        try box.write("app/dist/assets/a")
-        #expect(box.scan(ignore: ["\(box.home)/app/dist/assets"]).isEmpty)
+        try box.write("app/.gitignore", "mylib/\n")
+        try box.write("app/go.mod")
+        try box.write("app/vendor/mylib/a")
+        let vendor = "\(box.home)/app/vendor"
+        #expect(box.scan(ignore: ["\(vendor)/mylib"]) == [vendor])
+        #expect(box.scan(ignore: [vendor]).isEmpty)
     }
 
     @Test func aFolderGitIgnoresInsideAnIgnoredPathStaysInTheBackup() throws {

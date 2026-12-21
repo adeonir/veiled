@@ -67,7 +67,8 @@ public enum Reconfirmation {
     }
 
     /// The registered paths the scan would no longer confirm, extra exclusions aside: a path that
-    /// `ignore_paths` keeps, a parent that git lists along with a listed path, and a name that needs a
+    /// `ignore_paths` keeps, a parent that git lists along with a listed path (unless the name search
+    /// finds that parent), and a name that needs a
     /// sibling, or `tmp` and `.tmp`, with no sibling and no git rule behind it. A path that cannot
     /// be evaluated, including one whose repository git cannot read, is not listed.
     static func unconfirmed(_ paths: [String], config: Config, home: String) -> [String] {
@@ -89,6 +90,7 @@ public enum Reconfirmation {
             // The home repository's .gitignore is not applied, as in the scan.
             let repository = nearestRepository(above: path).flatMap { $0 == home ? nil : $0 }
             if let repository, ignorePaths.contains(where: { $0.hasPrefix(path + "/") }),
+                !ArtifactScanner.matchesByName(path, rules: config.rules),
                 let ignored = ignoredByGit(repository),
                 ArtifactScanner.holdsKeptFolder(path, ignorePaths: ignorePaths, ignoredByGit: ignored)
             {

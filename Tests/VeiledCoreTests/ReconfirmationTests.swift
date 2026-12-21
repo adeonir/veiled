@@ -211,6 +211,21 @@ private struct Box {
         #expect(TimeMachine.isExcluded(added))
     }
 
+    @Test func registeredFolderMatchedByNameStaysWithAListedFolderInside() throws {
+        let box = try Box()
+        try box.gitInit("app", ignoring: ["mylib"])
+        try box.touch("app/go.mod")
+        try box.touch("app/vendor/mylib/f.bin")
+        let vendor = "\(box.home)/app/vendor"
+        try TimeMachine.add(vendor)
+
+        let (registry, outcome) = box.reconfirm(
+            [vendor], config: Config(searchPaths: [box.home], ignorePaths: ["\(vendor)/mylib"]))
+
+        #expect(registry.paths == [vendor])
+        #expect(outcome.returned.isEmpty)
+    }
+
     @Test func folderThatLostTheAttributeIsReapplied() throws {
         let box = try Box()
         let path = try box.mkdir("proj/node_modules")
