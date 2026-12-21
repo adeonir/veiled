@@ -124,7 +124,8 @@ extension CoreStore {
         return reset
     }
 
-    private static func canonicalPath(_ path: String) -> String? {
+    /// The path with its links resolved, the form the registry holds; nil when nothing exists there.
+    public static func canonicalPath(_ path: String) -> String? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)

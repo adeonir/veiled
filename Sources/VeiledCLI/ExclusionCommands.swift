@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import VeiledCore
 
@@ -14,7 +13,7 @@ struct ExclusionCommands {
 
     func remove(_ argument: String, verbose: Bool) throws {
         let expanded = expandTilde(argument)
-        let path = canonicalPath(expanded) ?? absolutePath(expanded)
+        let path = CoreStore.canonicalPath(expanded) ?? absolutePath(expanded)
         let removal = try store.removeExclusion(path)
         if let failure = removal.attributeFailure {
             warn(failure.message)
@@ -68,12 +67,6 @@ struct ExclusionCommands {
         if path == "~" { return home }
         if path.hasPrefix("~/") { return home + path.dropFirst() }
         return path
-    }
-
-    private func canonicalPath(_ path: String) -> String? {
-        guard let resolved = realpath(path, nil) else { return nil }
-        defer { free(resolved) }
-        return String(cString: resolved)
     }
 
     private func warn(_ message: String) {
