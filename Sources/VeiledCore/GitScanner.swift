@@ -11,9 +11,14 @@ public enum GitScanner {
     public static func ignoredDirectories(in repository: String) throws -> [String] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        // The repository's local config is untrusted: a filesystem monitor and the lazy fetch of a partial
+        // clone both run the program it names. GIT_ALLOW_PROTOCOL covers a git without GIT_NO_LAZY_FETCH.
         process.arguments = [
-            "git", "-C", repository, "ls-files", "--ignored", "--others", "--exclude-standard", "--directory", "-z",
+            "git", "-C", repository, "-c", "core.fsmonitor=false",
+            "ls-files", "--ignored", "--others", "--exclude-standard", "--directory", "-z",
         ]
+        process.environment = ProcessInfo.processInfo.environment.merging(
+            ["GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""]) { _, new in new }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
