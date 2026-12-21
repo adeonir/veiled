@@ -12,9 +12,10 @@ public enum GitScanner {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         // The repository's local config is untrusted: a filesystem monitor and the lazy fetch of a partial
-        // clone both run the program it names. GIT_ALLOW_PROTOCOL covers a git without GIT_NO_LAZY_FETCH.
+        // clone both run the program it names. GIT_ALLOW_PROTOCOL covers a git without GIT_NO_LAZY_FETCH,
+        // and core.hooksPath stops the hooks that fetch still runs before the protocol check.
         process.arguments = [
-            "git", "-C", repository, "-c", "core.fsmonitor=false",
+            "git", "-C", repository, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
             "ls-files", "--ignored", "--others", "--exclude-standard", "--directory", "-z",
         ]
         process.environment = ProcessInfo.processInfo.environment.merging(
