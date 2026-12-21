@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- Rust (latest stable)
 - macOS (Time Machine features are macOS-only)
+- Xcode with a Swift 6 toolchain
 - [lefthook](https://github.com/evilmartians/lefthook) for pre-commit hooks
 
 ## Setup
@@ -12,7 +12,7 @@
 git clone https://github.com/adeonir/veiled.git
 cd veiled
 lefthook install
-cd rust && cargo build
+swift build
 ```
 
 ## Contributing
@@ -25,18 +25,19 @@ cd rust && cargo build
 
 ## Running
 
-The Rust crate lives in `rust/`; run the `cargo` commands below from that folder.
+The Swift package is at the repository root; run the `swift` commands below from there.
 
 ```bash
-cargo run -- <command>       # Run in debug mode
-cargo build --release        # Release build (strip + LTO)
+swift run veiled -- <command>       # Run in debug mode
+swift build -c release --product veiled   # Release build of the CLI
 ```
 
 ## Tests
 
 ```bash
-cargo test                   # All tests (unit + integration)
-cargo test <test_name>       # Single test by name
+swift test                        # All package tests
+swift test --filter <SuiteName>   # One test suite by name
+xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests   # App unit tests
 ```
 
 ## Quality Gates
@@ -44,21 +45,15 @@ cargo test <test_name>       # Single test by name
 These run automatically on every commit via lefthook:
 
 ```bash
-cargo fmt -- --check         # Check formatting
-cargo clippy --all-targets -- -D warnings  # Lint (pedantic, warnings are errors)
-```
-
-To auto-fix formatting:
-
-```bash
-cargo fmt
+swift build                 # Build the package
+swift test                  # Package tests
+xcodebuild build -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS,arch=arm64' -quiet   # Build the app
 ```
 
 ## Code Style
 
-- Rust edition 2024, rustfmt edition 2024
-- Clippy pedantic lints enabled
-- 4 spaces for Rust, 2 spaces for everything else (see `.editorconfig`)
-- `console` crate for colored output, `indicatif` for spinners
-- All commands return `Result<(), Box<dyn std::error::Error>>`
-- Warnings go to stderr via `eprintln!` with `style("warning:").yellow().bold()`
+- Swift 6 (`swift-tools-version: 6.0` in `Package.swift`)
+- 4 spaces for Swift and files under `scripts/`, 2 spaces for everything else (see `.editorconfig`)
+- Tests use a temporary folder in place of `~/.config/veiled`: CLI tests set `VEILED_CONFIG_DIR`, and core tests pass the folder to `CoreStore`
+- Command functions throw. `main.swift` writes the error to stderr with an `error:` prefix
+- Warnings go to stderr with a `warning:` prefix, and `--verbose` diagnostics with a `verbose:` prefix

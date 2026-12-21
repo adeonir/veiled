@@ -7,39 +7,17 @@ on:
   pull_request:
     paths-ignore: ["*.html"]
 
-env:
-  CARGO_TERM_COLOR: always
-
-defaults:
-  run:
-    working-directory: rust
-
 jobs:
   check:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-
-      - name: Check formatting
-        run: cargo fmt -- --check
-
-      - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Test Rust
-        working-directory: .
-        run: scripts/check-cli rust
+      - name: Build package
+        run: swift build
 
       - name: Test Swift
-        working-directory: .
         run: scripts/check-cli swift
 
       - name: Build app and run unit tests
-        working-directory: .
         run: xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests -quiet

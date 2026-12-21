@@ -4,82 +4,102 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Project
 
-Veiled CLI is a macOS CLI that automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups using `tmutil`. It scans the home folder by default, identifies ignorable paths via `.gitignore`, built-in rules, and custom rules, and runs as a daily `launchd` daemon.
+Veiled automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups on macOS. It scans the home folder by default, identifies ignorable paths via `.gitignore`, built-in rules, and custom rules, and runs a daily scan through an agent that `SMAppService` registers with `launchd`. `Veiled.app` carries the `veiled` command line tool and the `VeiledAgent` program. The Swift package at the repository root builds both next to the `VeiledCore` library, which the app, the CLI, and the agent share.
 
 ## Commands
 
-The Rust crate lives in `rust/`; run the `cargo` commands from that folder. The Swift package (`Package.swift`, `Sources/`, `Tests/`) is at the repository root.
+The Swift package (`Package.swift`, `Sources/`, `Tests/`) is at the repository root. Run the `swift` commands from there.
 
 ```bash
-cargo build                    # Debug build
-cargo build --release          # Release build (strip + LTO)
-cargo test                     # Run all tests (unit + integration)
-cargo test help_displays       # Run a single test by name
-cargo fmt -- --check           # Check formatting
-cargo clippy --all-targets -- -D warnings    # Lint with pedantic clippy (warnings are errors)
-swift test                     # Swift package tests (from the repository root)
+swift build                                                  # Debug build of all package products
+swift build -c release --product veiled                      # Release build of the CLI
+swift test                                                   # Run all package tests
+swift test --filter RunScanTests                             # Run one test suite by name
+xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests    # Build the app and run its unit tests
 ```
 
-Pre-commit hooks (via lefthook) run fmt, clippy, and tests in parallel on every commit.
+Pre-commit hooks (via lefthook) run in parallel on every commit. A staged Swift file under `Sources/` or `Tests/`, or a staged `Package.swift`, runs `swift build` and `swift test`. A staged Swift file under `App/`, a staged `App/project.yml`, a staged Swift file under `Sources/`, or a staged `Package.swift` also runs an `xcodebuild build` of the app.
 
 ## Architecture
 
 ```
-rust/src/
-  main.rs          # Entrypoint: parses CLI args, sets up OnceLock<bool> verbose global, dispatches to command modules
-  cli.rs           # clap derive structs: Cli (Parser with global --verbose flag) and Commands (Subcommand enum)
-  builtins.rs      # Known artifact directory names with the sibling files that confirm each one; merges custom rules
-  config.rs        # Config load/validate/save from ~/.config/veiled/config.toml with tilde expansion, custom rules, scope migration, and exclusive file locking
-  daemon.rs        # SMAppService registration for the daily agent (register/unregister, state, bundled plist and program paths)
-  registry.rs      # Tracks managed exclusions in ~/.config/veiled/registry.json (add/remove/list/contains) with exclusive file locking via LockedRegistry
-  disksize.rs      # Parallel directory size calculation and human-readable formatting (KB/MB/GB)
-  scanner.rs       # Scans search paths (git-ignored dirs + name search with sibling check + home protections) and finds exclusions to return to the backup
-  tmutil.rs        # Manages Time Machine exclusions via xattr (add/remove/check), with one result per path on batch add and remove
-  updater.rs       # GitHub Releases version check, binary download with SHA-256 checksum validation and atomic replacement
-  commands/
-    mod.rs          # Re-exports all command modules
-    run.rs          # Migrate, auto-update (24h cooldown), prune, return, re-apply, and scan; --dry-run previews without writing
-    list.rs         # Print all managed exclusion paths
-    status.rs       # Diagnostics (bundled plist, registration state, program, config validity), exclusion count, and saved space
-    add.rs          # Add custom directory to exclusions (validates path, updates config + registry + tmutil)
-    remove.rs       # Remove a directory from exclusions (unregisters from registry + config + tmutil)
-    reset.rs        # Remove all exclusions (confirmation prompt, --yes to bypass)
-    start.rs        # Activate the agent via SMAppService (runs initial scan only if registry is empty)
-    stop.rs         # Deactivate the agent registration
-    update.rs       # Check for updates, install the latest version, and restart/activate the daemon
-rust/tests/
-  cli.rs           # Integration tests using assert_cmd + predicates (runs the compiled binary)
+Package.swift                # Swift 6 package: the `veiled` and `VeiledAgent` executables and the `VeiledCore` library
+Sources/
+  VeiledCore/                # Library shared by the CLI, the agent, and the app
+    CoreStore.swift          # Reads and writes core/config.json, core/registry.json, and core/scan.json under an exclusive lock; imports the legacy config.toml, config.json, and registry.json once; recovers a corrupt registry from the exclusion attributes
+    Config.swift             # Settings, custom rules, and the scope migration
+    TOMLReader.swift         # Reader for the TOML subset that config.toml uses
+    Value.swift              # Parsed value shared by the TOML reader and the JSON files
+    Registry.swift           # Managed exclusions, cached saved bytes, and the last update check
+    ScanSummary.swift        # Summary of the last completed scan, as the state file holds it
+    TimeMachine.swift        # Time Machine exclusions through the com.apple.metadata:com_apple_backup_excludeItem extended attribute, with one result per path on batch add and remove
+    ArtifactScanner.swift    # Traverses the search paths: name search with the sibling check, home protections, and the extra exclusions
+    GitScanner.swift         # git ls-files for the git-ignored directories of repositories, scanned in parallel chunks
+    Reconfirmation.swift     # Returns unconfirmed exclusions to the backup and sets lost attributes again
+    ScanRunner.swift         # Preview and apply of a scan against a CoreStore
+    Builtins.swift           # Known artifact directory names with the sibling files that confirm each one; merges custom rules
+    DiskSize.swift           # Concurrent directory size measurement and human-readable formatting (KB, MB, GB)
+    DiskAccess.swift         # Probe for full disk access
+    AgentService.swift       # SMAppService registration for the daily agent (register, unregister, state, bundled plist and program paths)
+    AgentLaunchRefresh.swift # Registers the agent again when the app launches from a different bundle build
+    LegacyAgentMigration.swift # Replaces the LaunchAgent of the pre-SMAppService CLI with the SMAppService registration
+    PathLink.swift           # The `veiled` command link in PATH that the app creates on a direct download
+    DataChangeWatcher.swift  # Watches folders for changes and calls back once per event
+    ScanNotice.swift         # The system notification for a completed scan
+    VeiledVersion.swift      # Version of the app bundle that owns the running command
+  VeiledCLI/                 # The `veiled` command line tool
+    main.swift               # Entrypoint: parses the arguments, prints help and version output, and writes errors to stderr
+    CLIInvocation.swift      # Argument parser and the CommandName table with the summary, option, and help text of each command
+    CLICommand.swift         # CLICommand enum and execute(), which runs the legacy agent migration and dispatches to the command functions
+    RunScan.swift            # run: preview with --dry-run, or apply and save the scan summary
+    ManagedState.swift       # list and status
+    ExclusionCommands.swift  # add, remove, and reset
+    AgentCommands.swift      # start and stop; start runs an initial scan when the registry is empty
+    UpdateCommand.swift      # update: delegates to the Sparkle command line tool inside the app bundle
+  VeiledAgent/               # The scheduled agent
+    main.swift               # Runs the `veiled` command beside it with `run`, records the summary or the failure, and posts the notification
+Tests/
+  VeiledCoreTests/           # Unit tests for VeiledCore
+  VeiledCLITests/            # Tests that run the built `veiled` executable with VEILED_CONFIG_DIR set to a temporary folder
+App/
+  project.yml                # XcodeGen spec for Veiled.xcodeproj; Veiled.app embeds `veiled` and `VeiledAgent` from the package
+  Veiled/, UnitTests/, UITests/   # The SwiftUI app and its tests
+scripts/
+  check-cli                  # Runs `swift test`, or a built `veiled` executable, inside a sandbox
+  package-distribution       # Builds, signs, and notarizes Veiled.app, then produces the Sparkle update archive and appcast
 ```
 
-The CLI uses clap derive macros. Each subcommand is a variant in `Commands` enum (cli.rs), and `main.rs` matches on it to call the corresponding `commands::{name}::execute()` function. Doc comments on enum variants become the `--help` descriptions. The top-level `about` text is derived from the Cargo.toml `description` field at compile time. All commands return `Result<(), Box<dyn std::error::Error>>`; main catches errors, prints them in red via `console::style`, and exits non-zero.
+`CLIRequest.parse` in `CLIInvocation.swift` reads the arguments, and `CommandName` holds the summary, the option, and the help text of each command. `main.swift` prints the help or version output, or calls `execute` in `CLICommand.swift`. `execute` runs the legacy agent migration and then the function of the command. `main.swift` writes a thrown error to stderr with an `error: ` prefix. A usage error exits with status 2, and any other error exits with status 1.
 
-Config uses `#[serde(default)]` with TOML format and `snake_case` keys. Partial configs fill missing fields from defaults. All path fields undergo tilde expansion after loading (tilde notation is preserved on save). Legacy `config.json` files are automatically converted to `config.toml` on first load. An invalid config is an error: `run`, `add`, `remove`, and `reset` stop without changing files or exclusions. A missing or empty file uses the defaults. The tmutil module uses the `xattr` crate to directly read/write the `com.apple.metadata:com_apple_backup_excludeItem` extended attribute instead of spawning tmutil processes, making add/remove/check operations near-instant.
+`CoreStore` keeps the settings in `core/config.json` with `snake_case` keys. A missing key takes its default. Paths expand from `~` when the config loads, and a save writes the `~` notation back. When no core file exists and a legacy `config.toml` or `config.json` is present, `loadConfig` reads the legacy file, applies the migration, writes the core file, and removes the legacy file. `TOMLReader` parses `config.toml`, and a legacy `config.json` holds camelCase keys. An invalid config is an error: `run`, `add`, `remove`, and `reset` stop without changing files or exclusions. A missing or empty file uses the defaults. `TimeMachine` reads and writes the `com.apple.metadata:com_apple_backup_excludeItem` extended attribute directly, so adding, removing, and checking an exclusion starts no `tmutil` process.
 
-A new config has `search_paths = ["~"]`, `ignore_paths` with `~/.Trash`, `~/Library`, `~/Downloads`, `~/Music`, `~/Movies`, and `~/Pictures`, and the marker `config_version = 2`.
+A new config has `search_paths = ["~"]` and `ignore_paths` with `~/.Trash`, `~/Library`, `~/Downloads`, `~/Music`, `~/Movies`, and `~/Pictures`. The migration is the only writer of the marker `config_version = 2`.
 
-Custom rules are `[[rules]]` tables with `name` and optional `siblings`. Without siblings the name alone decides; repeated rules for a name add up their siblings, and one without siblings makes the name decide. A rule is invalid when the name is missing, empty, contains a slash, or is on the built-in list, when a value has the wrong type, or when it has an unknown field. `tmp` and `.tmp` are not on the built-in list, so rules can use them.
+Custom rules are `[[rules]]` tables in a legacy `config.toml` and `rules` entries in `core/config.json`. Each has a `name` and optional `siblings`. Without siblings the name alone decides; repeated rules for a name add up their siblings, and one without siblings makes the name decide. A rule is invalid when the name is missing, empty, contains a slash, or is on the built-in list, when a value has the wrong type, or when it has an unknown field. `tmp` and `.tmp` are not on the built-in list, so rules can use them.
 
-Migration (`config::migrate`, run only by `run` without `--dry-run`) applies to a config without `config_version`: when `search_paths` is exactly `~/Projects` and `~/Developer` in any order, or the key is absent, the scope becomes `~` (keeping either folder that is a symlink to outside the home folder) and `~/Music`, `~/Movies`, and `~/Pictures` are added to `ignore_paths`. Any other list stays. All of them receive the marker, and a marked config never migrates again. It edits the document with `toml_edit` to keep comments and unknown keys, prints nothing, and stops `run` before the scan if the write fails. A new default must never fill in the marker on an existing file.
+Migration (`RawConfig.migrate`) applies to a config without `config_version`. When `search_paths` is exactly `~/Projects` and `~/Developer` in any order, or the key is absent, the scope becomes `~` (keeping either folder that is a symlink to outside the home folder). When `ignore_paths` is present, `~/Music`, `~/Movies`, and `~/Pictures` are added to it. Any other list stays. Every unmarked config receives the marker, and a marked config never migrates again. `run` without `--dry-run` persists the migration through `loadConfig`, and a failed write stops `run` before the scan. `run --dry-run` applies the migration in memory only. The core file is JSON, so a comment or an unknown top-level key in a legacy `config.toml` does not carry over.
 
-Scanner combines two strategies: `git ls-files --ignored --others --exclude-standard --directory` for repositories (all gitignored directories), and a directory traversal of the search paths that matches names from `builtins` and custom rules. A directory with a `.git` directory or `.git` file is a repository, which covers worktrees and submodules. Individual files are skipped to preserve recoverable data in backups. A name that requires a sibling matches only when one exists in the same parent folder; a refused folder is still traversed, git-ignored folders need no sibling, and `tmp`/`.tmp` are not built-in names. Git repos are scanned in parallel (8 thread chunks). Results are deduplicated. When `--verbose` is active, scanner logs git failures, skipped directories, refused folders with their expected siblings, and empty results to stderr.
+`ArtifactScanner` combines two strategies. `GitScanner` runs `git ls-files --ignored --others --exclude-standard --directory` in each repository for its git-ignored directories. `ArtifactScanner.traverse` walks the search paths and matches names from `Builtins` and the custom rules. A directory with a `.git` directory or `.git` file is a repository, which covers worktrees and submodules. Individual files are skipped to preserve recoverable data in backups. A name that requires a sibling matches only when one exists in the same parent folder; a refused folder is still traversed, git-ignored folders need no sibling, and `tmp` and `.tmp` are not built-in names. Git repositories are scanned in parallel chunks. Results are deduplicated. When `--verbose` is active, the CLI prints git failures, skipped directories, refused folders with their expected siblings, and empty results to stderr.
 
 Home protections: hidden directories directly under the home folder are skipped unless a search path is that directory or lies inside it; `extra_exclusions` paths are excluded even there; and when the home folder is itself a repository, its `.gitignore` is not applied (the name search and nested repositories still work).
 
-`run` returns a registered exclusion to the backup (`scanner::unconfirmed`) when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. `run --dry-run` uses the config that migration would produce, writes nothing, and skips auto-update.
+`run` returns a registered exclusion to the backup (`Reconfirmation.unconfirmed`) when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. An applied scan also drops a registered path that is no longer a directory, and it sets the attribute again on a registered folder that lost it. The attributes and the registry change under the exclusive lock of `CoreStore`. `run --dry-run` uses the config that migration would produce and writes nothing.
 
-`status` shows whether the bundled plist is in place; if so, what registration state SMAppService reports and whether the program inside the bundle exists; and whether the config is valid. It exits successfully when it finds problems, and does not migrate.
+`Veiled.app` carries what the agent and `update` need. `start` registers the agent that `Contents/Library/LaunchAgents/com.veiled.agent.plist` defines, a daily run at 3 a.m., and runs an initial scan when the registry is empty. `update` runs the Sparkle command line tool that the bundle ships beside the CLI. A `veiled` that `swift build` produced has no bundle, so `update` stops with `update requires the Veiled app bundle` and `status` reports the plist as not installed.
 
-Data files live in `~/.config/veiled/`: `config.toml` (user settings) and `registry.json` (managed exclusions, cached saved bytes, and last update check timestamp). Both Config and Registry use exclusive file locking and a `load_from`/`save_to` pattern that accepts a `&Path` argument, allowing unit tests to use `tempfile::TempDir` instead of touching the real config directory. Integration tests in `rust/tests/cli.rs` use `assert_cmd` with `cargo_bin_cmd!("veiled")` to run the compiled binary.
+`status` prints whether the agent plist is in the bundle. When the plist is present, `status` prints the state that `SMAppService` reports and whether the agent program in the bundle exists. `status` then prints whether the config is valid, and the exclusion count with the saved space. It exits successfully when it finds problems, and does not migrate the config. `--refresh` measures the saved space again.
+
+Data files live in `~/.config/veiled/`, or in the folder that `VEILED_CONFIG_DIR` names: `core/config.json` (settings), `core/registry.json` (managed exclusions, cached saved bytes, and the last update check timestamp), and `core/scan.json` (the summary of the last scan). `CoreStore` takes its directory as an initializer argument, so unit tests pass a temporary folder. Every write runs under an exclusive `flock` on `core/.lock` and goes through a temporary file renamed over the target. The tests in `Tests/VeiledCLITests` run the built `veiled` executable with `VEILED_CONFIG_DIR` set to a temporary folder.
 
 ## Quality Gates
 
-All five must pass before any change is considered complete:
+All three must pass before any change is considered complete:
 
-1. `cargo fmt -- --check` (in `rust/`)
-2. `cargo clippy --all-targets -- -D warnings` (in `rust/`)
-3. `cargo test` (in `rust/`)
-4. `swift test` (at the repository root)
-5. `xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests`
+1. `swift build` (at the repository root)
+2. `swift test` (at the repository root)
+3. `xcodebuild test -project App/Veiled.xcodeproj -scheme VeiledApp -destination 'platform=macOS' -only-testing:VeiledTests`
+
+CI runs `swift test` as `scripts/check-cli swift`.
 
 `VeiledUITests` requires an interactive Automation Mode session and is not run in CI.
 
@@ -93,15 +113,12 @@ All five must pass before any change is considered complete:
 
 ## Conventions
 
-- Rust edition 2024, rustfmt edition 2024
-- Clippy pedantic lints enabled (`[lints.clippy]` in Cargo.toml)
-- Release profile: `strip = true`, `lto = true`
-- Indentation: follow `.editorconfig` (4 spaces for Rust, Swift, and files under `scripts/`)
-- Terminal output: `console` crate for colors, `indicatif` for spinners
-- HTTP requests: `ureq` crate for GitHub API calls (updater)
-- File locking: `fs2` crate for exclusive flock on registry
-- Checksums: `sha2` crate for SHA-256 binary validation
-- Extended attributes: `xattr` crate for Time Machine exclusion management
+- Swift 6: `swift-tools-version: 6.0` in `Package.swift` and `SWIFT_VERSION: "6.0"` in `App/project.yml`
+- Indentation: follow `.editorconfig` (4 spaces for Swift and files under `scripts/`)
+- Tests use a temporary folder in place of `~/.config/veiled`: CLI and UI tests set `VEILED_CONFIG_DIR`, and core tests pass the folder to `CoreStore`
+- Terminal output: the CLI writes results to stdout with `print`, and writes errors, warnings, and `--verbose` diagnostics to stderr with the prefixes `error: `, `warning: `, and `verbose: `
+- File locking: `flock` on `core/.lock` in `CoreStore.locked`
+- Extended attributes: `setxattr`, `removexattr`, and `getxattr` from Darwin in `TimeMachine`
 
 ## Rules
 
