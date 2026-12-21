@@ -79,10 +79,18 @@ public enum ArtifactScanner {
 
     /// A directory that is not a symlink.
     static func isRealDirectory(_ path: String) -> Bool {
-        guard let type = try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType else {
+        let entry = withoutTrailingSlashes(path)
+        guard let type = try? FileManager.default.attributesOfItem(atPath: entry)[.type] as? FileAttributeType else {
             return false
         }
         return type == .typeDirectory
+    }
+
+    /// With a trailing slash, the file system follows a link instead of reading the link itself.
+    static func withoutTrailingSlashes(_ path: String) -> String {
+        var trimmed = path
+        while trimmed.count > 1, trimmed.hasSuffix("/") { trimmed.removeLast() }
+        return trimmed
     }
 
     /// A hidden directory is walked only when a search path is it or lies inside it.

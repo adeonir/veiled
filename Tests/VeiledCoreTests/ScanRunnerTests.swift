@@ -174,4 +174,31 @@ private struct Fixture {
         #expect(!TimeMachine.isExcluded(target))
         #expect(try fixture.registered().isEmpty)
     }
+
+    @Test func aTrailingSlashDoesNotMakeALinkCountAsAFolder() throws {
+        let (fixture, link, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try fixture.register([link + "/"])
+        try fixture.store.updateExclusions { config, _ in config.extraExclusions = [link + "/"] }
+
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(applied.excluded.isEmpty)
+        #expect(applied.reapplied.isEmpty)
+        #expect(!TimeMachine.isExcluded(target))
+        #expect(try fixture.registered().isEmpty)
+    }
+
+    @Test func aDroppedLinkWhoseTargetIsExcludedWarnsWithTheTarget() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try TimeMachine.add(target)
+        var warnings: [String] = []
+
+        _ = try ScanRunner.apply(store: fixture.store, warn: { warnings.append($0) })
+
+        #expect(warnings.count == 1)
+        #expect(warnings.first?.contains(target) == true)
+        #expect(TimeMachine.isExcluded(target))
+    }
 }

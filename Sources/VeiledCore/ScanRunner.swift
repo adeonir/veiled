@@ -65,7 +65,7 @@ public enum ScanRunner {
         var applied = Applied(excluded: [], reapplied: [], returned: [], failures: [], totalExclusions: 0, savedBytes: nil)
         try store.updateRegistry { registry in
             let pathsBeforeScan = registry.paths
-            prune(&registry, report: report)
+            let pruned = prune(&registry, report: report)
             var processed = 0
             let tick = { processed += 1; progress?(processed) }
             let outcome = Reconfirmation.run(registry: &registry, config: config, skipping: skipping, progress: tick)
@@ -76,6 +76,7 @@ public enum ScanRunner {
             applied.excluded = exclude(
                 candidates.filter { !skipping.contains($0) }, registry: &registry, progress: tick,
                 warn: { message, failure in warn?(message); failed.append(failure) })
+            warnAboutExcludedTargets(of: pruned, registry: registry, warn: warn)
             applied.reapplied = outcome.reapplied
             applied.returned = outcome.returned
             applied.failures = failed
@@ -116,11 +117,39 @@ public enum ScanRunner {
         return excluded
     }
 
-    private static func prune(_ registry: inout Registry, report: ((String) -> Void)?) {
+    /// Drops the entries that are no longer directories and returns them.
+    @discardableResult
+    private static func prune(_ registry: inout Registry, report: ((String) -> Void)?) -> [String] {
+        var pruned: [String] = []
         registry.paths.removeAll { path in
             let exists = ArtifactScanner.isRealDirectory(path)
-            if !exists { report?("pruning stale entry: \(path)") }
+            if !exists {
+                report?("pruning stale entry: \(path)")
+                pruned.append(path)
+            }
             return !exists
+        }
+        return pruned
+    }
+
+    /// A link that replaced a registered folder can point at a folder an earlier scan excluded
+    /// through it. The pruned entry was its only record, so the warning names the target. The
+    /// attribute stays, because its value does not show who set it.
+    private static func warnAboutExcludedTargets(
+        of pruned: [String], registry: Registry, warn: ((String) -> Void)?
+    ) {
+        let registered = Set(registry.paths)
+        for entry in pruned {
+            let link = ArtifactScanner.withoutTrailingSlashes(entry)
+            guard (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != nil,
+                let resolved = realpath(link, nil)
+            else { continue }
+            defer { free(resolved) }
+            let target = String(cString: resolved)
+            guard !registered.contains(target), TimeMachine.isExcluded(target) else { continue }
+            warn?(
+                "\(link) is now a link; its target \(target) is still excluded from the backup and "
+                    + "veiled no longer manages it - to include it again, run: tmutil removeexclusion \"\(target)\"")
         }
     }
 
