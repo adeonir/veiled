@@ -207,6 +207,13 @@ private struct RuleSheet: View {
             }
 
             HStack(spacing: 8) {
+                if model.saving {
+                    ProgressView().controlSize(.small)
+                    Text("Saving. A running scan can delay this.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("rules.saving")
+                }
                 Spacer()
                 Button("Cancel") {
                     model.discardDraft()
