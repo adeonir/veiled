@@ -152,6 +152,49 @@ private struct Box {
         #expect(outcome.failures.count == 1)
     }
 
+    @Test func registeredFolderListedInIgnorePathsReturnsToBackup() throws {
+        let box = try Box()
+        let byName = try box.mkdir("proj/node_modules")
+        let lost = try box.mkdir("proj/keep")
+        try TimeMachine.add(byName)
+
+        let (registry, outcome) = box.reconfirm(
+            [byName, lost], config: Config(searchPaths: [box.home], ignorePaths: [byName, lost]))
+
+        #expect(registry.paths.isEmpty)
+        #expect(outcome.returned == [byName, lost])
+        #expect(outcome.reapplied.isEmpty)
+        #expect(!TimeMachine.isExcluded(byName))
+    }
+
+    @Test func registeredParentOfAnIgnoredFolderReturnsWhenGitListsBoth() throws {
+        let box = try Box()
+        try box.gitInit("repo", ignoring: ["keep"])
+        try box.touch("repo/sub/keep/f.bin")
+        let parent = try box.mkdir("repo/sub")
+        let kept = "\(parent)/keep"
+        try TimeMachine.add(parent)
+        try TimeMachine.add(kept)
+
+        let (registry, outcome) = box.reconfirm(
+            [parent, kept], config: Config(searchPaths: [box.home], ignorePaths: [kept]))
+
+        #expect(registry.paths.isEmpty)
+        #expect(outcome.returned == [parent, kept])
+    }
+
+    @Test func extraExclusionListedInIgnorePathsStays() throws {
+        let box = try Box()
+        let path = try box.mkdir("proj/keep")
+        try TimeMachine.add(path)
+        let config = Config(searchPaths: [box.home], extraExclusions: [path], ignorePaths: [path])
+
+        let (registry, _) = box.reconfirm([path], config: config)
+
+        #expect(registry.paths == [path])
+        #expect(TimeMachine.isExcluded(path))
+    }
+
     @Test func folderThatLostTheAttributeIsReapplied() throws {
         let box = try Box()
         let path = try box.mkdir("proj/node_modules")

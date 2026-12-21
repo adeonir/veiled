@@ -59,7 +59,9 @@ public enum ArtifactScanner {
             }
         }
 
-        let ignoredByGit = GitScanner.scan(repositories: repositories, report: report)
+        let listedByGit = GitScanner.scan(repositories: repositories, report: report)
+        let listed = Set(listedByGit)
+        let ignoredByGit = listedByGit.filter { !holdsKeptFolder($0, ignorePaths: ignored, ignoredByGit: listed) }
         results += ignoredByGit
         // A refused folder that git ignores is excluded after all, so nothing inside it is listed on its own.
         for folder in refused {
@@ -69,7 +71,27 @@ public enum ArtifactScanner {
                 report?("refused \(folder.path): expected a sibling named \(folder.siblings.joined(separator: ", "))")
             }
         }
-        return results
+        return results.filter { !isIgnored($0, ignorePaths: ignored, searchPaths: searchPaths) }
+    }
+
+    /// Whether `ignore_paths` keeps a found folder in the backup: the folder is listed, or lies inside
+    /// a listed folder with no search path inside that one leading to it.
+    private static func isIgnored(_ path: String, ignorePaths: Set<String>, searchPaths: [String]) -> Bool {
+        ignorePaths.contains(path)
+            || ignorePaths.contains { ignored in
+                path.hasPrefix(ignored + "/")
+                    && !searchPaths.contains {
+                        $0.hasPrefix(ignored + "/") && (path == $0 || path.hasPrefix($0 + "/"))
+                    }
+            }
+    }
+
+    /// git lists a folder whose whole content is ignored along with the folders inside it. Excluding
+    /// that parent would take a listed folder out of the backup with it. A folder that a git pattern
+    /// ignores itself has nothing listed inside, so it is not affected.
+    static func holdsKeptFolder(_ path: String, ignorePaths: Set<String>, ignoredByGit: Set<String>) -> Bool {
+        ignoredByGit.contains(path)
+            && ignorePaths.contains { $0.hasPrefix(path + "/") && ignoredByGit.contains($0) }
     }
 
     private static func isDirectory(_ path: String) -> Bool {
