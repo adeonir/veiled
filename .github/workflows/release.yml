@@ -1,132 +1,101 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
-env:
-  VEILED_NOTARY_PROFILE: notary
-  VEILED_SPARKLE_ACCOUNT: veiled
-  SPARKLE_VERSION: 2.11.0
+permissions:
+  contents: read
+
+concurrency:
+  group: veiled-cask-release
 
 jobs:
-  release:
+  verify-release:
+    if: startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease
     runs-on: macos-latest
-    permissions:
-      contents: write
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Veiled.zip --pattern appcast.xml --dir release
+
+      - name: Verify the notarized app
+        id: verify
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          EXPECTED_TEAM_ID: PX9G95LY8C
+        run: |
+          ditto -x -k release/Veiled.zip "$RUNNER_TEMP/veiled"
+          app="$RUNNER_TEMP/veiled/Veiled.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          team=$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+          test "$team" = "$EXPECTED_TEAM_ID"
+          xcrun stapler validate "$app"
+
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
+          test "v$version" = "$TAG"
+          test "$("$app/Contents/MacOS/veiled" --version)" = "veiled $version"
+          grep -q 'sparkle:edSignature=' release/appcast.xml
+          echo "sha256=$(shasum -a 256 release/Veiled.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+  update-cask:
+    needs: verify-release
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: adeonir/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
-      - name: Check the version matches the tag
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          app_version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION: "\(.*\)"$/\1/p' App/project.yml | head -1)"
-          if [ "$app_version" != "$version" ]; then
-            echo "::error::MARKETING_VERSION is $app_version but the tag is $version"
-            exit 1
-          fi
-
-      - name: Install Sparkle tools
-        run: |
-          curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
-            -o "$RUNNER_TEMP/sparkle.tar.xz"
-          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP"
-          for tool in generate_keys sign_update generate_appcast; do
-            if [ ! -x "$RUNNER_TEMP/bin/$tool" ]; then
-              echo "::error::Sparkle tool $tool is missing from the release archive"
-              exit 1
-            fi
-          done
-          echo "SPARKLE_BIN_DIR=$RUNNER_TEMP/bin" >> "$GITHUB_ENV"
-
-      - name: Import Developer ID certificate
+      - name: Update the cask for the latest release
         env:
-          CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERIFIED_SHA256: ${{ needs.verify-release.outputs.sha256 }}
         run: |
-          keychain="$RUNNER_TEMP/build.keychain-db"
-          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" \
-            -k "$keychain" -P "$CERTIFICATE_PASSWORD" -A
-          security set-key-partition-list -S apple-tool:,apple:,codesign: \
-            -s -k "$KEYCHAIN_PASSWORD" "$keychain"
-          security list-keychains -d user -s "$keychain"
-          security default-keychain -s "$keychain"
-          rm -f "$RUNNER_TEMP/certificate.p12"
-
-          identity="$(security find-identity -v -p codesigning "$keychain" \
-            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
-          if [ -z "$identity" ]; then
-            echo "::error::No Developer ID Application identity found in the imported certificate"
-            exit 1
-          fi
-          echo "VEILED_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
-
-      - name: Configure notarization
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          xcrun notarytool store-credentials "$VEILED_NOTARY_PROFILE" \
-            --keychain "$RUNNER_TEMP/build.keychain-db" \
-            --apple-id "$APPLE_ID" \
-            --team-id "$APPLE_TEAM_ID" \
-            --password "$APPLE_APP_SPECIFIC_PASSWORD"
-
-      - name: Import Sparkle EdDSA key
-        env:
-          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
-        run: |
-          umask 077
-          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle-ed-key"
-          "$SPARKLE_BIN_DIR/generate_keys" \
-            --account "$VEILED_SPARKLE_ACCOUNT" -f "$RUNNER_TEMP/sparkle-ed-key"
-          rm -f "$RUNNER_TEMP/sparkle-ed-key"
-
-      - name: Build signed and notarized distribution
-        run: |
-          set -eo pipefail
-          scripts/package-distribution | tee "$RUNNER_TEMP/package.log"
-          distribution_dir="$(sed -n 's/^Distribution directory: //p' "$RUNNER_TEMP/package.log" | tail -1)"
-          if [ -z "$distribution_dir" ] || [ ! -f "$distribution_dir/Veiled.zip" ]; then
-            echo "::error::package-distribution did not produce Veiled.zip"
-            exit 1
-          fi
-          echo "DISTRIBUTION_DIR=$distribution_dir" >> "$GITHUB_ENV"
-
-      - name: Generate Sparkle appcast
-        run: |
-          mkdir -p release
-          cp "$DISTRIBUTION_DIR/Veiled.zip" release/Veiled.zip
-          "$SPARKLE_BIN_DIR/generate_appcast" \
-            --account "$VEILED_SPARKLE_ACCOUNT" \
-            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/" \
-            -o release/appcast.xml \
-            release
-          if [ ! -s release/appcast.xml ]; then
-            echo "::error::generate_appcast did not produce appcast.xml"
-            exit 1
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          if [ "$TAG" != "$latest" ]; then
+            exit 0
           fi
 
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          assets=(release/Veiled.zip release/appcast.xml)
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
-              --title "$GITHUB_REF_NAME" \
-              --generate-notes
-          fi
+          version=${TAG#v}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERIFIED_SHA256" =~ ^[a-f0-9]{64}$ ]]
 
-      - name: Remove build keychain
-        if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+          archive="$RUNNER_TEMP/Veiled.zip"
+          curl --fail --silent --show-error --location \
+            "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Veiled.zip" \
+            --output "$archive"
+          sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          test "$sha256" = "$VERIFIED_SHA256"
+
+          mkdir -p Casks
+          cat > Casks/veiled.rb <<RUBY
+          cask "veiled" do
+            version "$version"
+            sha256 "$VERIFIED_SHA256"
+
+            url "https://github.com/adeonir/veiled/releases/latest/download/Veiled.zip"
+            name "Veiled"
+            desc "Keep development artifacts out of Time Machine backups"
+            homepage "https://github.com/adeonir/veiled"
+
+            depends_on macos: ">= :sequoia"
+
+            app "Veiled.app"
+            binary "#{appdir}/Veiled.app/Contents/MacOS/veiled"
+          end
+          RUBY
+
+          git add Casks/veiled.rb
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "veiled: update cask to $version"
+          git push
