@@ -8,10 +8,10 @@ public struct PathLink: Sendable {
     /// The command name the link exposes in PATH.
     public static let commandName = "veiled"
 
-    /// The default location of the link: the first writable PATH directory
-    /// that does not hold another `veiled` command. Prefers `/usr/local/bin`,
-    /// then Homebrew's bin, then `~/.local/bin` when present in PATH; falls
-    /// back to `/usr/local/bin` when none is available.
+    /// The default location of the link: the first writable directory in the
+    /// login shell's PATH that does not hold another `veiled` command. Prefers
+    /// `/usr/local/bin`, then Homebrew's bin, then `~/.local/bin` when present in
+    /// PATH; falls back to `/usr/local/bin` when none is available.
     public static let defaultDirectory = resolveDefaultDirectory()
 
     public static let automaticActivationDisabledKey = "pathLinkAutomaticActivationDisabled"
@@ -42,6 +42,7 @@ public struct PathLink: Sendable {
 
     static func resolveDefaultDirectory(
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        loginShell: URL = LoginShell.userShell,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         programURL: URL = Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(commandName)"),
         fileManager: FileManager = .default,
@@ -50,7 +51,8 @@ public struct PathLink: Sendable {
             URL(fileURLWithPath: "/opt/homebrew/bin", isDirectory: true),
         ]
     ) -> URL {
-        let pathDirectories = Set((environment["PATH"] ?? "").split(separator: ":").map(String.init))
+        let searchPath = LoginShell.searchPath(shell: loginShell, environment: environment) ?? ""
+        let pathDirectories = Set(searchPath.split(separator: ":").map(String.init))
         let candidates: [(URL, Bool)] = [
             (systemDirectories[0], true),
             (systemDirectories[1], false),
