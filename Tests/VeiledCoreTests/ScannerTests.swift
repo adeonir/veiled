@@ -139,6 +139,15 @@ private struct Home {
         #expect(box.scan(ignore: ["\(box.home)/app/sub/keep"]) == ["\(box.home)/app/sub/generated"])
     }
 
+    @Test func aParentMatchedByNameIsNotExcludedWhenGitListsItWithAnIgnoredFolder() throws {
+        let box = try Home()
+        try box.gitInit("app")
+        try box.write("app/.gitignore", "dist/*\n")
+        try box.write("app/package.json")
+        try box.write("app/dist/assets/a")
+        #expect(box.scan(ignore: ["\(box.home)/app/dist/assets"]).isEmpty)
+    }
+
     @Test func aFolderGitIgnoresInsideAnIgnoredPathStaysInTheBackup() throws {
         let box = try Home()
         try box.gitInit("app", ignoring: ["data/cache"])

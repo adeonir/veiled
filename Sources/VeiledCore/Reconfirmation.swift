@@ -66,8 +66,8 @@ public enum Reconfirmation {
         paths.filter { !TimeMachine.isExcluded($0) }
     }
 
-    /// The registered paths the scan would no longer confirm, extra exclusions aside: a path listed
-    /// in `ignore_paths`, a parent that git lists along with such a path, and a name that needs a
+    /// The registered paths the scan would no longer confirm, extra exclusions aside: a path that
+    /// `ignore_paths` keeps, a parent that git lists along with a listed path, and a name that needs a
     /// sibling, or `tmp` and `.tmp`, with no sibling and no git rule behind it. A path that cannot
     /// be evaluated, including one whose repository git cannot read, is not listed.
     static func unconfirmed(_ paths: [String], config: Config, home: String) -> [String] {
@@ -83,7 +83,9 @@ public enum Reconfirmation {
         }
         return paths.filter { path in
             guard !extra.contains(path) else { return false }
-            if ignorePaths.contains(path) { return true }
+            if ArtifactScanner.isIgnored(path, ignorePaths: ignorePaths, searchPaths: config.searchPaths) {
+                return true
+            }
             // The home repository's .gitignore is not applied, as in the scan.
             let repository = nearestRepository(above: path).flatMap { $0 == home ? nil : $0 }
             if let repository, ignorePaths.contains(where: { $0.hasPrefix(path + "/") }),

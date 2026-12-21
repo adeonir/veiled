@@ -71,12 +71,16 @@ public enum ArtifactScanner {
                 report?("refused \(folder.path): expected a sibling named \(folder.siblings.joined(separator: ", "))")
             }
         }
-        return results.filter { !isIgnored($0, ignorePaths: ignored, searchPaths: searchPaths) }
+        // The name search finds a parent of a listed folder too, so both filters cover every result.
+        return results.filter {
+            !isIgnored($0, ignorePaths: ignored, searchPaths: searchPaths)
+                && !holdsKeptFolder($0, ignorePaths: ignored, ignoredByGit: listed)
+        }
     }
 
     /// Whether `ignore_paths` keeps a found folder in the backup: the folder is listed, or lies inside
     /// a listed folder with no search path inside that one leading to it.
-    private static func isIgnored(_ path: String, ignorePaths: Set<String>, searchPaths: [String]) -> Bool {
+    static func isIgnored(_ path: String, ignorePaths: Set<String>, searchPaths: [String]) -> Bool {
         ignorePaths.contains(path)
             || ignorePaths.contains { ignored in
                 path.hasPrefix(ignored + "/")

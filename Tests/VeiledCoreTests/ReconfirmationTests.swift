@@ -195,6 +195,22 @@ private struct Box {
         #expect(TimeMachine.isExcluded(path))
     }
 
+    @Test func registeredFolderInsideAListedFolderReturnsToBackup() throws {
+        let box = try Box()
+        let nested = try box.mkdir("proj/node_modules")
+        let added = try box.mkdir("proj/added")
+        try TimeMachine.add(nested)
+        try TimeMachine.add(added)
+        let config = Config(
+            searchPaths: [box.home], extraExclusions: [added], ignorePaths: ["\(box.home)/proj"])
+
+        let (registry, outcome) = box.reconfirm([nested, added], config: config)
+
+        #expect(registry.paths == [added])
+        #expect(outcome.returned == [nested])
+        #expect(TimeMachine.isExcluded(added))
+    }
+
     @Test func folderThatLostTheAttributeIsReapplied() throws {
         let box = try Box()
         let path = try box.mkdir("proj/node_modules")
