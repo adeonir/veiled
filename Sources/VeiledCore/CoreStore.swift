@@ -123,7 +123,6 @@ public struct CoreStore: Sendable {
         raw.searchPaths = config.searchPaths
         raw.extraExclusions = config.extraExclusions
         raw.ignorePaths = config.ignorePaths
-        raw.autoUpdate = config.autoUpdate
         raw.version = config.version
         raw.rules = config.rules
         try write(encode(raw), to: coreConfigURL)
@@ -147,7 +146,6 @@ public struct CoreStore: Sendable {
         object["search_paths"] = collapsed(raw.searchPaths)
         object["extra_exclusions"] = collapsed(raw.extraExclusions)
         object["ignore_paths"] = collapsed(raw.ignorePaths)
-        object["auto_update"] = raw.autoUpdate
         if let version = raw.version { object["config_version"] = version }
         object["rules"] = raw.rules.map { ["name": $0.name, "siblings": $0.siblings] as [String: Any] }
         return try Self.json(object)
@@ -301,7 +299,6 @@ public struct CoreStore: Sendable {
     private func saveRegistryUnlocked(_ registry: Registry) throws {
         var object: [String: Any] = ["paths": registry.paths]
         object["saved_bytes"] = registry.savedBytes
-        object["last_update_check"] = registry.lastUpdateCheck
         object["saved_bytes_measured_at"] = registry.savedBytesMeasuredAt
         try write(Self.json(object), to: coreRegistryURL)
         removeLegacy(["registry.json"])

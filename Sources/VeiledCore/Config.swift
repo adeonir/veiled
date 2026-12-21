@@ -44,7 +44,6 @@ public struct Config: Equatable, Sendable {
     public var searchPaths: [String]
     public var extraExclusions: [String]
     public var ignorePaths: [String]
-    public var autoUpdate: Bool
     /// Migration marker. A config that was loaded without it stays without it.
     public var version: Int?
     public var rules: [Rule]
@@ -53,14 +52,12 @@ public struct Config: Equatable, Sendable {
         searchPaths: [String] = ["~"],
         extraExclusions: [String] = [],
         ignorePaths: [String] = Config.defaultIgnorePaths,
-        autoUpdate: Bool = true,
         version: Int? = nil,
         rules: [Rule] = []
     ) {
         self.searchPaths = searchPaths
         self.extraExclusions = extraExclusions
         self.ignorePaths = ignorePaths
-        self.autoUpdate = autoUpdate
         self.version = version
         self.rules = rules
     }
@@ -74,7 +71,6 @@ struct RawConfig {
     var searchPaths: [String]?
     var extraExclusions: [String]?
     var ignorePaths: [String]?
-    var autoUpdate: Bool?
     var version: Int?
     var rules: [Rule] = []
 
@@ -82,7 +78,6 @@ struct RawConfig {
         "searchPaths": "search_paths",
         "extraExclusions": "extra_exclusions",
         "ignorePaths": "ignore_paths",
-        "autoUpdate": "auto_update",
     ]
 
     init() {}
@@ -93,10 +88,6 @@ struct RawConfig {
         searchPaths = try Self.strings(table, "search_paths")
         extraExclusions = try Self.strings(table, "extra_exclusions")
         ignorePaths = try Self.strings(table, "ignore_paths")
-        if let value = table["auto_update"] {
-            guard case .bool(let flag) = value else { throw CoreError("auto_update must be a boolean") }
-            autoUpdate = flag
-        }
         if let value = table["config_version"] {
             guard case .int(let number) = value else { throw CoreError("config_version must be an integer") }
             version = number
@@ -170,7 +161,6 @@ struct RawConfig {
         if let searchPaths { config.searchPaths = searchPaths }
         if let extraExclusions { config.extraExclusions = extraExclusions }
         if let ignorePaths { config.ignorePaths = ignorePaths }
-        if let autoUpdate { config.autoUpdate = autoUpdate }
         config.version = version
         config.searchPaths = config.searchPaths.map { Paths.expand($0, home: home) }
         config.extraExclusions = config.extraExclusions.map { Paths.expand($0, home: home) }

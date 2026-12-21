@@ -13,7 +13,7 @@ struct RunScanTests {
         let lost = try fixture.folder("lost")
         let returned = try fixture.folder("tmp")
         try markExcluded(returned)
-        let config = try fixture.writeConfig(extraExclusions: [candidate], autoUpdate: true)
+        let config = try fixture.writeConfig(extraExclusions: [candidate])
         let registry = try fixture.writeRegistry(paths: [lost, returned])
 
         let result = try fixture.run("--dry-run")
@@ -69,7 +69,7 @@ struct RunScanTests {
         let registry = try fixture.readCoreFile("registry")
         #expect(registry["paths"] as? [String] == [lost, candidate])
         #expect(registry["saved_bytes"] as? Int == 1024)
-        #expect(registry["last_update_check"] as? Int == 123)
+        #expect(registry["last_update_check"] == nil)
         #expect(hasExclusion(candidate))
         #expect(hasExclusion(lost))
         #expect(!hasExclusion(returned))
@@ -213,7 +213,7 @@ private struct RunFixture {
     }
 
     @discardableResult
-    func writeConfig(extraExclusions: [String], autoUpdate: Bool = false) throws -> Data {
+    func writeConfig(extraExclusions: [String]) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
         let roots = String(decoding: try encoder.encode([scan.path]), as: UTF8.self)
@@ -221,7 +221,6 @@ private struct RunFixture {
         let config = Data("""
             search_paths = \(roots)
             extra_exclusions = \(extras)
-            auto_update = \(autoUpdate)
             """.utf8)
         try config.write(to: legacyConfig)
         return config

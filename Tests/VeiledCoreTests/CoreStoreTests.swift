@@ -55,7 +55,6 @@ private struct Fixture {
         #expect(config.searchPaths == ["\(f.home)/Code", "/opt/work"])
         #expect(config.extraExclusions == ["\(f.home)/Code/big"])
         #expect(config.ignorePaths == ["\(f.home)/Library"])
-        #expect(config.autoUpdate == false)
         #expect(config.version == 2)
         #expect(config.rules == [Rule(name: "tmp"), Rule(name: "gen", siblings: ["a.txt", "b.txt"])])
     }
@@ -72,7 +71,6 @@ private struct Fixture {
         let config = try f.store.loadConfig()
         #expect(config.searchPaths == ["\(f.home)/Code"])
         #expect(config.extraExclusions == ["\(f.home)/x"])
-        #expect(config.autoUpdate == false)
         #expect(config.version == 2)
     }
 
@@ -87,7 +85,36 @@ private struct Fixture {
         let f = try Fixture()
         try f.put("registry.json", #"{"paths":["/a/node_modules","/b/target"],"saved_bytes":4096,"last_update_check":1700000000}"#)
         let registry = try f.store.loadRegistry()
-        #expect(registry == Registry(paths: ["/a/node_modules", "/b/target"], savedBytes: 4096, lastUpdateCheck: 1_700_000_000))
+        #expect(registry == Registry(paths: ["/a/node_modules", "/b/target"], savedBytes: 4096))
+    }
+
+    @Test(arguments: [
+        ("config.toml", "config_version = 2\nauto_update = false"),
+        ("config.toml", "config_version = 2\nauto_update = \"yes\""),
+        ("config.json", #"{"autoUpdate":false}"#),
+        ("core/config.json", #"{"auto_update":true,"config_version":2}"#),
+    ])
+    func configWithTheRetiredUpdateSettingLoadsAndSavesWithoutIt(name: String, text: String) throws {
+        let f = try Fixture()
+        try FileManager.default.createDirectory(at: f.directory.appendingPathComponent("core"), withIntermediateDirectories: true)
+        try f.put(name, text)
+
+        try f.store.updateConfig { $0.searchPaths = ["/a"] }
+
+        #expect(try f.store.loadConfig().searchPaths == ["/a"])
+        #expect(try !f.text("core/config.json").contains("auto_update"))
+    }
+
+    @Test(arguments: ["registry.json", "core/registry.json"])
+    func registryWithTheRetiredUpdateCheckLoadsAndSavesWithoutIt(name: String) throws {
+        let f = try Fixture()
+        try FileManager.default.createDirectory(at: f.directory.appendingPathComponent("core"), withIntermediateDirectories: true)
+        try f.put(name, #"{"paths":["/a"],"last_update_check":1700000000}"#)
+
+        try f.store.updateRegistry { $0.paths.append("/b") }
+
+        #expect(try f.store.loadRegistry().paths == ["/a", "/b"])
+        #expect(try !f.text("core/registry.json").contains("last_update_check"))
     }
 
     @Test func registryOptionalKeysMayBeAbsent() throws {
@@ -138,7 +165,7 @@ private struct Fixture {
         try f.put("config.toml", "config_version = 2\nsearch_paths = [\"/a\"]")
         try f.put("registry.json", #"{"paths":["/a"]}"#)
 
-        try f.store.updateConfig { $0.autoUpdate = false }
+        try f.store.updateConfig { $0.extraExclusions = ["/x"] }
         try f.store.updateRegistry { $0.paths.append("/b") }
 
         #expect(!f.exists("config.toml"))
@@ -202,7 +229,6 @@ private struct Fixture {
             searchPaths: ["\(f.home)/Code", "/opt"],
             extraExclusions: [f.home],
             ignorePaths: ["\(f.home)/Library"],
-            autoUpdate: false,
             version: 2,
             rules: [Rule(name: "gen", siblings: ["a"])]
         )
@@ -216,14 +242,14 @@ private struct Fixture {
 
     @Test func registryRoundTrips() throws {
         let f = try Fixture()
-        let registry = Registry(paths: ["/a", "/b"], savedBytes: 10, lastUpdateCheck: 5)
+        let registry = Registry(paths: ["/a", "/b"], savedBytes: 10)
         try f.store.saveRegistry(registry)
         #expect(try f.store.loadRegistry() == registry)
     }
 
     @Test func registryRoundTripsTheSavedSpaceMeasurement() throws {
         let f = try Fixture()
-        let registry = Registry(paths: ["/a"], savedBytes: 10, lastUpdateCheck: 5, savedBytesMeasuredAt: 1_765_000_000)
+        let registry = Registry(paths: ["/a"], savedBytes: 10, savedBytesMeasuredAt: 1_765_000_000)
         try f.store.saveRegistry(registry)
         #expect(try f.store.loadRegistry() == registry)
         #expect(try f.text("core/registry.json").contains("saved_bytes_measured_at"))
@@ -327,7 +353,6 @@ private struct Fixture {
         "[[rules]]\nname = \"x\"\nsiblings = \"a\"",
         "[[rules]]\nname = \"x\"\nextra = 1",
         "search_paths = \"~\"",
-        "auto_update = \"yes\"",
         "config_version = true",
         "extra_exclusions = [1]",
     ])
@@ -340,7 +365,7 @@ private struct Fixture {
 
     @Test func rejectsInvalidLegacyJson() throws {
         let f = try Fixture()
-        try f.put("config.json", #"{"autoUpdate":"yes"}"#)
+        try f.put("config.json", #"{"searchPaths":1}"#)
         #expect(throws: CoreError.self) { try f.store.loadConfig() }
     }
 
