@@ -37,8 +37,7 @@ struct PopoverView: View {
             Divider()
 
             Button {
-                openWindow(id: "dashboard")
-                NSApp.activate(ignoringOtherApps: true)
+                openWindow.dashboard()
             } label: {
                 Text("Open Dashboard")
                     .frame(maxWidth: .infinity)

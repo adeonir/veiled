@@ -35,6 +35,9 @@ struct VeiledApp: App {
             // The hidden title bar still reserves its height above the content, so
             // the window would add it to the content's height; the view gives it back.
             .padding(.top, -titleBarHeight)
+            .onDisappear {
+                NSApp.setActivationPolicy(.accessory)
+            }
     }
     .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 920, height: 570)
@@ -160,14 +163,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+extension OpenWindowAction {
+    /// Opens the dashboard and shows the app in the Dock until the window closes.
+    @MainActor func dashboard() {
+        NSApp.setActivationPolicy(.regular)
+        self(id: "dashboard")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
 struct DashboardCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button("Open Dashboard") {
-                openWindow(id: "dashboard")
-                NSApp.activate(ignoringOtherApps: true)
+                openWindow.dashboard()
             }
         }
     }

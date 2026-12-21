@@ -36,6 +36,7 @@
 		9FD870F38E1D38367E933484 /* ScanLocationsPaneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E3F27C5824D203B9EC7CCE /* ScanLocationsPaneUITests.swift */; };
 		B846BF1F4420DAD8D83E3C8D /* RulesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45621E2E947B89BEC007D111 /* RulesModel.swift */; };
 		B9C1C943519BA83CD2B52CD7 /* UpdatesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8ABC506AE7D60C64B1051B7 /* UpdatesModel.swift */; };
+		A1C0D7E25B3F4869912E6A01 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0D7E25B3F4869912E6A02 /* AppIcon.icon */; };
 		BC73D0E5091150853A730A2E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB6F82F08E5660CE35BB32B6 /* Assets.xcassets */; };
 		BF1190E23D1D8CA47828B61D /* AutomationPaneUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB6E1331C9F24F57C2BABE8 /* AutomationPaneUITests.swift */; };
 		C56CEFC0524BF484B6E08047 /* ScanLocationsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 623EC48D04F5FC052E5BE486 /* ScanLocationsPane.swift */; };
@@ -129,6 +130,7 @@
 		C7D8684F5CF968C64A3100F3 /* VeiledUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeiledUITests.swift; sourceTree = "<group>"; };
 		D14567642EEBC759E0FD1F58 /* PreviewApplyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewApplyUITests.swift; sourceTree = "<group>"; };
 		D25EE4D16ADB52F95CDCD262 /* ScanStatusSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanStatusSection.swift; sourceTree = "<group>"; };
+		A1C0D7E25B3F4869912E6A02 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		DB6F82F08E5660CE35BB32B6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DCB6E1331C9F24F57C2BABE8 /* AutomationPaneUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationPaneUITests.swift; sourceTree = "<group>"; };
 		EE6A5E5E92D042DCF1248380 /* DiskAccessWarning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskAccessWarning.swift; sourceTree = "<group>"; };
@@ -253,6 +255,7 @@
 		B547365A3CF089481F121B0D /* Veiled */ = {
 			isa = PBXGroup;
 			children = (
+				A1C0D7E25B3F4869912E6A02 /* AppIcon.icon */,
 				DB6F82F08E5660CE35BB32B6 /* Assets.xcassets */,
 				7753FF7041CD88925F2C5C8C /* Info.plist */,
 				2236568DF30F00037547E7A2 /* App */,
@@ -455,6 +458,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0D7E25B3F4869912E6A01 /* AppIcon.icon in Resources */,
 				BC73D0E5091150853A730A2E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
