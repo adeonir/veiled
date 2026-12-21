@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The menu bar popover: the brand and the automation state, the scan status, the
-/// backup impact, and the dashboard action.
+/// backup impact, and the dashboard and quit actions.
 struct PopoverView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openWindow) private var openWindow
@@ -36,16 +36,30 @@ struct PopoverView: View {
             ImpactView()
             Divider()
 
-            Button {
-                openWindow.dashboard()
-            } label: {
-                Text("Open Dashboard")
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 28)
-                    .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            HStack(spacing: 8) {
+                Button {
+                    openWindow.dashboard()
+                } label: {
+                    Text("Open Dashboard")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("popover.openDashboard")
+
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                        .frame(width: 28, height: 28)
+                        .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help("Quit Veiled")
+                .accessibilityLabel("Quit Veiled")
+                .accessibilityIdentifier("popover.quit")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("popover.openDashboard")
         }
         .padding(16)
         .frame(width: 300)
