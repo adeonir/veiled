@@ -95,6 +95,77 @@ struct ExclusionCommandTests {
         #expect(try fixture.registryPaths() == remaining)
     }
 
+    @Test(arguments: [nil, Array("earlier value".utf8)])
+    func aFailedSaveOnAddKeepsThePreviousBackupState(previous: [UInt8]?) throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        try #require(fixture.invoke(["add", fixture.folder("existing").path]).status == 0)
+        let folder = try fixture.folder("artifact")
+        if let previous {
+            try #require(setxattr(folder.path, fixture.attribute, previous, previous.count, 0, 0) == 0)
+        }
+        let registry = fixture.configDirectory.appending(path: "core/registry.json")
+        let config = try fixture.configPaths()
+        try #require(chflags(registry.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { _ = chflags(registry.path, 0) }
+
+        let result = try fixture.invoke(["add", folder.path])
+
+        #expect(result.status == 1)
+        #expect(fixture.attributeValue(folder) == previous)
+        #expect(try fixture.configPaths() == config)
+    }
+
+    @Test
+    func aFailedSaveOnRemoveKeepsTheFolderExcluded() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let folder = try fixture.folder("artifact")
+        try #require(fixture.invoke(["add", folder.path]).status == 0)
+        let registry = fixture.configDirectory.appending(path: "core/registry.json")
+        try #require(chflags(registry.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { _ = chflags(registry.path, 0) }
+
+        let result = try fixture.invoke(["remove", folder.path])
+
+        #expect(result.status == 1)
+        #expect(fixture.isExcluded(folder))
+        #expect(try fixture.configPaths() == [folder.path])
+        #expect(try fixture.registryPaths() == [folder.path])
+    }
+
+    @Test
+    func addingAFolderUnderAManagedParentWarnsAndStillRegistersIt() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let parent = try fixture.folder("parent")
+        let child = try fixture.folder("parent/child")
+        try #require(fixture.invoke(["add", parent.path]).status == 0)
+
+        let result = try fixture.invoke(["add", child.path])
+
+        #expect(result.status == 0)
+        #expect(result.stderr == "warning: \(child.path) is already covered by \(parent.path)\n")
+        #expect(try fixture.registryPaths() == [parent.path, child.path])
+    }
+
+    @Test
+    func resetForgetsTheSavedSpaceMeasurement() throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let folder = try fixture.folder("artifact")
+        try Data(repeating: 1, count: 4096).write(to: folder.appending(path: "file"))
+        try #require(fixture.invoke(["add", folder.path]).status == 0)
+        try #require(fixture.invoke(["status", "--refresh"]).status == 0)
+        try #require(fixture.coreObject("registry")["saved_bytes_measured_at"] != nil)
+
+        try #require(fixture.invoke(["reset", "--yes"]).status == 0)
+
+        let registry = try fixture.coreObject("registry")
+        #expect(registry["saved_bytes"] == nil)
+        #expect(registry["saved_bytes_measured_at"] == nil)
+    }
+
     @Test
     func addStoresTheExclusionWithoutMigratingTheLegacyScope() throws {
         let fixture = try ExclusionFixture()
@@ -161,8 +232,18 @@ private struct ExclusionFixture {
         return try #require(object?[key] as? [String])
     }
 
+    let attribute = "com.apple.metadata:com_apple_backup_excludeItem"
+
     func isExcluded(_ url: URL) -> Bool {
-        getxattr(url.path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) > 0
+        getxattr(url.path, attribute, nil, 0, 0, 0) > 0
+    }
+
+    func attributeValue(_ url: URL) -> [UInt8]? {
+        let size = getxattr(url.path, attribute, nil, 0, 0, 0)
+        guard size >= 0 else { return nil }
+        var value = [UInt8](repeating: 0, count: size)
+        guard getxattr(url.path, attribute, &value, size, 0, 0) == size else { return nil }
+        return value
     }
 
     func invoke(
