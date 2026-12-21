@@ -3,9 +3,9 @@ set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 case "${1:-}" in
-    swift|rust) mode=$1; shift ;;
+    swift) mode=$1; shift ;;
     cli) mode=$1; shift ;;
-    *) echo "Usage: $0 swift|rust [test arguments], or $0 cli /absolute/path/to/veiled [arguments]" >&2; exit 2 ;;
+    *) echo "Usage: $0 swift [test arguments], or $0 cli /absolute/path/to/veiled [arguments]" >&2; exit 2 ;;
 esac
 
 if [[ ! -x /usr/bin/sandbox-exec ]]; then
@@ -37,16 +37,6 @@ case "$mode" in
         sandbox+=(-D "userTemp=$user_temp")
         profile+=$'\n(allow file-write* (subpath (param "userTemp")))'
         command=(swift test "$@" --disable-sandbox --scratch-path "$scratch/build")
-        ;;
-    rust)
-        cd "$repo/rust"
-        cargo_home=$(cd -- "${CARGO_HOME:-$HOME/.cargo}" && pwd -P)
-        export CARGO_HOME="$cargo_home"
-        export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-        export CARGO_TARGET_DIR="$scratch/target"
-        sandbox+=(-D "cargoHome=$cargo_home")
-        profile+=$'\n(allow file-write* (subpath (param "cargoHome")))'
-        command=(cargo test --offline "$@")
         ;;
     cli)
         if [[ ${1:-} != /* || ! -x "$1" ]]; then

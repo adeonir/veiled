@@ -7,7 +7,6 @@ docs
 
 # Build artifacts
 /target
-/rust/target
 /.build
 /.swiftpm
 
