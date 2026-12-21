@@ -748,7 +748,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app;
 				PRODUCT_MODULE_NAME = VeiledApp;
 				PRODUCT_NAME = Veiled;
@@ -770,7 +770,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app;
 				PRODUCT_MODULE_NAME = VeiledApp;
 				PRODUCT_NAME = Veiled;

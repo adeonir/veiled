@@ -66,7 +66,8 @@ App/
   Veiled/, UnitTests/, UITests/   # The SwiftUI app and its tests
 scripts/
   check-cli                  # Runs `swift test`, or a built `veiled` executable, inside a sandbox
-  package-distribution       # Builds, signs, and notarizes Veiled.app, then produces the Sparkle update archive and appcast
+  release.sh                 # Builds, signs, and notarizes Veiled.app and generates the Sparkle appcast
+  publish.sh                 # Tags and publishes the signed ZIP and appcast
 ```
 
 `CLIRequest.parse` in `CLIInvocation.swift` reads the arguments, and `CommandName` holds the summary, the option, and the help text of each command. `main.swift` prints the help or version output, or calls `execute` in `CLICommand.swift`. `execute` runs the legacy agent migration and then the function of the command. `main.swift` writes a thrown error to stderr with an `error: ` prefix. A usage error exits with status 2, and any other error exits with status 1.
