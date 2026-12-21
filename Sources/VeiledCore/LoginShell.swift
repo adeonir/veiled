@@ -28,9 +28,19 @@ enum LoginShell {
 
         let process = Process()
         process.executableURL = shell
-        process.arguments = ["-i", "-l", "-c", "echo \(marker); /usr/bin/printenv PATH; echo \(marker)"]
+        let command = "echo \(marker); /usr/bin/printenv PATH; echo \(marker)"
+        if ["tcsh", "csh"].contains(shell.lastPathComponent) {
+            // These shells accept -l only as the sole flag, so the command goes to standard input.
+            let input = Pipe()
+            input.fileHandleForWriting.write(Data("\(command)\n".utf8))
+            try? input.fileHandleForWriting.close()
+            process.arguments = ["-l"]
+            process.standardInput = input
+        } else {
+            process.arguments = ["-i", "-l", "-c", command]
+            process.standardInput = FileHandle.nullDevice
+        }
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         let exited = DispatchSemaphore(value: 0)

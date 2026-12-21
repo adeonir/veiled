@@ -10,10 +10,11 @@ import VeiledCore
 @MainActor
 @Observable
 final class UpdatesModel {
-    private(set) var pathLinkActive: Bool
+    private(set) var pathLinkActive = false
     private(set) var pathLinkError: String?
 
-    private let link: PathLink
+    /// Nil until the link's folder is known, which waits for the login shell.
+    private var link: PathLink?
     private let environment: [String: String]
     private let updater: SPUStandardUpdaterController
 
@@ -26,14 +27,39 @@ final class UpdatesModel {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         startingUpdater: Bool = false
     ) {
-        self.link = link ?? PathLink(directory: Self.linkDirectory(environment: environment))
+        // `VEILED_PATH_LINK` pins the link's folder for UI tests.
+        self.link = link ?? environment["VEILED_PATH_LINK"].map {
+            PathLink(directory: URL(fileURLWithPath: $0, isDirectory: true))
+        }
         self.environment = environment
         updater = SPUStandardUpdaterController(
             startingUpdater: startingUpdater,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
-        pathLinkActive = self.link.isActive
+        pathLinkActive = self.link?.isActive ?? false
+    }
+
+    var pathLinkReady: Bool { link != nil }
+
+    /// Finds the link's folder off the main actor, since that starts the login shell,
+    /// then shows the link's state. With `installing`, it also creates the link.
+    func resolvePathLink(installing: Bool) async {
+        let resolved: PathLink
+        if let link {
+            resolved = link
+        } else {
+            resolved = await Task.detached { PathLink() }.value
+        }
+        link = resolved
+        if installing {
+            do {
+                try resolved.activate()
+            } catch {
+                FileHandle.standardError.write(Data("warning: could not install the veiled command: \(error.localizedDescription)\n".utf8))
+            }
+        }
+        pathLinkActive = resolved.isActive
     }
 
     /// The installed version the pane shows: the running bundle's version.
@@ -57,6 +83,7 @@ final class UpdatesModel {
     /// creates. A failed change leaves the toggle following the link and surfaces
     /// the reason, the way the sibling panes report their errors.
     func setPathLink(_ active: Bool) {
+        guard let link else { return }
         do {
             if active {
                 try link.activate()
@@ -79,14 +106,5 @@ final class UpdatesModel {
         environment["VEILED_UI_TEST"] == "1"
             || environment["XCTestConfigurationFilePath"] != nil
             || environment["XCTestBundlePath"] != nil
-    }
-
-    /// The link's directory: the `VEILED_PATH_LINK` environment pins it for UI
-    /// tests; without it the link lives in the default PATH location.
-    private static func linkDirectory(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> URL {
-        environment["VEILED_PATH_LINK"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? PathLink.defaultDirectory
     }
 }

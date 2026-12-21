@@ -11,7 +11,8 @@ public struct PathLink: Sendable {
     /// The default location of the link: the first writable directory in the
     /// login shell's PATH that does not hold another `veiled` command. Prefers
     /// `/usr/local/bin`, then Homebrew's bin, then `~/.local/bin` when present in
-    /// PATH; falls back to `/usr/local/bin` when none is available.
+    /// PATH; falls back to `/usr/local/bin` when none is available. The first read
+    /// waits for the login shell, so it happens off the main thread.
     public static let defaultDirectory = resolveDefaultDirectory()
 
     public static let automaticActivationDisabledKey = "pathLinkAutomaticActivationDisabled"

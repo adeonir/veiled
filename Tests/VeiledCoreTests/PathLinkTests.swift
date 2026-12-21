@@ -230,6 +230,17 @@ import Testing
         #expect(chosen == homebrew)
     }
 
+    @Test(arguments: ["/bin/tcsh", "/bin/csh"])
+    func theSearchPathOfACShellComesFromItsStartupFile(shell: String) throws {
+        let home = try makeDirectory()
+        try Data("setenv PATH /veiled-test/bin:/usr/bin:/bin\n".utf8).write(to: home.appending(path: ".tcshrc"))
+
+        let searchPath = LoginShell.searchPath(
+            shell: URL(fileURLWithPath: shell), environment: ["HOME": home.path, "PATH": "/usr/bin:/bin"])
+
+        #expect(searchPath == "/veiled-test/bin:/usr/bin:/bin")
+    }
+
     @Test func aShellThatDoesNotFinishReportsNoSearchPath() throws {
         let shell = try makeDirectory().appending(path: "shell")
         try Data("#!/bin/sh\nexec sleep 30\n".utf8).write(to: shell)

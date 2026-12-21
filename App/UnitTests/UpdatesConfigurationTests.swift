@@ -55,6 +55,14 @@ final class UpdatesConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    func testTheModelDoesNotLookUpTheLinkFolderWhenItIsCreated() {
+        let model = UpdatesModel(environment: ["VEILED_UI_TEST": "1"])
+
+        XCTAssertFalse(model.pathLinkReady)
+        XCTAssertFalse(model.pathLinkActive)
+    }
+
+    @MainActor
     func testThePathLinkToggleDoesNotPersistThePreferenceUnderTests() throws {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "veiled-updates-tests-\(UUID().uuidString)")
