@@ -1,11 +1,6 @@
 import Foundation
 
-/// The summary of the last completed scan, as the state file holds it: when the
-/// scan finished, how many exclusions it applied and returned to the backup, the
-/// folders it excluded from and included in the backup with their sizes, and the
-/// error when the scan had one, with the folders that failed.
 public struct ScanSummary: Equatable, Sendable {
-    /// A folder the scan changed, with its size measured at the end of the scan.
     public struct Folder: Equatable, Sendable {
         public let path: String
         public let bytes: UInt64
@@ -20,12 +15,10 @@ public struct ScanSummary: Equatable, Sendable {
     public let applied: Int
     public let returned: Int
     public let error: String?
-    /// The folders the scan could not change. Empty when the scan stopped before it
-    /// changed folders.
+    /// Empty when the scan stopped before it changed folders.
     public let failures: [Reconfirmation.Failure]
     /// The folders the scan left out of the backup, new or reapplied.
     public let excludedFromBackup: [Folder]
-    /// The folders the scan returned to the backup.
     public let includedInBackup: [Folder]
 
     public init(
@@ -42,8 +35,6 @@ public struct ScanSummary: Equatable, Sendable {
         self.includedInBackup = includedInBackup
     }
 
-    /// The summary of an applied scan: its counts, its folders with the sizes the
-    /// scan measured, and its failures joined into the error.
     public init(date: Date, applied: ScanRunner.Applied) {
         let folders = { (paths: [String]) in
             paths.map { Folder(path: $0, bytes: applied.folderBytes[$0] ?? 0) }
@@ -58,7 +49,6 @@ public struct ScanSummary: Equatable, Sendable {
             includedInBackup: folders(applied.returned))
     }
 
-    /// The failures joined into the error text, or nil when there are none.
     public static func errorText(for failures: [Reconfirmation.Failure]) -> String? {
         failures.isEmpty ? nil : failures.map(\.message).joined(separator: "; ")
     }
@@ -82,13 +72,11 @@ public struct ScanSummary: Equatable, Sendable {
         } else {
             error = nil
         }
-        failures = try Self.failures(table["failures"]) ?? Self.failures(inErrorText: error)
+        failures = try Self.failures(table["failures"]) ?? Self.legacyFailures(inErrorText: error)
         excludedFromBackup = try Self.folders(table["excluded_from_backup"], key: "excluded_from_backup")
         includedInBackup = try Self.folders(table["included_in_backup"], key: "included_in_backup")
     }
 
-    /// The folder list under `key`; a state file written before the lists existed
-    /// has none.
     private static func folders(_ value: Value?, key: String) throws -> [Folder] {
         guard let value else { return [] }
         let problem = CoreError("\(key) must be an array of objects with a path and a non-negative byte count")
@@ -101,7 +89,6 @@ public struct ScanSummary: Equatable, Sendable {
         }
     }
 
-    /// The failure list, or nil in a state file written before the list existed.
     private static func failures(_ value: Value?) throws -> [Reconfirmation.Failure]? {
         guard let value else { return nil }
         let problem = CoreError("failures must be an array of objects with a path and a reason")
@@ -114,10 +101,7 @@ public struct ScanSummary: Equatable, Sendable {
         }
     }
 
-    /// The failures in the error text of a state file written before the list existed,
-    /// which joined them as `path: reason; path: reason`. Any other text has none,
-    /// such as an error about a config or registry file.
-    private static func failures(inErrorText error: String?) -> [Reconfirmation.Failure] {
+    private static func legacyFailures(inErrorText error: String?) -> [Reconfirmation.Failure] {
         guard let error, error.hasPrefix("/") else { return [] }
         var failures: [Reconfirmation.Failure] = []
         for part in error.dropFirst().components(separatedBy: "; /") {
@@ -129,7 +113,6 @@ public struct ScanSummary: Equatable, Sendable {
         return failures
     }
 
-    /// The JSON object the state file holds.
     var jsonObject: [String: Any] {
         var object: [String: Any] = [
             "finished_at": Int(date.timeIntervalSince1970),

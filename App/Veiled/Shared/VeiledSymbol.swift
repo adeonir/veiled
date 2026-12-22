@@ -1,29 +1,23 @@
 import AppKit
 import SwiftUI
 
-/// The Veiled symbol: the rounded square outline with five diagonal stripes,
-/// drawn from the design source's path geometry so the mark scales as one drawing.
 struct VeiledSymbol: View {
     var size: CGFloat = 18
 
-    /// The menu bar icon: the same drawing in one colour as a template image, so
-    /// the system paints it for the light and dark menu bar.
     static let menuBarImage: NSImage = makeMenuBarImage()
 
     var body: some View {
         ZStack {
             VeiledSymbolStripes()
-                .fill(Self.stripe)
+                .fill(Self.color)
                 .clipShape(RoundedRectangle(cornerRadius: size * Geometry.cornerRadius))
             RoundedRectangle(cornerRadius: size * Geometry.cornerRadius)
-                .strokeBorder(Self.outline, lineWidth: size * Geometry.outlineWidth)
+                .strokeBorder(Self.color, lineWidth: size * Geometry.outlineWidth)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    /// The design source's 18pt box: the corner radius, the outline width, and the
-    /// five stripes' vertices, in box points so the mark scales as one drawing.
     enum Geometry {
         static let side: CGFloat = 18
         static let cornerRadius: CGFloat = 4.90909 / 18
@@ -49,10 +43,7 @@ struct VeiledSymbol: View {
         ]
     }
 
-    /// The outline takes the design system's primary violet; the stripes keep the
-    /// design source's deeper accent, which the system has no token for.
-    private static let outline = Color(red: 0x80 / 255, green: 0x60 / 255, blue: 0xCD / 255)
-    private static let stripe = Color(red: 0x80 / 255, green: 0x60 / 255, blue: 0xCD / 255)
+    private static let color = Color(red: 0x80 / 255, green: 0x60 / 255, blue: 0xCD / 255)
 
     private static func makeMenuBarImage(size: CGFloat = 16) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
@@ -89,7 +80,6 @@ struct VeiledSymbol: View {
     }
 }
 
-/// The five stripes of the symbol, as one path of closed bands.
 private struct VeiledSymbolStripes: Shape {
     func path(in rect: CGRect) -> Path {
         let scale = rect.width / VeiledSymbol.Geometry.side

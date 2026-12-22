@@ -1,7 +1,10 @@
 import Foundation
 
-/// Collects the directories that git ignores inside repositories.
 public enum GitScanner {
+    static func appliesGitignore(ofRepository repository: String, home: String) -> Bool {
+        repository != home
+    }
+
     /// A folder with a `.git` directory or `.git` file is a repository, which covers worktrees and submodules.
     public static func isRepository(_ path: String) -> Bool {
         FileManager.default.fileExists(atPath: (path as NSString).appendingPathComponent(".git"))
