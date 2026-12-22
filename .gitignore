@@ -2,6 +2,7 @@
 .artifacts
 .serena
 .env
+.env.release
 docs
 
 

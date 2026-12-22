@@ -2,6 +2,15 @@
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+
+if [[ -f "$repo/.env.release" ]]; then
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
+        if [[ "$key" == VEILED_SIGNING_IDENTITY && -z "${VEILED_SIGNING_IDENTITY:-}" ]]; then
+            VEILED_SIGNING_IDENTITY=$value
+        fi
+    done < "$repo/.env.release"
+fi
+
 identity=${VEILED_SIGNING_IDENTITY:-}
 notary_profile=${VEILED_NOTARY_PROFILE:-notary}
 sparkle_account=${VEILED_SPARKLE_ACCOUNT:-veiled}
@@ -15,16 +24,17 @@ case "${1:-}" in
 esac
 
 if [[ -z "$identity" ]]; then
-    echo "Set VEILED_SIGNING_IDENTITY to the full Developer ID Application identity." >&2
+    echo "Set VEILED_SIGNING_IDENTITY to the full Developer ID Application identity, in the shell or in .env.release." >&2
     exit 2
 fi
-if [[ -z "$sparkle_bin" ]]; then
-    echo "Set SPARKLE_BIN_DIR to the directory containing Sparkle's generate_keys, sign_update, and generate_appcast." >&2
-    exit 2
-fi
-if [[ ! -x "$sparkle_bin/generate_keys" || ! -x "$sparkle_bin/sign_update" || ! -x "$sparkle_bin/generate_appcast" ]]; then
-    echo "Sparkle's generate_keys, sign_update, and generate_appcast must be executable in SPARKLE_BIN_DIR." >&2
-    exit 2
+check_sparkle_bin() {
+    if [[ ! -x "$sparkle_bin/generate_keys" || ! -x "$sparkle_bin/sign_update" || ! -x "$sparkle_bin/generate_appcast" ]]; then
+        echo "Sparkle's generate_keys, sign_update, and generate_appcast must be executable in $sparkle_bin." >&2
+        exit 2
+    fi
+}
+if [[ -n "$sparkle_bin" ]]; then
+    check_sparkle_bin
 fi
 
 mkdir -p "$repo/.build"
@@ -47,6 +57,11 @@ xcodebuild \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     archive
+
+if [[ -z "$sparkle_bin" ]]; then
+    sparkle_bin="$work_dir/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
+    check_sparkle_bin
+fi
 
 sparkle_source="$work_dir/DerivedData/SourcePackages/checkouts/Sparkle"
 if [[ ! -d "$sparkle_source" ]]; then
