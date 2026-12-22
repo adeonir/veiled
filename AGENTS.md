@@ -99,7 +99,7 @@ Data files live in `~/.config/veiled/`, or in the folder that `VEILED_CONFIG_DIR
 
 ## Quality Gates
 
-All three must pass before any change is considered complete:
+Run the gates that exercise the change. All three must pass before a change to Swift code or its build configuration is considered complete:
 
 1. `swift build` (at the repository root)
 2. `swift test` (at the repository root)
