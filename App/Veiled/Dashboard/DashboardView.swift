@@ -68,7 +68,7 @@ struct DashboardView: View {
 }
 
 /// The content area's header: the pane's title and subtitle, and the pane's
-/// primary action on the trailing edge: Preview Scan on the Overview, Add Folder on
+/// primary action on the trailing edge: Scan Now on the Overview, Add Folder on
 /// Exclusions, New Rule on Rules. An invalid configuration blocks the Overview's action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
@@ -91,7 +91,7 @@ private struct DashboardContentHeader: View {
             Spacer()
             if pane == .overview {
                 Button(action: onPreviewScan) {
-                    Label("Preview Scan", systemImage: "eye")
+                    Label("Scan Now", systemImage: "eye")
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!state.overview.configValid)
