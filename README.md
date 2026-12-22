@@ -74,7 +74,7 @@ veiled stores its configuration as JSON in `~/.config/veiled/core/config.json`. 
 
 - **search_paths** -- Directories to scan for projects. Defaults to `["~"]`, the home folder.
 - **extra_exclusions** -- Additional directory paths to exclude beyond the built-in list. Defaults to `[]`.
-- **ignore_paths** -- Paths to skip entirely during scans. Defaults to `["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]`.
+- **ignore_paths** -- Paths to skip entirely during scans. A folder listed here stays in the backup, even when its name matches or git ignores it; a path in `extra_exclusions` is still excluded. A folder found by its name, such as `vendor`, is excluded or kept as a whole: listing a folder inside it has no effect, so list the folder itself. Defaults to `["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]`.
 - **config_version** -- Marks a config that needs no [migration](#migration).
 - **rules** -- [Custom rules](#custom-rules). Defaults to none.
 
@@ -176,7 +176,7 @@ A folder that git ignores is excluded without this check, except when the reposi
 
 ### Return to backup
 
-A run returns a registered exclusion to the backup, and removes it from the registry, when all of these hold:
+A run returns a registered exclusion to the backup, and removes it from the registry, when the folder is listed in `ignore_paths` and not in `extra_exclusions`. It also returns one when all of these hold:
 
 - its name is `tmp`, `.tmp`, or one that requires a sibling
 - it is not in `extra_exclusions`

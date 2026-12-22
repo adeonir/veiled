@@ -32,6 +32,7 @@ Sources/
     Value.swift              # Parsed value shared by the TOML reader and the JSON files
     Registry.swift           # Managed exclusions and cached saved bytes
     ScanSummary.swift        # Summary of the last completed scan, as the state file holds it
+    ExclusionOperations.swift # Add, remove, and reset of exclusions, shared by the app and the CLI; a failed save on add or remove restores the folder's attribute
     TimeMachine.swift        # Time Machine exclusions through the com.apple.metadata:com_apple_backup_excludeItem extended attribute, with one result per path on batch add and remove
     ArtifactScanner.swift    # Traverses the search paths: name search with the sibling check, home protections, and the extra exclusions
     GitScanner.swift         # git ls-files for the git-ignored directories of repositories, scanned in parallel chunks
@@ -44,13 +45,14 @@ Sources/
     AgentLaunchRefresh.swift # Registers the agent again when the app launches from a different bundle build
     LegacyAgentMigration.swift # Replaces the LaunchAgent of the pre-SMAppService CLI with the SMAppService registration
     PathLink.swift           # The `veiled` command link in PATH that the app creates on a direct download
+    LoginShell.swift         # PATH of the person's login shell, where the app looks for the link folder
     DataChangeWatcher.swift  # Watches folders for changes and calls back once per event
     ScanNotice.swift         # The system notification for a completed scan
     VeiledVersion.swift      # Version of the app bundle that owns the running command
   VeiledCLI/                 # The `veiled` command line tool
     main.swift               # Entrypoint: parses the arguments, prints help and version output, and writes errors to stderr
     CLIInvocation.swift      # Argument parser and the CommandName table with the summary, option, and help text of each command
-    CLICommand.swift         # CLICommand enum and execute(), which runs the legacy agent migration and dispatches to the command functions
+    CLICommand.swift         # CLICommand enum and execute(), which runs the legacy agent migration for commands that change state and dispatches to the command functions
     RunScan.swift            # run: preview with --dry-run, or apply and save the scan summary
     ManagedState.swift       # list and status
     ExclusionCommands.swift  # add, remove, and reset
@@ -70,7 +72,7 @@ scripts/
   publish.sh                 # Tags and publishes the signed ZIP and appcast
 ```
 
-`CLIRequest.parse` in `CLIInvocation.swift` reads the arguments, and `CommandName` holds the summary, the option, and the help text of each command. `main.swift` prints the help or version output, or calls `execute` in `CLICommand.swift`. `execute` runs the legacy agent migration and then the function of the command. `main.swift` writes a thrown error to stderr with an `error: ` prefix. A usage error exits with status 2, and any other error exits with status 1.
+`CLIRequest.parse` in `CLIInvocation.swift` reads the arguments, and `CommandName` holds the summary, the option, and the help text of each command. `main.swift` prints the help or version output, or calls `execute` in `CLICommand.swift`. `execute` runs the legacy agent migration, except for `status`, `list`, and `run --dry-run`, and then the function of the command. `main.swift` writes a thrown error to stderr with an `error: ` prefix. A usage error exits with status 2, and any other error exits with status 1.
 
 `CoreStore` keeps the settings in `core/config.json` with `snake_case` keys. A missing key takes its default. Paths expand from `~` when the config loads, and a save writes the `~` notation back. When no core file exists and a legacy `config.toml` or `config.json` is present, `loadConfig` reads the legacy file, applies the migration, writes the core file, and removes the legacy file. `TOMLReader` parses `config.toml`, and a legacy `config.json` holds camelCase keys. An invalid config is an error: `run`, `add`, `remove`, and `reset` stop without changing files or exclusions. A missing or empty file uses the defaults. `TimeMachine` reads and writes the `com.apple.metadata:com_apple_backup_excludeItem` extended attribute directly, so adding, removing, and checking an exclusion starts no `tmutil` process.
 
@@ -84,7 +86,7 @@ Migration (`RawConfig.migrate`) applies to a config without `config_version`. Wh
 
 Home protections: hidden directories directly under the home folder are skipped unless a search path is that directory or lies inside it; `extra_exclusions` paths are excluded even there; and when the home folder is itself a repository, its `.gitignore` is not applied (the name search and nested repositories still work).
 
-`run` returns a registered exclusion to the backup (`Reconfirmation.unconfirmed`) when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. An applied scan also drops a registered path that is no longer a directory, and it sets the attribute again on a registered folder that lost it. The attributes and the registry change under the exclusive lock of `CoreStore`. `run --dry-run` uses the config that migration would produce and writes nothing.
+`ignore_paths` also filters the results of both strategies. A git-ignored parent that git lists along with an `ignore_paths` folder inside it is not excluded, unless the name search finds that parent: a folder found by name is excluded or kept as a whole. `run` returns a registered exclusion to the backup (`Reconfirmation.unconfirmed`) when it, a folder above it, or such a folder inside it is listed in `ignore_paths` and it is not in `extra_exclusions`. It also returns one when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. An applied scan also drops a registered path that is no longer a directory (a symbolic link to a directory counts as not one, and an `extra_exclusions` path that is a link is not excluded), and it sets the attribute again on a registered folder that lost it. The attributes and the registry change under the exclusive lock of `CoreStore`. `run --dry-run` uses the config that migration would produce and writes nothing.
 
 `Veiled.app` carries what the agent and `update` need. `start` registers the agent that `Contents/Library/LaunchAgents/com.veiled.agent.plist` defines, a daily run at 3 a.m., and runs an initial scan when the registry is empty. `update` runs the Sparkle command line tool that the bundle ships beside the CLI. A `veiled` that `swift build` produced has no bundle, so `update` stops with `update requires the Veiled app bundle` and `status` reports the plist as not installed.
 

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Keeps the registered exclusions honest: entries that no rule confirms return to the backup,
-/// and folders that lost the attribute get it again.
+/// Keeps the registered exclusions honest: entries that no rule confirms or that `ignore_paths`
+/// keeps return to the backup, and folders that lost the attribute get it again.
 public enum Reconfirmation {
     public struct Outcome: Equatable, Sendable {
         /// Paths returned to the backup and unregistered.
@@ -66,20 +66,39 @@ public enum Reconfirmation {
         paths.filter { !TimeMachine.isExcluded($0) }
     }
 
-    /// The registered paths the scan would no longer confirm: a name that needs a sibling, or `tmp`
-    /// and `.tmp`, with no sibling, no extra exclusion, and no git rule behind it. A path that cannot
+    /// The registered paths the scan would no longer confirm, extra exclusions aside: a path that
+    /// `ignore_paths` keeps, a parent that git lists along with a listed path (unless the name search
+    /// finds that parent), and a name that needs a
+    /// sibling, or `tmp` and `.tmp`, with no sibling and no git rule behind it. A path that cannot
     /// be evaluated, including one whose repository git cannot read, is not listed.
     static func unconfirmed(_ paths: [String], config: Config, home: String) -> [String] {
         let extra = Set(config.extraExclusions)
-        var ignoredByRepository: [String: [String]?] = [:]
+        let ignorePaths = Set(config.ignorePaths)
+        var ignoredByRepository: [String: Set<String>?] = [:]
+        // nil when git cannot read the repository.
+        func ignoredByGit(_ repository: String) -> Set<String>? {
+            if let cached = ignoredByRepository[repository] { return cached }
+            let ignored = (try? GitScanner.ignoredDirectories(in: repository)).map(Set.init)
+            ignoredByRepository[repository] = .some(ignored)
+            return ignored
+        }
         return paths.filter { path in
-            guard !extra.contains(path), lacksSibling(path, rules: config.rules) else { return false }
-            // The home repository's .gitignore is not applied, as in the scan.
-            guard let repository = nearestRepository(above: path), repository != home else { return true }
-            if ignoredByRepository[repository] == nil {
-                ignoredByRepository[repository] = .some(try? GitScanner.ignoredDirectories(in: repository))
+            guard !extra.contains(path) else { return false }
+            if ArtifactScanner.isIgnored(path, ignorePaths: ignorePaths, searchPaths: config.searchPaths) {
+                return true
             }
-            guard let ignored = ignoredByRepository[repository] ?? nil else { return false }
+            // The home repository's .gitignore is not applied, as in the scan.
+            let repository = nearestRepository(above: path).flatMap { $0 == home ? nil : $0 }
+            if let repository, ignorePaths.contains(where: { $0.hasPrefix(path + "/") }),
+                !ArtifactScanner.matchesByName(path, rules: config.rules),
+                let ignored = ignoredByGit(repository),
+                ArtifactScanner.holdsKeptFolder(path, ignorePaths: ignorePaths, ignoredByGit: ignored)
+            {
+                return true
+            }
+            guard lacksSibling(path, rules: config.rules) else { return false }
+            guard let repository else { return true }
+            guard let ignored = ignoredByGit(repository) else { return false }
             return !ignored.contains { path == $0 || path.hasPrefix($0 + "/") }
         }
     }

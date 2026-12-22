@@ -39,14 +39,32 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
           test "v$version" = "$TAG"
           test "$("$app/Contents/MacOS/veiled" --version)" = "veiled $version"
-          grep -q 'sparkle:edSignature=' release/appcast.xml
+          public_key=$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' "$app/Contents/Info.plist")
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Veiled.zip"
+          signature=$(xmllint --xpath "string(//enclosure[@url='$url']/@*[local-name()='edSignature'])" release/appcast.xml)
+          swift - "$public_key" "$signature" release/Veiled.zip <<'SWIFT'
+          import CryptoKit
+          import Foundation
+
+          let arguments = Array(CommandLine.arguments.dropFirst())
+          guard arguments.count == 3,
+                let keyData = Data(base64Encoded: arguments[0]),
+                let key = try? Curve25519.Signing.PublicKey(rawRepresentation: keyData),
+                let signature = Data(base64Encoded: arguments[1]),
+                let archive = FileManager.default.contents(atPath: arguments[2]),
+                key.isValidSignature(signature, for: archive)
+          else {
+              FileHandle.standardError.write(Data("error: the archive's EdDSA signature does not verify\n".utf8))
+              exit(1)
+          }
+          SWIFT
           echo "sha256=$(shasum -a 256 release/Veiled.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
   update-cask:
     needs: verify-release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: adeonir/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -73,23 +91,15 @@ jobs:
           sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
           test "$sha256" = "$VERIFIED_SHA256"
 
+          source="$RUNNER_TEMP/veiled.rb"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/Casks/veiled.rb?ref=$TAG" > "$source"
           mkdir -p Casks
-          cat > Casks/veiled.rb <<RUBY
-          cask "veiled" do
-            version "$version"
-            sha256 "$VERIFIED_SHA256"
-
-            url "https://github.com/adeonir/veiled/releases/latest/download/Veiled.zip"
-            name "Veiled"
-            desc "Keep development artifacts out of Time Machine backups"
-            homepage "https://github.com/adeonir/veiled"
-
-            depends_on macos: ">= :sequoia"
-
-            app "Veiled.app"
-            binary "#{appdir}/Veiled.app/Contents/MacOS/veiled"
-          end
-          RUBY
+          sed -e "s/^  version :latest\$/  version \"$version\"/" \
+            -e "s/^  sha256 :no_check\$/  sha256 \"$VERIFIED_SHA256\"/" \
+            "$source" > Casks/veiled.rb
+          grep -Fxq "  version \"$version\"" Casks/veiled.rb
+          grep -Fxq "  sha256 \"$VERIFIED_SHA256\"" Casks/veiled.rb
 
           git add Casks/veiled.rb
           if git diff --cached --quiet; then

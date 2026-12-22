@@ -40,11 +40,38 @@ public enum DiskSize {
         return sizes.value
     }
 
-    /// Sums the measured size of each path, once per occurrence in `paths`.
+    /// Sums the measured sizes of the outermost folders among `paths`, so a folder
+    /// inside another one counts once.
     public static func sum(of paths: [String], in sizes: [String: UInt64]) -> UInt64 {
-        paths.reduce(0) { total, path in
+        outermost(paths).reduce(0) { total, path in
             let size = sizes[path] ?? 0
             return total.addingReportingOverflow(size).overflow ? .max : total + size
+        }
+    }
+
+    /// The distinct paths that no other path in `paths` contains.
+    public static func outermost(_ paths: [String]) -> [String] {
+        let distinct = Set(paths)
+        return distinct.filter { !hasAncestor($0, in: distinct) }
+    }
+
+    /// The space that leaves the total when `path` stops being managed: none when a
+    /// remaining folder contains it, and otherwise its size without the remaining
+    /// folders inside it.
+    public static func bytesFreed(byRemoving path: String, keeping remaining: [String]) -> UInt64 {
+        guard !hasAncestor(path, in: Set(remaining)) else { return 0 }
+        let size = directorySize(at: path)
+        let kept = totalSize(of: remaining.filter { hasAncestor($0, in: [path]) })
+        return size - min(size, kept)
+    }
+
+    private static func hasAncestor(_ path: String, in paths: Set<String>) -> Bool {
+        var child = path
+        while true {
+            let parent = (child as NSString).deletingLastPathComponent
+            if parent.isEmpty || parent == child { return false }
+            if paths.contains(parent) { return true }
+            child = parent
         }
     }
 

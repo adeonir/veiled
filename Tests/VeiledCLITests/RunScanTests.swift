@@ -76,6 +76,23 @@ struct RunScanTests {
     }
 
     @Test
+    func runCountsAManagedFolderInsideAnotherOnce() throws {
+        let fixture = try RunFixture()
+        defer { fixture.cleanUp() }
+        let outer = try fixture.folder("outer")
+        let inner = URL(fileURLWithPath: outer).appending(path: "inner")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: false)
+        try Data(repeating: 0, count: 1024).write(to: inner.appending(path: "artifact"))
+        try fixture.writeConfig(extraExclusions: [outer, inner.path])
+
+        let result = try fixture.run()
+
+        #expect(result.status == 0)
+        #expect(result.stdout.contains("2 total, 1 KB saved"))
+        #expect(try fixture.readCoreFile("registry")["saved_bytes"] as? Int == 1024)
+    }
+
+    @Test
     func runPrunesMissingEntriesAndClearsStaleSavedSpace() throws {
         let fixture = try RunFixture()
         defer { fixture.cleanUp() }

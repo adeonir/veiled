@@ -115,7 +115,7 @@ private struct DashboardContentHeader: View {
                     Label("New Rule", systemImage: "plus")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(rulesModel.isDraftShown)
+                .disabled(rulesModel.isDraftShown || rulesModel.saving)
                 .accessibilityIdentifier("rules.new")
             }
         }
