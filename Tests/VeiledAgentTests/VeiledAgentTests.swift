@@ -73,8 +73,8 @@ struct VeiledAgentTests {
     }
 }
 
-/// A folder that holds a copy of the built agent, with the `veiled` command beside it
-/// replaced by a shell script.
+/// A folder that holds a copy of the built agent, with the bundled
+/// `veiled-cli` program beside it replaced by a shell script.
 private struct AgentFixture {
     let root: URL
     let data: URL
@@ -89,13 +89,13 @@ private struct AgentFixture {
         agent = programs.appending(path: "VeiledAgent")
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: programs, withIntermediateDirectories: true)
-        // A copy, not a link: the agent resolves links and would run the built `veiled`.
+        // A copy, not a link: the agent resolves links and would look beside the built one.
         let products = Bundle(for: AgentBundleMarker.self).bundleURL.deletingLastPathComponent()
         try FileManager.default.copyItem(at: products.appending(path: "VeiledAgent"), to: agent)
     }
 
     func installCommand(_ script: String) throws {
-        let command = agent.deletingLastPathComponent().appending(path: "veiled")
+        let command = agent.deletingLastPathComponent().appending(path: "veiled-cli")
         try Data("#!/bin/sh\n\(script)\n".utf8).write(to: command)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
     }

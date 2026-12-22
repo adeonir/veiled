@@ -66,7 +66,7 @@ private func recordFailure(_ message: String) -> Never {
     exit(1)
 }
 
-let cli = executableURL().deletingLastPathComponent().appendingPathComponent("veiled")
+let cli = executableURL().deletingLastPathComponent().appendingPathComponent(AgentService.programName)
 let process = Process()
 process.executableURL = cli
 process.arguments = ["run"]

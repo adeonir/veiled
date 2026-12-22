@@ -2,7 +2,7 @@ import Foundation
 
 /// Manages the `veiled` command link in PATH that the app creates on a direct
 /// download: the dashboard option activates or deactivates it. The link is a
-/// symlink to the CLI inside the running bundle (`Contents/MacOS/veiled`), the
+/// symlink to the CLI inside the running bundle (`Contents/MacOS/veiled-cli`), the
 /// same program the agent runs.
 public struct PathLink: Sendable {
     /// The command name the link exposes in PATH.
@@ -37,7 +37,7 @@ public struct PathLink: Sendable {
     ) {
         linkURL = directory.appending(path: Self.commandName)
         self.programURL = programURL ?? Bundle.main.bundleURL
-            .appending(path: "Contents/MacOS/\(Self.commandName)")
+            .appending(path: "Contents/MacOS/\(AgentService.programName)")
         self.homebrewPrefixes = homebrewPrefixes
     }
 
@@ -45,7 +45,7 @@ public struct PathLink: Sendable {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         loginShell: URL = LoginShell.userShell,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        programURL: URL = Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(commandName)"),
+        programURL: URL = Bundle.main.bundleURL.appending(path: "Contents/MacOS/\(AgentService.programName)"),
         fileManager: FileManager = .default,
         systemDirectories: [URL] = [
             URL(fileURLWithPath: "/usr/local/bin", isDirectory: true),

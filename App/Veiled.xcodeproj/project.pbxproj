@@ -34,7 +34,6 @@
 		8526FFA86B88EC158C315315 /* ScanStatusSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D25EE4D16ADB52F95CDCD262 /* ScanStatusSection.swift */; };
 		8B0DB03EA2E7DE3BDB12F5C4 /* ScanFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98E6B56757F69D35F6F9ED24 /* ScanFlow.swift */; };
 		8FAF940DFB8FBC6E154BC6C2 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 876313080C15AF18CB5B38C4 /* AppState.swift */; };
-		90868A715ABCC6208AADB23C /* veiled in Embed Dependencies */ = {isa = PBXBuildFile; productRef = "TEMP_468BA57B-16B4-48EB-8D1E-BDCC36F3221E" /* veiled */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9839E63B27DB44D4D5BC494B /* DashboardPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38CA3B351286F5EEA97B91A0 /* DashboardPane.swift */; };
 		9C702ED24D99C858EBBF596D /* ScanLocationsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA3CAAE400741D129779FCB /* ScanLocationsModelTests.swift */; };
 		9CDC7058E79A31D74D9BBE74 /* RunTimeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF3460782EF6A2F0C373937 /* RunTimeFormat.swift */; };
@@ -83,7 +82,6 @@
 			dstPath = "";
 			dstSubfolderSpec = 6;
 			files = (
-				90868A715ABCC6208AADB23C /* veiled in Embed Dependencies */,
 				7841B7B91613EBCA6A1C9F0F /* VeiledAgent in Embed Dependencies */,
 			);
 			name = "Embed Dependencies";
@@ -371,6 +369,7 @@
 				97DF3588ABEED3354EB7BF83 /* CopyFiles */,
 				348BF767638692280395F352 /* Frameworks */,
 				1BB3822AF09E2D06F871D67C /* Embed Dependencies */,
+				A465000000000000000000C1 /* Embed veiled-cli */,
 			);
 			buildRules = (
 			);
@@ -483,6 +482,29 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A465000000000000000000C1 /* Embed veiled-cli */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/veiled",
+			);
+			name = "Embed veiled-cli";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/veiled-cli",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\ncp -f \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\nif [[ \"${CODE_SIGNING_ALLOWED:-NO}\" == YES ]]; then\n    codesign --force --sign \"$EXPANDED_CODE_SIGN_IDENTITY\" \"$SCRIPT_OUTPUT_FILE_0\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		6EF505A2470CFD56313B34EA /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -584,7 +606,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app.tests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/Veiled";
 			};
 			name = Debug;
 		};
@@ -659,7 +681,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.veiled.app.tests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/Veiled";
 			};
 			name = Release;
 		};
@@ -770,7 +792,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				EXECUTABLE_NAME = VeiledApp;
 				INFOPLIST_FILE = Veiled/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -792,7 +813,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				EXECUTABLE_NAME = VeiledApp;
 				INFOPLIST_FILE = Veiled/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

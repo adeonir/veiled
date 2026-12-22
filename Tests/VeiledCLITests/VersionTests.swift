@@ -14,7 +14,7 @@ struct VersionTests {
         try FileManager.default.createDirectory(at: linkDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let installed = executables.appending(path: "veiled")
+        let installed = executables.appending(path: "veiled-cli")
         let product = Bundle(for: VersionBundleMarker.self).bundleURL
             .deletingLastPathComponent().appending(path: "veiled")
         try FileManager.default.copyItem(at: product, to: installed)

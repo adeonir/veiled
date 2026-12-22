@@ -34,15 +34,30 @@ targets:
       - package: VeiledPackage
         product: veiled
         link: false
-        embed: true
-        copy:
-          destination: executables
+        embed: false
       - package: VeiledPackage
         product: VeiledAgent
         link: false
         embed: true
         copy:
           destination: executables
+    postBuildScripts:
+      # The app's executable is Contents/MacOS/Veiled, and `veiled` is the same
+      # name on a case-insensitive filesystem, so the CLI gets its own file name.
+      # It stays in Contents/MacOS because macOS refuses to register the agent
+      # for a tool in Contents/Helpers.
+      - name: Embed veiled-cli
+        script: |
+          set -euo pipefail
+          cp -f "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          if [[ "${CODE_SIGNING_ALLOWED:-NO}" == YES ]]; then
+              codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" "$SCRIPT_OUTPUT_FILE_0"
+          fi
+        shell: /bin/bash
+        inputFiles:
+          - $(BUILT_PRODUCTS_DIR)/veiled
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/veiled-cli
     info:
       path: Veiled/Info.plist
       properties:
@@ -67,10 +82,6 @@ targets:
         PRODUCT_NAME: Veiled
         PRODUCT_MODULE_NAME: VeiledApp
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # The CLI inside the bundle occupies Contents/MacOS/veiled; on a
-        # case-insensitive filesystem that name collides with the app's own
-        # executable, so the app's executable carries a distinct name.
-        EXECUTABLE_NAME: VeiledApp
         # The package target `veiled` shares the app's case-insensitive
         # intermediate folder and picks up GeneratedAssetSymbols.swift; the
         # app uses no generated asset symbols.
@@ -90,8 +101,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.veiled.app.tests
         GENERATE_INFOPLIST_FILE: true
-        # The app's executable is VeiledApp, not the target name the default assumes.
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/VeiledApp
+        # The app's executable is Veiled, not the target name the default assumes.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Veiled.app/Contents/MacOS/Veiled
         BUNDLE_LOADER: $(TEST_HOST)
   VeiledUITests:
     type: bundle.ui-testing

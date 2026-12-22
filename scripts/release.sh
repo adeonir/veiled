@@ -70,7 +70,7 @@ fi
 cp "$sparkle_cli" "$app/Contents/MacOS/sparkle"
 chmod +x "$app/Contents/MacOS/sparkle"
 
-for executable in "$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent" "$app/Contents/MacOS/sparkle"; do
+for executable in "$app/Contents/MacOS/veiled-cli" "$app/Contents/MacOS/VeiledAgent" "$app/Contents/MacOS/sparkle"; do
     if [[ ! -f "$executable" ]]; then
         echo "Missing nested executable: $executable" >&2
         exit 1
@@ -89,7 +89,7 @@ if [[ -d "$sparkle" ]]; then
 fi
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
 
-codes_to_verify=("$app/Contents/MacOS/veiled" "$app/Contents/MacOS/VeiledAgent" "$app/Contents/MacOS/sparkle")
+codes_to_verify=("$app/Contents/MacOS/veiled-cli" "$app/Contents/MacOS/VeiledAgent" "$app/Contents/MacOS/sparkle")
 if [[ -d "$sparkle" ]]; then
     codes_to_verify+=("$sparkle")
 fi
