@@ -147,7 +147,7 @@ private struct Fixture {
         try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
         try fixture.register([link])
-        return (fixture, link, target)
+        return (fixture, link, try #require(CoreStore.canonicalPath(target)))
     }
 
     @Test func aRegisteredFolderReplacedByALinkIsDroppedAndItsTargetStaysInTheBackup() throws {
@@ -203,5 +203,80 @@ private struct Fixture {
         #expect(warnings.count == 1)
         #expect(warnings.first?.contains(target) == true)
         #expect(TimeMachine.isExcluded(target))
+    }
+
+    @Test func theExcludedTargetOfADroppedLinkStaysListedAcrossScans() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try TimeMachine.add(target)
+
+        _ = try ScanRunner.apply(store: fixture.store)
+        _ = try ScanRunner.apply(store: fixture.store)
+
+        #expect(try fixture.store.loadRegistry().linkedTargets == [target])
+    }
+
+    @Test func includingALinkedTargetReturnsItToTheBackup() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try TimeMachine.add(target)
+        _ = try ScanRunner.finishWithoutChanges(store: fixture.store)
+
+        try fixture.store.includeLinkedTarget(target)
+
+        #expect(!TimeMachine.isExcluded(target))
+        #expect(try fixture.store.loadRegistry().linkedTargets.isEmpty)
+    }
+
+    @Test func aLinkedTargetThatCannotBeIncludedStaysListed() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer {
+            _ = chflags(target, 0)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+        try TimeMachine.add(target)
+        _ = try ScanRunner.finishWithoutChanges(store: fixture.store)
+        #expect(chflags(target, UInt32(UF_IMMUTABLE)) == 0)
+
+        #expect(throws: ExclusionError.self) { try fixture.store.includeLinkedTarget(target) }
+
+        #expect(TimeMachine.isExcluded(target))
+        #expect(try fixture.store.loadRegistry().pendingLinkedTargets == [target])
+    }
+
+    @Test func aLinkedTargetWithAnUnreadableAttributeIsListed() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer {
+            _ = chmod(target, 0o700)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+        try TimeMachine.add(target)
+        #expect(chmod(target, 0) == 0)
+
+        _ = try ScanRunner.finishWithoutChanges(store: fixture.store)
+
+        #expect(try fixture.store.loadRegistry().linkedTargets == [target])
+    }
+
+    @Test func aLinkedTargetIncludedOutsideVeiledIsNoLongerPending() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try TimeMachine.add(target)
+        _ = try ScanRunner.finishWithoutChanges(store: fixture.store)
+
+        try TimeMachine.remove(target)
+
+        #expect(try fixture.store.loadRegistry().pendingLinkedTargets.isEmpty)
+    }
+
+    @Test func finishingWithoutChangesExcludesNoFolder() throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let appeared = try fixture.folder(".venv")
+
+        _ = try ScanRunner.finishWithoutChanges(store: fixture.store)
+
+        #expect(!TimeMachine.isExcluded(appeared))
+        #expect(try fixture.registered().isEmpty)
     }
 }

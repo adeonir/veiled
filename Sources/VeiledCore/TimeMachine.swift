@@ -53,6 +53,19 @@ public enum TimeMachine {
         return read == size && buffer == attributeValue
     }
 
+    enum Exclusion {
+        case excluded, included
+        /// The system denied the read, so the attribute can be set.
+        case unreadable
+    }
+
+    /// Tells a folder without the exclusion from one whose attribute the process may not read.
+    static func exclusion(of path: String) -> Exclusion {
+        if isExcluded(path) { return .excluded }
+        guard getxattr(path, attributeName, nil, 0, 0, 0) < 0 else { return .included }
+        return errno == EPERM || errno == EACCES ? .unreadable : .included
+    }
+
     /// Excludes every path, returning one result per path in the order received.
     public static func add(_ paths: [String]) -> [Result<Void, any Error>] {
         paths.map { path in Result { try add(path) } }

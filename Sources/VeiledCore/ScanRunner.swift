@@ -76,16 +76,13 @@ public enum ScanRunner {
             applied.excluded = exclude(
                 candidates.filter { !skipping.contains($0) }, registry: &registry, progress: tick,
                 warn: { message, failure in warn?(message); failed.append(failure) })
-            warnAboutExcludedTargets(of: pruned, registry: registry, warn: warn)
+            recordLinkedTargets(of: pruned, registry: &registry, warn: warn)
             applied.reapplied = outcome.reapplied
             applied.returned = outcome.returned
             applied.failures = failed
             var measured: [String: UInt64] = [:]
             if registry.paths != pathsBeforeScan || registry.savedBytes == nil {
-                measured = DiskSize.sizes(of: registry.paths)
-                let bytes = DiskSize.sum(of: registry.paths, in: measured)
-                registry.savedBytes = bytes > 0 ? bytes : nil
-                registry.savedBytesMeasuredAt = bytes > 0 ? Int64(Date.now.timeIntervalSince1970) : nil
+                measured = measureSavedBytes(&registry)
             }
             let changed = Set(applied.excluded + applied.reapplied + applied.returned)
             measured.merge(DiskSize.sizes(of: Array(changed.filter { measured[$0] == nil }))) { current, _ in current }
@@ -94,6 +91,30 @@ public enum ScanRunner {
             applied.savedBytes = registry.savedBytes
         }
         return applied
+    }
+
+    /// Completes a scan whose preview was empty: drops the stale entries, which the preview does
+    /// not list, and changes no attribute. It does not search for folders again, so it never
+    /// excludes one that the preview did not show.
+    public static func finishWithoutChanges(store: CoreStore) throws -> Applied {
+        var applied = Applied(excluded: [], reapplied: [], returned: [], failures: [], totalExclusions: 0, savedBytes: nil)
+        try store.updateRegistry { registry in
+            let pruned = prune(&registry, report: nil)
+            recordLinkedTargets(of: pruned, registry: &registry, warn: nil)
+            if !pruned.isEmpty { measureSavedBytes(&registry) }
+            applied.totalExclusions = registry.paths.count
+            applied.savedBytes = registry.savedBytes
+        }
+        return applied
+    }
+
+    @discardableResult
+    private static func measureSavedBytes(_ registry: inout Registry) -> [String: UInt64] {
+        let measured = DiskSize.sizes(of: registry.paths)
+        let bytes = DiskSize.sum(of: registry.paths, in: measured)
+        registry.savedBytes = bytes > 0 ? bytes : nil
+        registry.savedBytesMeasuredAt = bytes > 0 ? Int64(Date.now.timeIntervalSince1970) : nil
+        return measured
     }
 
     /// Excludes each path from Time Machine and registers the ones that succeed,
@@ -133,11 +154,12 @@ public enum ScanRunner {
     }
 
     /// A link that replaced a registered folder can point at a folder an earlier scan excluded
-    /// through it. The pruned entry was its only record, so the warning names the target. The
-    /// attribute stays, because its value does not show who set it.
-    private static func warnAboutExcludedTargets(
-        of pruned: [String], registry: Registry, warn: ((String) -> Void)?
+    /// through it. The registry keeps the target until the person includes it again, and the
+    /// warning names it. The attribute stays, because its value does not show who set it.
+    private static func recordLinkedTargets(
+        of pruned: [String], registry: inout Registry, warn: ((String) -> Void)?
     ) {
+        registry.linkedTargets = registry.pendingLinkedTargets
         let registered = Set(registry.paths)
         for entry in pruned {
             let link = ArtifactScanner.withoutTrailingSlashes(entry)
@@ -146,9 +168,13 @@ public enum ScanRunner {
             else { continue }
             defer { free(resolved) }
             let target = String(cString: resolved)
-            guard !registered.contains(target), TimeMachine.isExcluded(target) else { continue }
+            let exclusion = TimeMachine.exclusion(of: target)
+            guard !registered.contains(target), ArtifactScanner.isRealDirectory(target), exclusion != .included
+            else { continue }
+            if !registry.linkedTargets.contains(target) { registry.linkedTargets.append(target) }
+            let state = exclusion == .excluded ? "is still" : "may still be"
             warn?(
-                "\(link) is now a link; its target \(target) is still excluded from the backup and "
+                "\(link) is now a link; its target \(target) \(state) excluded from the backup and "
                     + "veiled no longer manages it - to include it again, run: tmutil removeexclusion \"\(target)\"")
         }
     }

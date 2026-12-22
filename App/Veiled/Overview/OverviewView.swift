@@ -17,6 +17,10 @@ struct OverviewView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
 
+            if !state.linkedTargets.isEmpty {
+                LinkedTargetsNotice()
+            }
+
             if let segments = state.impact.segments, !segments.isEmpty {
                 spaceByFolder(segments)
             }
@@ -173,6 +177,59 @@ struct OverviewView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("overview.legend")
         }
+    }
+}
+
+/// The folders that can still be out of the backup because a link replaced the managed
+/// folder, each with the action that includes it again.
+private struct LinkedTargetsNotice: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Linked folders may still be out of the backup")
+                .font(.system(size: 13, weight: .semibold))
+            Text("Links replaced folders that Veiled managed. Veiled no longer manages the folders they point to.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(state.linkedTargets, id: \.self) { target in
+                        HStack(spacing: 8) {
+                            Text((target as NSString).abbreviatingWithTildeInPath)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(target)
+                                .accessibilityIdentifier("linkedTargets.path")
+                            Spacer()
+                            Button("Include in Backup") {
+                                Task { await state.includeLinkedTarget(target) }
+                            }
+                            .controlSize(.small)
+                            .accessibilityIdentifier("linkedTargets.include")
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: 76)
+            .fixedSize(horizontal: false, vertical: true)
+            if let error = state.linkedTargetError {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .help(error)
+                    .accessibilityIdentifier("linkedTargets.error")
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.groupFill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("linkedTargets.notice")
     }
 }
 

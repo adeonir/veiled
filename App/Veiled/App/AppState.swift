@@ -17,6 +17,10 @@ final class AppState {
     private(set) var impact = ImpactState()
     /// The failure of the last daily-scan toggle, shown by the automation pane.
     private(set) var agentError: String?
+    /// The targets of links that replaced managed folders, which can still be out of the backup.
+    private(set) var linkedTargets: [String] = []
+    /// The failure of the last attempt to include a linked target, shown by the Overview.
+    private(set) var linkedTargetError: String?
 
     /// The daily agent controller the automation pane drives.
     private let agent: any DailyAgentControlling
@@ -94,6 +98,8 @@ final class AppState {
 
         impact.folderCount = registry.paths.count
         impact.savedBytes = registry.savedBytes
+        linkedTargets = registry.pendingLinkedTargets
+        if linkedTargets.isEmpty { linkedTargetError = nil }
 
         scanSummary = Self.scanSummaryState(store: store)
         overview.version = Self.installedVersion()
@@ -143,6 +149,20 @@ final class AppState {
     func record(_ summary: ScanSummary) {
         scanSummary = .summary(summary)
         justApplied = summary.error == nil ? summary : nil
+    }
+
+    /// Returns a linked target to the backup and reloads the list; a failure keeps it listed.
+    func includeLinkedTarget(_ target: String) async {
+        let store = store
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try store.includeLinkedTarget(target)
+            }.value
+            linkedTargetError = nil
+        } catch {
+            linkedTargetError = error.localizedDescription
+        }
+        await reload()
     }
 
     /// The app's own disk access, probed through the shared check. `VEILED_DISK_ACCESS`

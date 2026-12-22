@@ -29,9 +29,9 @@ struct ScanChange: Identifiable, Equatable {
 }
 
 /// The preview and apply flow behind the Overview sheet: the computed changes, the
-/// selection the person narrows, and what the apply did. The preview computes
-/// without writing; applying runs the scan again, applies the selected changes of
-/// the moment, and replaces the summary in the state file.
+/// selection the person narrows, and what the apply did. The preview changes no
+/// folder, and an empty one completes the scan. Applying runs the scan again, applies
+/// the selected changes of the moment, and replaces the summary in the state file.
 @MainActor
 @Observable
 final class ScanFlow {
@@ -69,7 +69,8 @@ final class ScanFlow {
         }
     }
 
-    /// Computes the preview off the main thread.
+    /// Computes the preview off the main thread. An empty preview completes the scan, so a
+    /// failure from an earlier scan does not stay on the Overview.
     func load() async {
         phase = .loading
         await Self.pause()
@@ -77,10 +78,26 @@ final class ScanFlow {
             let preview = try await preview()
             changes = await Self.changes(of: preview)
             unchecked = []
-            phase = preview.isEmpty ? .noChanges : .preview
+            if preview.isEmpty {
+                try await finishWithoutChanges()
+            } else {
+                phase = .preview
+            }
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Records the scan that found nothing to change, unless the person closed the sheet.
+    private func finishWithoutChanges() async throws {
+        guard !Task.isCancelled else { return }
+        let store = state.store
+        let applied = try await Task.detached(priority: .userInitiated) {
+            try ScanRunner.finishWithoutChanges(store: store)
+        }.value
+        let summary = summary(for: applied)
+        state.record(summary)
+        phase = summary.error.map(Phase.failed) ?? .noChanges
     }
 
     /// Applies the selected changes of the moment; there is no second confirmation.

@@ -124,6 +124,22 @@ extension CoreStore {
         return reset
     }
 
+    /// Returns the target of a link that replaced a managed folder to the backup. A failure keeps
+    /// the target listed, so the person can try again.
+    public func includeLinkedTarget(_ target: String) throws {
+        try updateRegistry { registry in
+            guard registry.linkedTargets.contains(target) else { return }
+            do {
+                try TimeMachine.remove(target)
+            } catch let error as POSIXError where error.code == .ENOENT || error.code == .ENOTDIR {
+                // A target that is gone has nothing left to include.
+            } catch {
+                throw ExclusionError.attribute(path: target, reason: error.localizedDescription)
+            }
+            registry.linkedTargets.removeAll { $0 == target }
+        }
+    }
+
     /// The path with its links resolved, the form the registry holds; nil when nothing exists there.
     public static func canonicalPath(_ path: String) -> String? {
         guard let resolved = realpath(path, nil) else { return nil }

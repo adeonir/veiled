@@ -121,4 +121,57 @@ final class ScanFlowTests: XCTestCase {
         let completed = await flow.apply()
         XCTAssertFalse(completed)
     }
+
+    private func recordFailure() throws {
+        try home.store.saveScanSummary(ScanSummary(date: .distantPast + 1e11, applied: 0, returned: 0, error: "denied"))
+    }
+
+    func testAScanWithNothingToDoClearsAnEarlierFailure() async throws {
+        try recordFailure()
+
+        await flow.load()
+
+        XCTAssertEqual(flow.phase, .noChanges)
+        let saved = try XCTUnwrap(try home.store.loadScanSummary())
+        XCTAssertNil(saved.error)
+        XCTAssertEqual(state.scanSummary, .summary(try XCTUnwrap(state.justApplied)))
+    }
+
+    func testAFolderReplacedByALinkIsDroppedAndItsTargetCanBeIncluded() async throws {
+        let link = home.scan.appending(path: "images").path
+        let target = home.root.appending(path: "outside").path
+        try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        try TimeMachine.add(target)
+        try home.store.updateRegistry { $0.paths = [link] }
+        try recordFailure()
+
+        await flow.load()
+        await state.reload()
+
+        XCTAssertEqual(flow.phase, .noChanges)
+        XCTAssertTrue(try home.store.loadRegistry().paths.isEmpty)
+        XCTAssertNil(try home.store.loadScanSummary()?.error)
+        XCTAssertEqual(state.linkedTargets, [target])
+
+        makeImmutable(target)
+        await state.includeLinkedTarget(target)
+        XCTAssertEqual(state.linkedTargets, [target])
+        XCTAssertNotNil(state.linkedTargetError)
+
+        XCTAssertEqual(chflags(target, 0), 0)
+        await state.includeLinkedTarget(target)
+        XCTAssertFalse(TimeMachine.isExcluded(target))
+        XCTAssertTrue(state.linkedTargets.isEmpty)
+        XCTAssertNil(state.linkedTargetError)
+    }
+
+    func testAClosedPreviewRecordsNothing() async throws {
+        let flow = try XCTUnwrap(flow)
+        let load = Task { await flow.load() }
+        load.cancel()
+        await load.value
+
+        XCTAssertNil(try home.store.loadScanSummary())
+    }
 }
