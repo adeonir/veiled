@@ -117,4 +117,57 @@ final class UpdatesConfigurationTests: XCTestCase {
         XCTAssertFalse(link.isActive)
         XCTAssertNil(defaults.object(forKey: key))
     }
+
+    @MainActor
+    private func status(after events: [UpdateCheckEvent]) -> UpdateStatus {
+        let model = UpdatesModel(environment: ["VEILED_UI_TEST": "1"])
+        events.forEach(model.receive)
+        return model.updateStatus
+    }
+
+    @MainActor
+    func testTheCheckResultSetsTheStatus() {
+        XCTAssertEqual(status(after: []), .idle)
+        XCTAssertEqual(status(after: [.started]), .checking)
+        XCTAssertEqual(status(after: [.started, .notFound(isLatest: true), .finished]), .upToDate)
+        XCTAssertEqual(status(after: [.started, .found(version: "1.1.0"), .finished]), .available(version: "1.1.0"))
+        XCTAssertEqual(status(after: [.started, .failed, .finished]), .failed)
+    }
+
+    @MainActor
+    func testANewerVersionThatIsNotOfferedIsNotUpToDate() {
+        XCTAssertEqual(status(after: [.started, .notFound(isLatest: false), .finished]), .idle)
+    }
+
+    @MainActor
+    func testACheckWithoutAResultKeepsThePreviousStatus() {
+        let found: [UpdateCheckEvent] = [.started, .found(version: "1.1.0"), .finished]
+        XCTAssertEqual(status(after: found + [.started, .finished]), .available(version: "1.1.0"))
+    }
+
+    @MainActor
+    func testAFailedDownloadKeepsTheUpdateAvailable() {
+        XCTAssertEqual(
+            status(after: [.started, .found(version: "1.1.0"), .failed, .finished]), .available(version: "1.1.0"))
+    }
+
+    @MainActor
+    func testTheButtonFollowsTheStatus() {
+        XCTAssertEqual(UpdatesSection.buttonTitle(for: .idle), "Check for Updates")
+        XCTAssertEqual(UpdatesSection.buttonTitle(for: .checking), "Checking…")
+        XCTAssertEqual(UpdatesSection.buttonTitle(for: .upToDate), "Check for Updates")
+        XCTAssertEqual(UpdatesSection.buttonTitle(for: .available(version: "1.1.0")), "Install Update")
+        XCTAssertEqual(UpdatesSection.buttonTitle(for: .failed), "Try Again")
+    }
+
+    func testTheLastCheckReadsAsAPastTime() throws {
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 20)))
+        let morning = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 9, minute: 41)))
+        let before = { days in try XCTUnwrap(calendar.date(byAdding: .day, value: -days, to: morning)) }
+
+        XCTAssertEqual(RunTimeFormat.pastLabel(for: morning, relativeTo: now), "today at 9:41 AM")
+        XCTAssertEqual(RunTimeFormat.pastLabel(for: try before(1), relativeTo: now), "yesterday at 9:41 AM")
+        XCTAssertEqual(RunTimeFormat.pastLabel(for: try before(5), relativeTo: now), "Mar 5 at 9:41 AM")
+    }
 }
