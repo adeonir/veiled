@@ -9,13 +9,18 @@ struct ScanStatusSection: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Last scan")
-                        .font(.system(size: 13, weight: .semibold))
-                    if case .summary(let summary) = state.scanSummary, summary.error != nil {
-                        Label("Failed", systemImage: "exclamationmark.circle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color(nsColor: .systemRed))
-                            .accessibilityIdentifier("status.lastScanError")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Last scan")
+                            .font(.system(size: 13, weight: .semibold))
+                        if case .summary(let summary) = state.scanSummary, summary.error != nil {
+                            Text("Failed")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Palette.onErrorTint)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(Palette.errorTint, in: Capsule())
+                                .accessibilityIdentifier("status.lastScanError")
+                        }
                     }
                     Spacer()
                     switch state.scanSummary {
