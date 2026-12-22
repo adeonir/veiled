@@ -23,10 +23,6 @@ private final class DataBox: @unchecked Sendable {
     }
 }
 
-/// Delegates the update to the `sparkle` command-line tool that Sparkle builds
-/// and the app bundle ships beside the CLI. The tool checks the appcast,
-/// installs the whole bundle, and replaces the app when the person runs the
-/// command; this command keeps the terminal contract of the CLI.
 func runUpdate(verbose: Bool) throws {
     guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath(),
           let bundle = AgentService.bundleRoot(ofExecutable: executable)

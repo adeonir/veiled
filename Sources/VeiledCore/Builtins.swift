@@ -1,4 +1,3 @@
-/// Known development artifact directory names, each with the sibling files that confirm it.
 /// An empty list means the name alone decides. In a sibling, `*` matches any text.
 public enum Builtins {
     static let directories: [String: [String]] = [
@@ -59,13 +58,12 @@ public enum Builtins {
         "cache": ["workspace.yml"],
     ]
 
-    /// The accepted siblings of a known artifact name, or nil for any other name.
     public static func siblings(of name: String) -> [String]? {
         directories[name]
     }
 
-    /// The siblings that confirm a name, from the known names or the custom rules.
-    /// Rules for the same name add up their siblings; a rule without siblings makes the name decide.
+    /// Rules for the same name add up their siblings; a rule without siblings makes the name
+    /// decide.
     public static func siblings(for name: String, rules: [Rule]) -> [String]? {
         if let known = siblings(of: name) { return known }
         var siblings: [String] = []

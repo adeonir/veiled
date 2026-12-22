@@ -1,7 +1,6 @@
 import Darwin
 import Foundation
 
-/// Why an exclusion operation refused a folder or could not exclude it.
 public enum ExclusionError: LocalizedError, Equatable {
     case noSuchDirectory(String)
     case notDirectory(String)
@@ -18,10 +17,9 @@ public enum ExclusionError: LocalizedError, Equatable {
     }
 }
 
-/// The add, remove, and reset the app and the CLI share. A save that fails while adding or
-/// removing one folder leaves its attribute and the config as they were.
+/// A save that fails while adding or removing one folder leaves its attribute and the
+/// config as they were.
 extension CoreStore {
-    /// An added folder, with the managed parent that already covered it.
     public struct Addition: Equatable, Sendable {
         public var path: String
         public var coveringPath: String?
@@ -31,8 +29,8 @@ extension CoreStore {
         }
     }
 
-    /// A removed folder. `attributeFailure` is set when the folder left the managed list
-    /// but its attribute could not be cleared.
+    /// `attributeFailure` is set when the folder left the managed list but its attribute
+    /// could not be cleared.
     public struct Removal: Equatable, Sendable {
         public var folderMissing: Bool
         public var attributeFailure: Reconfirmation.Failure?
@@ -44,7 +42,6 @@ extension CoreStore {
         public var failures: [Reconfirmation.Failure]
     }
 
-    /// The canonical form of a folder that can be excluded.
     public func resolveExclusionFolder(_ path: String) throws -> String {
         guard let canonical = Self.canonicalPath(path) else { throw ExclusionError.noSuchDirectory(path) }
         var isDirectory: ObjCBool = false
@@ -99,7 +96,7 @@ extension CoreStore {
         return removal
     }
 
-    /// Returns the confirmed folders to the backup. A folder gone from disk counts as removed.
+    /// A folder gone from disk counts as removed.
     public func removeExclusions(_ confirmed: [String]) throws -> Reset {
         let confirmed = Set(confirmed)
         var reset = Reset(removed: [], failures: [])
@@ -124,8 +121,7 @@ extension CoreStore {
         return reset
     }
 
-    /// Returns the target of a link that replaced a managed folder to the backup. A failure keeps
-    /// the target listed, so the person can try again.
+    /// A failure keeps the target listed, so the person can try again.
     public func includeLinkedTarget(_ target: String) throws {
         try updateRegistry { registry in
             guard registry.linkedTargets.contains(target) else { return }

@@ -2,17 +2,12 @@ import AppKit
 import Darwin
 import XCTest
 
-/// The app's interface observed through the dashboard window and the app menu.
-///
-/// The popover opens from the menu bar item, which the test runner cannot reach
-/// while the console session is locked; those surfaces are validated manually.
 @MainActor
 final class VeiledUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // The app menu carries the item that opens the dashboard.
     func testAppMenuCarriesTheDashboardItem() throws {
         let app = Self.launchApp()
         defer { app.terminate() }
@@ -21,7 +16,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(item.waitForExistence(timeout: 5), "the Veiled menu should carry Open Dashboard")
     }
 
-    // The app menu opens the dashboard window.
     func testAppMenuOpensTheDashboard() throws {
         let app = Self.launchApp()
         defer { app.terminate() }
@@ -41,8 +35,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(opened, "Open Dashboard should open the dashboard window")
     }
 
-    // The dashboard is the settings window: a 186pt sidebar carrying the brand and
-    // the five panes above one pane at a time under its title.
     func testDashboardShowsTheSidebarAndOnePaneUnderItsTitle() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
@@ -68,7 +60,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.buttons["updates.check"].exists)
     }
 
-    // Clicking each sidebar row shows that pane's content under its title.
     func testSidebarRowsShowTheirPane() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
@@ -102,8 +93,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.descendants(matching: .any)["updates.version"].exists)
     }
 
-    // Before the first scan, the Overview indicates that no scan has run and its
-    // header carries the preview action; the scan status section carries none.
     func testOverviewIndicatesNoScanHasRunAndCarriesThePreviewInItsHeader() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
@@ -116,8 +105,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.buttons["status.previewScan"].exists, "the scan status section offers no preview")
     }
 
-    // When automation is active, the Overview shows the next run time; the
-    // preview action opens the scan sheet.
     func testAutomationActiveShowsTheNextRunAndPreviewOpensTheFlow() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "on"])
         defer { app.terminate() }
@@ -131,7 +118,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForExistence(timeout: 5))
     }
 
-    // When automation is inactive, the next scan reads Off.
     func testAutomationInactiveShowsTheNextScanOff() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
@@ -141,9 +127,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(dashboard.staticTexts["status.nextScan"].text, "Next scan Off")
     }
 
-    // Creating a rule validates the name inline: no slash, not a builtin name,
-    // and an empty name shows the hint; an invalid rule cannot be saved, a
-    // valid one without siblings is saved and listed.
     func testRulesPaneValidatesTheNameInlineWhileCreating() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -184,7 +167,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "None")
     }
 
-    // Editing a rule validates the name inline with the same reasons.
     func testRulesPaneValidatesTheNameInlineWhileEditing() throws {
         let root = Self.seedConfig([["name": "gen", "siblings": ["a.txt"]]])
         defer { try? FileManager.default.removeItem(atPath: root) }
@@ -223,8 +205,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(dashboard.descendants(matching: .any)["rules.siblings.0"].text, "a.txt")
     }
 
-    // Without disk access, the dashboard shows the warning with the shortcut
-    // to System Settings, instead of a silently incomplete scan.
     func testMissingDiskAccessShowsTheWarningWithTheSystemSettingsShortcut() throws {
         let app = Self.launchApp(["VEILED_DISK_ACCESS": "missing"])
         defer { app.terminate() }
@@ -235,7 +215,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.buttons["diskAccess.openSystemSettings"].exists)
     }
 
-    // With disk access granted, no warning is shown.
     func testGrantedDiskAccessShowsNoWarning() throws {
         let app = Self.launchApp(["VEILED_DISK_ACCESS": "granted"])
         defer { app.terminate() }
@@ -245,7 +224,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.descendants(matching: .any)["diskAccess.warning"].exists)
     }
 
-    // Searching filters the exclusions by name or path.
     func testSearchFiltersExclusionsByNameOrPath() throws {
         let fixture = try ExclusionFixture()
         defer { fixture.cleanUp() }
@@ -274,9 +252,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.descendants(matching: .any).identified(beta).exists)
     }
 
-    // MARK: Removing an individual exclusion
-
-    // Removing an individual exclusion updates the list, the registry, and the attribute.
     func testRemovingAnExclusionUpdatesTheListRegistryAndAttribute() throws {
         let fixture = try ExclusionFixture()
         defer { fixture.cleanUp() }
@@ -307,9 +282,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(registry["paths"] as? [String], [beta])
     }
 
-    // MARK: Remove All
-
-    // Remove All asks for confirmation before removing every exclusion.
     func testRemoveAllAsksForConfirmationAndRemovesEveryExclusion() throws {
         let fixture = try ExclusionFixture()
         defer { fixture.cleanUp() }
@@ -349,9 +321,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(registry["paths"] as? [String], [])
     }
 
-    // MARK: Saved space measurement
-
-    // The pane shows the last measurement and Recalculate recomputes the saved space.
     func testPaneShowsTheLastMeasurementAndRecalculateRecomputesIt() throws {
         let fixture = try ExclusionFixture()
         defer { fixture.cleanUp() }
@@ -372,7 +341,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(recalculate.isEnabled)
         recalculate.click()
 
-        // Each folder holds one 8-byte file: 16 bytes together.
         XCTAssertTrue(
             dashboard.descendants(matching: .any)["exclusions.measured"].waitForExistence(timeout: 10),
             "Recalculate should show the last measurement time"
@@ -383,9 +351,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertNotNil(registry["saved_bytes_measured_at"])
     }
 
-    // MARK: Adding a folder
-
-    // Adding a folder through the selection dialog applies the attribute and registers it.
     func testAddFolderThroughTheSelectionDialogRegistersIt() throws {
         let fixture = try ExclusionFixture()
         defer { fixture.cleanUp() }
@@ -409,8 +374,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(registry["paths"] as? [String], [fresh])
     }
 
-    // The Overview shows the saved space, the space by folder with its legend, the
-    // daemon state, and the config validity.
     func testOverviewShowsSavedSpaceByFolderAndStatus() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -438,9 +401,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.staticTexts["No exclusions are managed yet."].exists)
     }
 
-    // An invalid configuration is shown inside the Configuration card with a
-    // Show in Finder action, and blocks the preview; a valid configuration
-    // removes the block on the next reload.
     func testInvalidConfigurationShowsInTheConfigurationCardAndBlocksThePreview() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -470,8 +430,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.staticTexts["overview.config.error"].exists)
     }
 
-    // Opening the dashboard reloads the data: a folder registered while it was
-    // closed shows when it opens again.
     func testOpeningTheDashboardReloadsTheData() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -487,7 +445,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         XCTAssertTrue(dashboard.staticTexts["node_modules"].waitForExistence(timeout: 5))
 
-        // Close the dashboard so the change is not observed live, then register the folder.
         app.typeKey("w", modifierFlags: .command)
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dashboard)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed, "the dashboard closes")
@@ -505,9 +462,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.staticTexts["target"].waitForExistence(timeout: 5), "the reopened dashboard shows the change")
     }
 
-    // While the dashboard is visible, a change to the registry reloads the data
-    // without recalculating the folder sizes: the new folder shows and the measured
-    // one keeps its earlier size even though its content grew on disk.
     func testDetectedChangesReloadTheDataWithoutRecalculatingSizes() throws {
         let base = try Self.makeDataDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
@@ -523,7 +477,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
         XCTAssertTrue(dashboard.staticTexts["2 KB"].waitForExistence(timeout: 5), "the measured size")
 
-        // The folder grows on disk and the registry changes while the dashboard is visible.
         let artifact = URL(fileURLWithPath: folder).appendingPathComponent("artifact.bin")
         let handle = try FileHandle(forWritingTo: artifact)
         try handle.seekToEnd()
@@ -536,10 +489,6 @@ final class VeiledUITests: XCTestCase {
         XCTAssertFalse(dashboard.staticTexts["4 KB"].exists, "the size is not recalculated")
     }
 
-    // MARK: Helpers
-
-    /// Launches the app with the dashboard window open, since the menu bar item
-    /// and the popover are not reachable from the test runner.
     private static func launchApp(_ environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"
@@ -555,10 +504,8 @@ final class VeiledUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: timeout), .completed)
     }
 
-    /// Picks a folder in the open panel through Go to Folder. The path is pasted
-    /// because typed keystrokes can drop the last character, and selecting the
-    /// folder can confirm the panel before its button is reachable. Returns false
-    /// when the panel is unreachable.
+    /// The path is pasted because typed keystrokes can drop the last character, and
+    /// selecting the folder can confirm the panel before its button is reachable.
     private static func chooseInOpenPanel(_ app: XCUIApplication, path: String) -> Bool {
         let sheet = app.sheets.firstMatch
         guard sheet.waitForExistence(timeout: 10) else { return false }
@@ -577,15 +524,12 @@ final class VeiledUITests: XCTestCase {
         return true
     }
 
-    /// A fresh data directory with an empty `core` folder, ready to be pointed at
-    /// with `VEILED_CONFIG_DIR`.
     private static func makeDataDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("core"), withIntermediateDirectories: true)
         return directory
     }
 
-    /// A folder with one file of the given size, so measuring it has a known result.
     private static func makeFolder(named name: String, bytes: Int, inside base: URL) throws -> String {
         let folder = base.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -603,8 +547,6 @@ final class VeiledUITests: XCTestCase {
         try json.write(to: directory.appendingPathComponent("core/config.json"), atomically: true, encoding: .utf8)
     }
 
-    /// Writes a core config with the given rules to a temporary data directory
-    /// the app reads through `VEILED_CONFIG_DIR`.
     private static func seedConfig(_ rules: [[String: Any]]) -> String {
         let root = NSTemporaryDirectory() + "veiled-uitests-\(UUID().uuidString)"
         try? FileManager.default.createDirectory(atPath: root + "/core", withIntermediateDirectories: true)
@@ -615,7 +557,6 @@ final class VeiledUITests: XCTestCase {
         return root
     }
 
-    /// Replaces a text field's content.
     private static func setField(_ field: XCUIElement, to value: String) {
         field.click()
         field.typeKey("a", modifierFlags: .command)
@@ -623,8 +564,6 @@ final class VeiledUITests: XCTestCase {
     }
 }
 
-/// A redirected data directory with seeded exclusions, so the tests never touch
-/// the person's own registry or backups.
 private final class ExclusionFixture {
     let configPath: String
     private let root: URL
@@ -652,14 +591,12 @@ private final class ExclusionFixture {
         try data.write(to: URL(fileURLWithPath: configPath).appendingPathComponent("core/registry.json"))
     }
 
-    /// The registry file as the app left it.
     func readRegistry() throws -> [String: Any]? {
         let url = URL(fileURLWithPath: configPath).appendingPathComponent("core/registry.json")
         let data = try Data(contentsOf: url)
         return try JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    /// Marks the path with the exclusion attribute, the way a registered exclusion stands.
     func markExcluded(_ path: String) {
         let value = Array("com.apple.backupd".utf8)
         setxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", value, value.count, 0, 0)
@@ -675,7 +612,6 @@ private final class ExclusionFixture {
 }
 
 extension XCUIApplication {
-    /// The dashboard window's root element.
     func dashboard() -> XCUIElement {
         descendants(matching: .any)["dashboard.frame"]
     }
@@ -688,8 +624,8 @@ extension XCUIElementQuery {
         matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
     }
 
-    /// The element carrying the given identifier. Long identifiers (a folder path)
-    /// cannot go through the string subscript, which rejects them.
+    /// Long identifiers (a folder path) cannot go through the string subscript, which
+    /// rejects them.
     func identified(_ identifier: String) -> XCUIElement {
         matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
     }

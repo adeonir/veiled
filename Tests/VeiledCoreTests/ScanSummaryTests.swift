@@ -24,13 +24,11 @@ private struct Fixture {
 }
 
 @Suite struct ScanSummaryTests {
-    // With no state file, no scan has run.
     @Test func missingStateFileMeansNoScan() throws {
         let f = try Fixture()
         #expect(try f.store.loadScanSummary() == nil)
     }
 
-    // An unreadable state file is an error, not a missing summary.
     @Test func unreadableStateFileThrows() throws {
         let f = try Fixture()
         try f.put("core/scan.json", "not json")
@@ -55,7 +53,6 @@ private struct Fixture {
         #expect(try f.store.loadScanSummary() == summary)
     }
 
-    // A state file written before the folder lists existed loads with empty lists.
     @Test func stateFileWithoutFolderListsLoadsWithEmptyLists() throws {
         let f = try Fixture()
         try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 4, "returned": 1}"#)
@@ -89,7 +86,6 @@ private struct Fixture {
         #expect(try f.store.loadScanSummary() == summary)
     }
 
-    // A state file written before the failure list existed gets it from its error text.
     @Test func stateFileWithoutFailureListReadsItFromTheError() throws {
         let f = try Fixture()
         try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 0, "returned": 0, "error": "/p/a: not done. denied; /p/b c: busy"}"#)
@@ -107,7 +103,6 @@ private struct Fixture {
         #expect(summary.failures.isEmpty)
     }
 
-    // A scan that stopped records an empty list, so its error is never read as folders.
     @Test func stoppedScanKeepsItsErrorOutOfTheFailures() throws {
         let f = try Fixture()
         let summary = ScanSummary(
@@ -122,7 +117,6 @@ private struct Fixture {
         #expect(throws: (any Error).self) { try f.store.loadScanSummary() }
     }
 
-    // Writing a new summary replaces the previous one.
     @Test func newSummaryReplacesThePreviousOne() throws {
         let f = try Fixture()
         try f.store.saveScanSummary(ScanSummary(date: Date(timeIntervalSince1970: 1_764_600_000), applied: 12, returned: 3, error: "old failure"))
@@ -150,7 +144,6 @@ private struct Fixture {
         #expect(leftovers.isEmpty)
     }
 
-    // A summary written while a reader loads always arrives whole.
     @Test func readersNeverSeeAPartialSummary() async throws {
         let f = try Fixture()
         let store = f.store

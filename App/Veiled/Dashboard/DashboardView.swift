@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The dashboard window: the settings window the design draws, with the sidebar's
-/// brand and six panes, and one pane at a time in the content area.
 struct DashboardView: View {
     @Environment(AppState.self) private var state
     @State private var pane: DashboardPane = .overview
@@ -67,9 +65,6 @@ struct DashboardView: View {
     }
 }
 
-/// The content area's header: the pane's title and subtitle, and the pane's
-/// primary action on the trailing edge: Preview Scan on the Overview, Add Folder on
-/// Exclusions, New Rule on Rules. An invalid configuration blocks the Overview's action.
 private struct DashboardContentHeader: View {
     let pane: DashboardPane
     let rulesModel: RulesModel
@@ -122,8 +117,6 @@ private struct DashboardContentHeader: View {
         .frame(height: 52)
     }
 
-    /// The pane's subtitle; the Overview reports the scan that was just applied
-    /// until the next one starts.
     private var subtitle: String {
         if pane == .overview, let summary = state.justApplied {
             let count = summary.applied + summary.returned

@@ -1,10 +1,6 @@
 import SwiftUI
 import VeiledCore
 
-/// The sheet the Overview opens for a manual scan: the scan in progress, the
-/// changes in a table the person narrows with checkboxes, the apply with its
-/// progress, and the partial result when some folders fail. A completed apply
-/// closes it.
 struct ScanSheet: View {
     let onClose: () -> Void
 
@@ -96,8 +92,6 @@ struct ScanSheet: View {
             .keyboardShortcut(.cancelAction)
             .accessibilityIdentifier("preview.cancel")
     }
-
-    // MARK: Changes
 
     private var applying: Bool {
         if case .applying = flow.phase { return true }
@@ -212,8 +206,6 @@ struct ScanSheet: View {
         if await flow.apply() { onClose() }
     }
 
-    // MARK: Partial result
-
     private func partialScreen(applied: Int, total: Int, failures: [Reconfirmation.Failure]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             title("Some Changes Could Not Be Applied")
@@ -264,8 +256,6 @@ struct ScanSheet: View {
             }
         }
     }
-
-    // MARK: Text
 
     private static func changeCount(_ count: Int) -> String {
         "\(count) \(count == 1 ? "change" : "changes")"

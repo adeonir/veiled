@@ -2,16 +2,12 @@ import AppKit
 import Darwin
 import XCTest
 
-/// The panes' empty and failure states observed through the dashboard window:
-/// the copy each state shows and the action it offers.
 @MainActor
 final class PaneStateUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // Without exclusions, the Exclusions pane shows the empty state with the
-    // action that adds a folder.
     func testExclusionsPaneShowsTheNoFoldersExcludedState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -35,8 +31,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(dashboard.buttons["exclusions.plus"].exists, "the footer should offer adding a folder")
     }
 
-    // A search without a match shows the empty search state naming the term, with
-    // the filtered count, and clearing the search lists the exclusions again.
     func testSearchWithoutAMatchShowsTheNoMatchingFoldersState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -73,8 +67,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertFalse(dashboard.staticTexts["No Results for archive"].exists, "the state should go once the search is cleared")
     }
 
-    // Without custom rules, the Rules pane shows the empty state with the action
-    // that starts a new rule.
     func testRulesPaneShowsTheNoCustomRulesState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -98,8 +90,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(dashboard.buttons["New Rule"].exists, "the empty rules state should offer creating a rule")
     }
 
-    // With the daily scan off, the daily scan card says what turning it on does,
-    // and the toggle turns it on.
     func testAutomationPaneShowsTheDailyScanOffState() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -126,8 +116,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(Self.isOn(toggle), "turning the daily scan on activates the agent")
     }
 
-    // An exclusion that cannot be updated shows the error state, and the
-    // exclusion stays unchanged in the list, the registry, and the attribute.
     func testExclusionThatCannotBeUpdatedShowsTheErrorStateAndKeepsTheExclusion() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -164,8 +152,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertFalse(fixture.isExcluded(locked), "the refused folder should keep no exclusion attribute")
     }
 
-    // A rule that cannot be saved shows the failure in the sheet, and the saved
-    // rules stay unchanged.
     func testRuleThatCannotBeSavedShowsTheErrorStateAndKeepsTheRule() throws {
         let fixture = try StateFixture()
         defer { fixture.cleanUp() }
@@ -202,10 +188,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertTrue(try fixture.readRules().isEmpty, "the saved rules should stay unchanged")
     }
 
-    // MARK: Helpers
-
-    /// Launches the app with the dashboard window open, since the menu bar item
-    /// and the popover are not reachable from the test runner.
     private static func launchApp(_ environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"
@@ -241,8 +223,6 @@ final class PaneStateUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed, "the field took \(text)")
     }
 
-    /// Picks a folder in the open panel: the folder's row in the list, then the
-    /// panel's confirm button. Returns false when the panel is unreachable.
     private static func chooseInOpenPanel(_ app: XCUIApplication, name: String) -> Bool {
         let sheet = app.sheets.firstMatch
         guard sheet.waitForExistence(timeout: 10) else { return false }
@@ -258,8 +238,6 @@ final class PaneStateUITests: XCTestCase {
     }
 }
 
-/// A redirected data directory for the app, so the states are observed on seeded
-/// data and the person's own exclusions are never touched.
 private final class StateFixture {
     let configPath: String
     private let root: URL
@@ -272,10 +250,8 @@ private final class StateFixture {
         configPath = config.path
     }
 
-    /// The folder the open panel starts in, holding the fixture's folders.
     var panelPath: String { root.path }
 
-    /// A folder with one file, as the person's development folders hold.
     func folder(_ name: String) throws -> String {
         let url = root.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -306,12 +282,10 @@ private final class StateFixture {
         return object?["rules"] as? [Any] ?? []
     }
 
-    /// Refuses the exclusion attribute the way an item the person cannot change does.
     func makeImmutable(_ path: String) throws {
         guard chflags(path, UInt32(UF_IMMUTABLE)) == 0 else { throw POSIXError(.EIO) }
     }
 
-    /// Makes the app's data folder refuse writes, so a config save cannot land.
     func makeConfigUnwritable() throws {
         guard chmod(configPath + "/core", 0o555) == 0 else { throw POSIXError(.EIO) }
     }

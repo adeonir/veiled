@@ -1,7 +1,6 @@
 import Foundation
 import VeiledCore
 
-/// What `start` and `stop` change on the machine, so a test can stand in for the system service.
 struct AgentOperations {
     var isRegistered: () -> Bool
     var register: () throws -> Void

@@ -1,18 +1,11 @@
 import XCTest
 
-/// The updates pane observed through the dashboard window: the installed
-/// version, the check button, and the PATH link option. Sparkle's update check
-/// and its Install Update decision are validated manually on a Mac.
-///
-/// The popover opens from the menu bar item, which the test runner cannot reach
-/// while the console session is locked; those surfaces are validated manually.
 @MainActor
 final class UpdatesPaneUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // The pane shows the installed version.
     func testPaneShowsTheInstalledVersion() throws {
         let app = Self.launchApp()
         defer { app.terminate() }
@@ -25,7 +18,6 @@ final class UpdatesPaneUITests: XCTestCase {
         XCTAssertTrue(version.text.hasPrefix("Veiled "), "the label should name the installed version, got \(version.text)")
     }
 
-    // The check button starts in the initial state.
     func testCheckButtonStartsInTheInitialState() throws {
         let app = Self.launchApp()
         defer { app.terminate() }
@@ -39,8 +31,6 @@ final class UpdatesPaneUITests: XCTestCase {
         XCTAssertTrue(button.isEnabled)
     }
 
-    // The PATH link option activates the link when turned on and deactivates it
-    // when turned off.
     func testPathLinkOptionActivatesAndDeactivatesTheLink() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -71,10 +61,6 @@ final class UpdatesPaneUITests: XCTestCase {
         )
     }
 
-    // MARK: Helpers
-
-    /// Launches the app with the dashboard window open, since the menu bar item
-    /// and the popover are not reachable from the test runner.
     private static func launchApp(_ environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"
@@ -85,13 +71,10 @@ final class UpdatesPaneUITests: XCTestCase {
         return app
     }
 
-    /// The dashboard window's root element.
     private static func dashboard(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["dashboard.frame"]
     }
 
-    /// Waits until the element's label changes, since XCUIElement queries resolve
-    /// at access time and a state change is asynchronous.
     private static func wait(for label: String, on element: XCUIElement, timeout: TimeInterval = 5) {
         let start = Date()
         while element.label != label, Date().timeIntervalSince(start) < timeout {
@@ -99,8 +82,6 @@ final class UpdatesPaneUITests: XCTestCase {
         }
     }
 
-    /// Waits until the condition holds, for observations the app performs
-    /// asynchronously (file-system effects of a toggle).
     private static func wait(until condition: @escaping () -> Bool, timeout: TimeInterval = 5) {
         let start = Date()
         while !condition(), Date().timeIntervalSince(start) < timeout {

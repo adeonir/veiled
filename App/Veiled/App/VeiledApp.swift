@@ -24,9 +24,6 @@ struct VeiledApp: App {
     }
 }
 
-/// The dashboard window. It waits for the app menu or the popover; the UI test
-/// scaffold opens its own window with the same view. The settings window keeps
-/// the size the design draws.
 @MainActor func DashboardWindow(state: AppState) -> some Scene {
     Window("Dashboard", id: "dashboard") {
         DashboardView()
@@ -45,7 +42,6 @@ struct VeiledApp: App {
     .defaultLaunchBehavior(.suppressed)
 }
 
-/// The height of the title bar of a titled window.
 @MainActor private let titleBarHeight = NSWindow.frameRect(
     forContentRect: .zero, styleMask: [.titled, .closable, .miniaturizable]
 ).height
@@ -74,8 +70,6 @@ private struct WindowControlsPosition: NSViewRepresentable {
     }
 }
 
-/// Opens the dashboard at launch in a UI test, since the menu bar item and the
-/// popover are not reachable from the test runner there.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var scaffoldWindow: NSWindow?
 
@@ -100,8 +94,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    /// Replaces the legacy CLI LaunchAgent with the app's SMAppService registration.
-    /// Tests run with the real account home, so they skip the change.
     private func migrateLegacyAgentIfNeeded() {
         let environment = ProcessInfo.processInfo.environment
         guard environment["VEILED_UI_TEST"] != "1",
@@ -116,8 +108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Re-registers a registered agent when this launch runs a different bundle
-    /// build, so a Sparkle update's new agent plist and executable take effect.
     private func refreshAgentRegistrationIfNeeded() {
         let environment = ProcessInfo.processInfo.environment
         guard environment["VEILED_UI_TEST"] != "1",
@@ -142,10 +132,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     }
 
-    /// Looks up the direct-download command link without holding up the launch, and
-    /// creates it unless the person turned it off. The unit test host skips the lookup,
-    /// which runs the login shell; a UI test runs with the real account settings, so it
-    /// skips the change.
     private func resolvePathLink() {
         let environment = ProcessInfo.processInfo.environment
         guard environment["XCTestConfigurationFilePath"] == nil,
@@ -162,7 +148,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension OpenWindowAction {
-    /// Opens the dashboard and shows the app in the Dock until the window closes.
     @MainActor func dashboard() {
         NSApp.setActivationPolicy(.regular)
         self(id: "dashboard")

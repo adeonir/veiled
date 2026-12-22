@@ -203,8 +203,6 @@ private struct RunFixture {
     let root: URL
     let data: URL
     let scan: URL
-    /// The `VEILED_DISK_ACCESS` pin the runs carry: `granted` keeps the existing
-    /// assertions' empty stderr; `missing` exercises the missing-access warning.
     var diskAccess = "granted"
 
     var legacyConfig: URL { data.appending(path: "config.toml") }

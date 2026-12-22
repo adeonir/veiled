@@ -1,8 +1,6 @@
 import Darwin
 import Foundation
 
-/// Colors for the headings, commands, and arguments that the CLI prints to a terminal. Output that goes to
-/// a pipe or a file stays plain, so scripts read the same text as before.
 struct TerminalStyle {
     static let standardOutput = TerminalStyle(
         isTerminal: isatty(STDOUT_FILENO) == 1,

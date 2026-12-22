@@ -1,32 +1,21 @@
 import Foundation
 
-/// Manages the `veiled` command link in PATH that the app creates on a direct
-/// download: the dashboard option activates or deactivates it. The link is a
-/// symlink to the CLI inside the running bundle (`Contents/MacOS/veiled-cli`), the
-/// same program the agent runs.
 public struct PathLink: Sendable {
-    /// The command name the link exposes in PATH.
     public static let commandName = "veiled"
 
-    /// The default location of the link: the first writable directory in the
-    /// login shell's PATH that does not hold another `veiled` command. Prefers
-    /// `/usr/local/bin`, then Homebrew's bin, then `~/.local/bin` when present in
-    /// PATH; falls back to `/usr/local/bin` when none is available. The first read
+    /// Prefers `/usr/local/bin`, then Homebrew's bin, then `~/.local/bin` when present
+    /// in PATH; falls back to `/usr/local/bin` when none is available. The first read
     /// waits for the login shell, so it happens off the main thread.
     public static let defaultDirectory = resolveDefaultDirectory()
 
     public static let automaticActivationDisabledKey = "pathLinkAutomaticActivationDisabled"
 
-    /// The link: the directory joined with the command name.
     public let linkURL: URL
 
-    /// The CLI inside the running bundle the link points at.
     public let programURL: URL
 
     private let homebrewPrefixes: [URL]
 
-    /// The link controller for `directory`, pointing at the bundle's CLI unless
-    /// another program is given (tests).
     public init(
         directory: URL = Self.defaultDirectory,
         programURL: URL? = nil,
@@ -91,7 +80,6 @@ public struct PathLink: Sendable {
         }
     }
 
-    /// Whether the app's link is in place: it exists and points at the program.
     public var isActive: Bool {
         guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: linkURL.path) else {
             return false
@@ -99,14 +87,13 @@ public struct PathLink: Sendable {
         return destination == programURL.path
     }
 
-    /// Creates the link so `veiled` resolves through PATH. An active link stays as it is.
+    /// An active link stays as it is.
     public func activate() throws {
         guard !isActive, !isCaskManaged else { return }
         try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: programURL)
     }
 
-    /// Removes the link so `veiled` stops resolving through the app. Without the
-    /// link, deactivation changes nothing.
+    /// Without the link, deactivation changes nothing.
     public func deactivate() throws {
         guard isActive, !isCaskManaged else { return }
         try FileManager.default.removeItem(at: linkURL)

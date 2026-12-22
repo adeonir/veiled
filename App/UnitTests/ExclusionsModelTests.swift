@@ -3,7 +3,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The exclusions pane's changes, search, and measurement on a store in a temporary data directory.
 @MainActor
 final class ExclusionsModelTests: XCTestCase {
     private var root: URL!

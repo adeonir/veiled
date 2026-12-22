@@ -3,7 +3,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The preview and apply flow on a home folder in the temporary directory.
 @MainActor
 final class ScanFlowTests: XCTestCase {
     private var home: TemporaryHome!

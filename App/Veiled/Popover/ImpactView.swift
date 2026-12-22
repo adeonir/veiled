@@ -1,8 +1,6 @@
 import SwiftUI
 import VeiledCore
 
-/// The backup impact: the cached saved space, the count of folders out of backup,
-/// and the six-segment bar that splits the space across the five largest folders and the rest.
 struct ImpactView: View {
     @Environment(AppState.self) private var state
 
@@ -44,15 +42,10 @@ struct ImpactView: View {
     }
 }
 
-/// The segmented bar of the backup impact: one rounded segment per folder group,
-/// sized by its bytes, in the meter palette. The popover and the Overview draw
-/// the same data through it.
 struct ImpactBar: View {
     let segments: [ImpactSegment]
     let identifier: String
 
-    /// The meter color of a segment: the palette in order, gray for the grouped
-    /// folders.
     static func color(at index: Int, for segment: ImpactSegment) -> Color {
         segment.isOther ? Palette.meterOther : Palette.meter[min(index, Palette.meter.count - 1)]
     }

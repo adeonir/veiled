@@ -89,7 +89,6 @@ struct ManagedStateTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.config.appending(path: "core").path))
     }
 
-    // An unreadable plist makes the migration warn before it reaches launchd.
     @Test(arguments: [["status"], ["list"], ["run", "--dry-run"]])
     func readOnlyCommandsDoNotAttemptTheLegacyAgentMigration(arguments: [String]) throws {
         let fixture = try ManagedStateFixture()

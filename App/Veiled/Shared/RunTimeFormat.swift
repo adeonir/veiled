@@ -1,7 +1,5 @@
 import Foundation
 
-/// Formats a next-run date the way the interface shows it: "Today, 3:00 AM",
-/// "Tomorrow, 3:00 AM", or "Dec 16, 3:00 AM".
 enum RunTimeFormat {
     private static let time: DateFormatter = {
         let formatter = DateFormatter()
@@ -31,8 +29,6 @@ enum RunTimeFormat {
         return "\(day.string(from: date)), \(timeText)"
     }
 
-    /// Formats a past date inside a sentence: "today at 9:41 AM", "yesterday at 9:41 AM",
-    /// or "Dec 16 at 9:41 AM".
     static func pastLabel(for date: Date, relativeTo now: Date, calendar: Calendar = .current) -> String {
         let timeText = time.string(from: date)
         if calendar.isDate(date, inSameDayAs: now) {

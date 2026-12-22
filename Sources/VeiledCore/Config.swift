@@ -1,6 +1,5 @@
 import Foundation
 
-/// A folder name the person adds to the known artifact names.
 public struct Rule: Equatable, Sendable {
     public var name: String
     public var siblings: [String]
@@ -10,9 +9,6 @@ public struct Rule: Equatable, Sendable {
         self.siblings = siblings
     }
 
-    /// Why the config would reject the rule, or nil when it would accept it.
-    /// One reason per check: the name is required, may not contain a slash, and
-    /// may not be a builtin name.
     public var problem: RuleError? {
         if name.isEmpty { return .emptyName }
         if name.contains("/") { return .slashInName }
@@ -21,13 +17,11 @@ public struct Rule: Equatable, Sendable {
     }
 }
 
-/// The reason a custom rule is invalid, one case per field check.
 public enum RuleError: Error, Equatable, Sendable {
     case emptyName
     case slashInName
     case builtinName
 
-    /// The reason in the words the config parse reports.
     var reason: String {
         switch self {
         case .emptyName: "has an empty name"
@@ -37,14 +31,13 @@ public enum RuleError: Error, Equatable, Sendable {
     }
 }
 
-/// The settings. Paths are absolute after load; save writes the `~` notation back.
+/// Paths are absolute after load; save writes the `~` notation back.
 public struct Config: Equatable, Sendable {
     public static let currentVersion = 2
 
     public var searchPaths: [String]
     public var extraExclusions: [String]
     public var ignorePaths: [String]
-    /// Migration marker. A config that was loaded without it stays without it.
     public var version: Int?
     public var rules: [Rule]
 
@@ -66,7 +59,6 @@ public struct Config: Equatable, Sendable {
     public static let defaultIgnorePaths = ["~/.Trash", "~/Library", "~/Downloads"] + mediaPaths
 }
 
-/// The keys a file actually holds, so a missing key stays distinguishable from a default.
 struct RawConfig {
     var searchPaths: [String]?
     var extraExclusions: [String]?
@@ -82,8 +74,6 @@ struct RawConfig {
 
     init() {}
 
-    /// Reads a table with snake_case keys. Unknown top-level keys are accepted; unknown keys
-    /// inside a rule are not.
     init(table: [String: Value]) throws {
         searchPaths = try Self.strings(table, "search_paths")
         extraExclusions = try Self.strings(table, "extra_exclusions")
@@ -98,7 +88,6 @@ struct RawConfig {
         }
     }
 
-    /// Reads a legacy `config.json`, whose keys are camelCase.
     init(legacy table: [String: Value]) throws {
         var renamed: [String: Value] = [:]
         for (key, value) in table {
@@ -130,8 +119,6 @@ struct RawConfig {
         return Rule(name: name, siblings: siblings)
     }
 
-    /// Moves a config on the old default scope to the home folder and marks it. A marked config
-    /// never migrates again.
     mutating func migrate(home: String, fileManager: FileManager = .default) {
         guard version == nil else { return }
         defer { version = Config.currentVersion }
@@ -184,7 +171,6 @@ enum Paths {
 
     static func linksOutsideHome(_ path: String, home: String, fileManager: FileManager) -> Bool {
         guard (try? fileManager.destinationOfSymbolicLink(atPath: path)) != nil else { return false }
-        // The home folder is resolved too: it may itself sit behind a link.
         let resolvedHome = URL(fileURLWithPath: home).resolvingSymlinksInPath().path
         let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
         guard fileManager.fileExists(atPath: target) else { return false }

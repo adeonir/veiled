@@ -1,6 +1,5 @@
 import Foundation
 
-/// A parsed configuration value, shared by the TOML reader and the JSON files.
 enum Value: Equatable, Decodable {
     case string(String)
     case int(Int)

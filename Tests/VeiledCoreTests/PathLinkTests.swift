@@ -9,7 +9,6 @@ import Testing
         return url
     }
 
-    /// A link that the app did not create: same path, destination somewhere else.
     private func makeForeignLink(in directory: URL) throws {
         try FileManager.default.createSymbolicLink(
             atPath: directory.appendingPathComponent("veiled").path,
@@ -17,8 +16,6 @@ import Testing
         )
     }
 
-    /// A login shell whose profile prints a greeting and sets `path` as its PATH,
-    /// then runs the command it receives as its last argument.
     private func makeShell(in directory: URL, path: String) throws -> URL {
         let shell = directory.appending(path: "shell")
         let script = """
@@ -34,7 +31,6 @@ import Testing
         return shell
     }
 
-    /// The link's destination, nil when the link is absent; a dangling link still has one.
     private func destination(of link: PathLink) -> String? {
         try? FileManager.default.destinationOfSymbolicLink(atPath: link.linkURL.path)
     }

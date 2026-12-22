@@ -1,21 +1,12 @@
 import Darwin
 import XCTest
 
-/// The preview and apply flow observed through the interface: the sheet over the
-/// Overview with its table grouped by change, the checkboxes that narrow the
-/// selection, the apply of the scan of the moment, and the partial result.
-///
-/// The fixture seeds a legacy config and registry in a temporary data directory
-/// passed through `VEILED_CONFIG_DIR`, so the app scans a disposable folder
-/// instead of the tester's home.
 @MainActor
 final class PreviewApplyUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // The sheet shows the title, the caption with the count, the three section
-    // rows, and the footer count of the selection.
     func testTheSheetListsTheChangesGroupedBySection() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -36,8 +27,6 @@ final class PreviewApplyUITests: XCTestCase {
         }
     }
 
-    // Unchecking a change updates the footer count, and applying leaves the
-    // unchecked change as it was.
     func testUncheckingAChangeUpdatesTheCountAndSkipsItOnApply() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -56,8 +45,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(fixture.isExcluded("lost"))
     }
 
-    // While the flow runs it shows the scanning state until the preview is ready,
-    // then the applying progress until the flow completes.
     func testTheFlowShowsTheScanningAndApplyingStatesWhileItRuns() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -83,8 +70,6 @@ final class PreviewApplyUITests: XCTestCase {
             "the sheet closes when the flow completes")
     }
 
-    // Applying runs the scan again with no second confirmation, closes the sheet,
-    // and the Overview header reports the result.
     func testApplyingClosesTheSheetAndTheHeaderReportsTheResult() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -99,7 +84,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["preview.frame"].exists, "the sheet closes")
     }
 
-    // Cancel closes the sheet without applying.
     func testCancelClosesWithoutApplying() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -114,7 +98,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["status.noScan"].text, "No scan has run")
     }
 
-    // A scan with nothing to change shows the empty state with one Done button.
     func testNoChangesShowsTheEmptyStateWithDone() throws {
         let fixture = try Fixture(empty: true)
         defer { fixture.cleanUp() }
@@ -131,8 +114,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 5))
     }
 
-    // When the apply cannot update a folder, the sheet shows the partial result
-    // with the failed folder and its reason.
     func testThePartialResultShowsTheFailedFolderAndOffersTryAgain() throws {
         let fixture = try Fixture(unwritable: "node_modules")
         defer { fixture.cleanUp() }
@@ -158,10 +139,6 @@ final class PreviewApplyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["preview.frame"].waitForNonExistence(timeout: 5))
     }
 
-    // MARK: Helpers
-
-    /// Launches the app with the dashboard window open and the fixture as the
-    /// data directory.
     private static func launchApp(
         fixture: Fixture, environment: [String: String] = [:]
     ) -> XCUIApplication {
@@ -176,8 +153,6 @@ final class PreviewApplyUITests: XCTestCase {
         return app
     }
 
-    /// Opens the scan sheet from the dashboard's preview action, and waits for the
-    /// changes unless the test observes the scan itself.
     private static func openPreview(in app: XCUIApplication, waitingForChanges: Bool = true) throws {
         let dashboard = app.dashboard()
         XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
@@ -191,9 +166,6 @@ final class PreviewApplyUITests: XCTestCase {
     }
 }
 
-/// A disposable scan folder and data directory for one test. A fixture with an
-/// `unwritable` folder registers it and makes it read-only, so re-applying its
-/// exclusion fails and the scan ends with a partial result.
 private struct Fixture {
     let root: URL
     let data: URL
@@ -211,8 +183,6 @@ private struct Fixture {
         try manager.createDirectory(at: data, withIntermediateDirectories: true)
         try manager.createDirectory(at: scan, withIntermediateDirectories: true)
 
-        // A legacy config whose search path is the fixture folder alone, and a
-        // legacy registry holding the lost attribute and the unconfirmed entry.
         let roots = [scan.path].map { "\"\($0)\"" }.joined(separator: ", ")
         try Data("search_paths = [\(roots)]\n".utf8).write(to: data.appending(path: "config.toml"))
         if empty { return }

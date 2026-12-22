@@ -2,9 +2,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The app's update configuration: Sparkle checks for versions in the
-/// background against the EdDSA-signed appcast and never installs without the
-/// person choosing Install Update.
 final class UpdatesConfigurationTests: XCTestCase {
     private func info(_ key: String) -> Any? {
         Bundle.main.object(forInfoDictionaryKey: key)

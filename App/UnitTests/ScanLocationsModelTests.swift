@@ -2,7 +2,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The scan locations pane's state on a config in a temporary data directory.
 @MainActor
 final class ScanLocationsModelTests: XCTestCase {
     private var directory: URL!

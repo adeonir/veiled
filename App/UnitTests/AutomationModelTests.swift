@@ -1,7 +1,6 @@
 import XCTest
 @testable import VeiledApp
 
-/// The automation pane's launch-at-login option on a stand-in login item.
 @MainActor
 final class AutomationModelTests: XCTestCase {
     func testLoadingReadsTheLoginItemOnce() async throws {
@@ -45,7 +44,6 @@ final class AutomationModelTests: XCTestCase {
     }
 }
 
-/// A login item the system refuses to change.
 private struct RefusingLoginItem: LoginItemControlling {
     struct Refusal: Error {}
 
