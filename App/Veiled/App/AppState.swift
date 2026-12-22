@@ -257,9 +257,11 @@ final class AppState {
     }
 
     /// The impact segments: the five largest folders first, the remaining folders
-    /// grouped in a last segment.
+    /// grouped in a last segment. A folder inside another one adds no space.
     static func segments(from measurements: [FolderMeasurement]) -> [ImpactSegment] {
-        let grouped = Dictionary(grouping: measurements.filter { $0.bytes > 0 }, by: \.name)
+        let outermost = Set(DiskSize.outermost(measurements.map(\.path)))
+        let counted = measurements.filter { outermost.contains($0.path) && $0.bytes > 0 }
+        let grouped = Dictionary(grouping: counted, by: \.name)
         let groups: [(name: String, bytes: UInt64, count: Int)] = grouped.map { name, folders in
             let bytes = folders.reduce(UInt64(0)) {
                 $0.addingReportingOverflow($1.bytes).overflow ? UInt64.max : $0 + $1.bytes

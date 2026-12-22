@@ -51,7 +51,7 @@ struct ExclusionCommands {
             }
             config.extraExclusions.removeAll { $0 == path }
             registry.paths.removeAll { $0 == path }
-            let size = DiskSize.directorySize(at: path)
+            let size = DiskSize.bytesFreed(byRemoving: path, keeping: registry.paths)
             if size > 0 {
                 let saved = registry.savedBytes ?? 0
                 registry.savedBytes = saved - min(saved, size)
