@@ -15,32 +15,19 @@ cask "veiled" do
   app "Veiled.app"
   binary "#{appdir}/Veiled.app/Contents/MacOS/veiled-cli", target: "veiled"
 
-  preflight do
-    brew = "#{HOMEBREW_PREFIX}/bin/brew"
-    next unless File.executable?(brew)
-
-    env = {
-      "HOMEBREW_NO_ANALYTICS"   => "1",
-      "HOMEBREW_NO_AUTOREMOVE"  => "1",
-      "HOMEBREW_NO_AUTO_UPDATE" => "1",
-    }
-    installed = system_command(
-      brew,
-      args:         ["list", "--formula", "veiled"],
-      env:          env,
-      print_stdout: false,
-      print_stderr: false,
-      must_succeed: false,
-    )
-    next unless installed&.success?
-
-    system_command(
-      brew,
-      args:         ["uninstall", "--formula", "--ignore-dependencies", "--force", "veiled"],
-      env:          env,
-      print_stdout: true,
-      print_stderr: true,
-      must_succeed: true,
-    )
+  preflight_steps do
+    if_path_exists "Cellar/veiled", base: :homebrew_prefix do
+      run "bin/brew",
+          args:           ["uninstall", "--formula", "--ignore-dependencies", "--force", "veiled"],
+          base:           :homebrew_prefix,
+          env:            {
+            "HOMEBREW_NO_ANALYTICS"   => "1",
+            "HOMEBREW_NO_AUTOREMOVE"  => "1",
+            "HOMEBREW_NO_AUTO_UPDATE" => "1",
+          },
+          print_stdout:   true,
+          writable_paths: ["Cellar/veiled", "opt", "var/homebrew"],
+          writable_base:  :homebrew_prefix
+    end
   end
 end
