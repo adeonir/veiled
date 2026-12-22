@@ -26,6 +26,12 @@
 	<string>https://github.com/adeonir/veiled/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>/Xu99yUHfw79t264Gg56wnlPsEanYunCD9Q9A/a2r9s=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUSignedFeedFailureExpirationInterval</key>
+	<integer>0</integer>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>

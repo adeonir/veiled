@@ -132,6 +132,8 @@ if [[ ! -f "$appcast_file" ]] || ! grep -q 'sparkle:edSignature=' "$appcast_file
     echo "Sparkle did not produce a signed appcast." >&2
     exit 1
 fi
+# Installed apps reject a feed without a valid signature of its own.
+"$sparkle_bin/sign_update" --account "$sparkle_account" --verify "$appcast_file"
 
 printf 'Distribution directory: %s\n' "$work_dir"
 printf 'Update archive: %s\n' "$update_archive"
