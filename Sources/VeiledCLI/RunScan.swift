@@ -92,7 +92,7 @@ enum RunScan {
 
     private static func printGroup(_ heading: String, _ paths: [String]) {
         guard !paths.isEmpty else { return }
-        print(heading)
+        print(TerminalStyle.standardOutput.heading(heading))
         for path in paths { print("  \(path)") }
     }
 }

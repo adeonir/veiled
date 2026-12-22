@@ -59,6 +59,7 @@ Sources/
     ManagedState.swift       # list and status
     ExclusionCommands.swift  # add, remove, and reset
     AgentCommands.swift      # start and stop; start runs an initial scan when the registry is empty
+    TerminalStyle.swift      # Colors for headings, commands, and arguments, only when stdout is a terminal and NO_COLOR is not set
     UpdateCommand.swift      # update: delegates to the Sparkle command line tool inside the app bundle
   VeiledAgent/               # The scheduled agent
     main.swift               # Runs the `veiled-cli` program beside it with `run`, records the summary or the failure, and posts the notification

@@ -30,7 +30,7 @@ enum CLIRequest {
                     verbose = true
                     continue
                 case "-h", "--help":
-                    return .output(name?.help ?? CommandName.rootHelp)
+                    return .output(name?.help(style: .standardOutput) ?? CommandName.rootHelp(style: .standardOutput))
                 case "--version" where name == nil, "-V" where name == nil:
                     return .output("veiled \(veiledVersion)")
                 default:
@@ -61,7 +61,7 @@ enum CLIRequest {
         }
 
         guard let name else {
-            throw CLIUsageError(message: "a command is required\n\n\(CommandName.rootHelp)")
+            throw CLIUsageError(message: "a command is required\n\n\(CommandName.rootHelp(style: .plain))")
         }
 
         let command = try name.command(optionEnabled: optionEnabled, path: path)
@@ -70,7 +70,7 @@ enum CLIRequest {
 
     private static func helpRequest(_ arguments: ArraySlice<String>) throws -> Self {
         guard let argument = arguments.first else {
-            return .output(CommandName.rootHelp)
+            return .output(CommandName.rootHelp(style: .standardOutput))
         }
         guard let name = CommandName(rawValue: argument) else {
             throw CLIUsageError(message: "unrecognized help topic '\(argument)'")
@@ -79,7 +79,7 @@ enum CLIRequest {
             let extra = arguments[arguments.index(after: arguments.startIndex)]
             throw CLIUsageError(message: "unexpected argument '\(extra)'")
         }
-        return .output(name.help)
+        return .output(name.help(style: .standardOutput))
     }
 }
 
@@ -87,7 +87,7 @@ struct CLIUsageError: Error {
     let message: String
 }
 
-private enum CommandName: String, CaseIterable {
+enum CommandName: String, CaseIterable {
     case start, stop, run, list, reset, add, remove, status, update
 
     var summary: String {
@@ -117,45 +117,54 @@ private enum CommandName: String, CaseIterable {
         }
     }
 
-    var synopsis: String {
-        if let option {
-            return "\(rawValue) [\(option.flag)]"
-        }
-        return takesPath ? "\(rawValue) <path>" : rawValue
+    private var parameter: String? {
+        if let option { return "[\(option.flag)]" }
+        return takesPath ? "<path>" : nil
     }
 
-    private static let commonOptions = """
-      --verbose       Show diagnostic output
-      -h, --help      Print help
-    """
-
-    static var rootHelp: String {
-        let commands = allCases.map { "  \($0.synopsis.padding(toLength: 20, withPad: " ", startingAt: 0))\($0.summary)" }
-        return """
-            Veiled CLI -- A macOS CLI to automatically exclude development artifacts from Time Machine backups
-
-            Usage: veiled [--verbose] <command>
-
-            Commands:
-            \(commands.joined(separator: "\n"))
-
-            Options:
-            \(commonOptions)
-              -V, --version   Print version
-            """
+    private func synopsis(style: TerminalStyle, width: Int = 0) -> String {
+        let plain = [rawValue, parameter].compactMap { $0 }.joined(separator: " ")
+        let styled = [style.command(rawValue), parameter.map(style.argument)].compactMap { $0 }.joined(separator: " ")
+        return styled + String(repeating: " ", count: max(0, width - plain.count))
     }
 
-    var help: String {
+    private static func optionLine(_ flags: String, _ summary: String, style: TerminalStyle) -> String {
+        "  \(style.argument(flags))\(String(repeating: " ", count: max(0, 16 - flags.count)))\(summary)"
+    }
+
+    private static func commonOptions(style: TerminalStyle) -> [String] {
+        [
+            optionLine("--verbose", "Show diagnostic output", style: style),
+            optionLine("-h, --help", "Print help", style: style),
+        ]
+    }
+
+    static func rootHelp(style: TerminalStyle) -> String {
+        var lines = [
+            "Veiled CLI -- A macOS CLI to automatically exclude development artifacts from Time Machine backups",
+            "",
+            "Usage: veiled \(style.argument("[--verbose]")) \(style.command("<command>"))",
+            "",
+            "Commands:",
+        ]
+        lines += allCases.map { "  \($0.synopsis(style: style, width: 20))\($0.summary)" }
+        lines += ["", "Options:"]
+        lines += commonOptions(style: style)
+        lines.append(optionLine("-V, --version", "Print version", style: style))
+        return lines.joined(separator: "\n")
+    }
+
+    func help(style: TerminalStyle) -> String {
         var lines = [
             summary,
             "",
-            "Usage: veiled \(synopsis) [--verbose]",
+            "Usage: veiled \(synopsis(style: style)) \(style.argument("[--verbose]"))",
             "",
             "Options:",
-            Self.commonOptions,
         ]
+        lines += Self.commonOptions(style: style)
         if let option {
-            lines.append("  \(option.flag.padding(toLength: 16, withPad: " ", startingAt: 0))\(option.summary)")
+            lines.append(Self.optionLine(option.flag, option.summary, style: style))
         }
         return lines.joined(separator: "\n")
     }
