@@ -89,6 +89,29 @@ struct ManagedStateTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.config.appending(path: "core").path))
     }
 
+    // An unreadable plist makes the migration warn before it reaches launchd.
+    @Test(arguments: [["status"], ["list"], ["run", "--dry-run"]])
+    func readOnlyCommandsDoNotAttemptTheLegacyAgentMigration(arguments: [String]) throws {
+        let fixture = try ManagedStateFixture()
+        try fixture.plantUnreadableLegacyAgent()
+
+        let result = try fixture.invoke(arguments)
+
+        #expect(result.status == 0)
+        #expect(!result.stderr.contains("legacy agent"))
+    }
+
+    @Test
+    func aChangingCommandAttemptsTheLegacyAgentMigration() throws {
+        let fixture = try ManagedStateFixture()
+        try fixture.plantUnreadableLegacyAgent()
+
+        let result = try fixture.invoke(["reset", "--yes"])
+
+        #expect(result.status == 0)
+        #expect(result.stderr.contains("warning: could not read the legacy agent plist"))
+    }
+
     @Test
     func listPrintsRegisteredPathsOnePerLine() throws {
         let fixture = try ManagedStateFixture()
@@ -121,6 +144,13 @@ private struct ManagedStateFixture {
         try Data(text.utf8).write(to: file)
     }
 
+    func plantUnreadableLegacyAgent() throws {
+        let plist = home.appending(path: "Library/LaunchAgents/com.veiled.agent.plist")
+        try FileManager.default.createDirectory(at: plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: plist)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: plist.path)
+    }
+
     func invoke(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
         let process = Process()
         let productsDirectory = Bundle(for: ManagedStateBundleMarker.self).bundleURL.deletingLastPathComponent()
@@ -128,6 +158,7 @@ private struct ManagedStateFixture {
         process.arguments = arguments
         process.environment = [
             "HOME": home.path,
+            "CFFIXED_USER_HOME": home.path,
             "PATH": home.path,
             "VEILED_CONFIG_DIR": config.path,
         ]
