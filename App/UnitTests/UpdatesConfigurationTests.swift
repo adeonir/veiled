@@ -106,7 +106,7 @@ final class UpdatesConfigurationTests: XCTestCase {
             }
         }
         let program = directory.appending(path: "bundle/Contents/MacOS/veiled")
-        let link = PathLink(directory: directory, programURL: program)
+        let link = PathLink(directory: directory, programURL: program, homebrewPrefixes: [])
         let model = UpdatesModel(link: link, environment: ["VEILED_UI_TEST": "1"])
 
         model.setPathLink(true)

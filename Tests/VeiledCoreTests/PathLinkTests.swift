@@ -42,7 +42,7 @@ import Testing
     @Test func activationCreatesTheLinkToTheProgram() throws {
         let directory = try makeDirectory()
         let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
-        let link = PathLink(directory: directory, programURL: program)
+        let link = PathLink(directory: directory, programURL: program, homebrewPrefixes: [])
 
         try link.activate()
 
@@ -52,7 +52,7 @@ import Testing
     @Test func activationWhenTheLinkIsAlreadyActiveLeavesItInPlace() throws {
         let directory = try makeDirectory()
         let program = directory.appendingPathComponent("bundle/Contents/MacOS/veiled")
-        let link = PathLink(directory: directory, programURL: program)
+        let link = PathLink(directory: directory, programURL: program, homebrewPrefixes: [])
         try link.activate()
 
         try link.activate()
@@ -63,7 +63,7 @@ import Testing
     @Test func activationWhenAnotherLinkOccupiesThePathFails() throws {
         let directory = try makeDirectory()
         try makeForeignLink(in: directory)
-        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"), homebrewPrefixes: [])
 
         #expect(throws: (any Error).self) { try link.activate() }
     }
@@ -141,7 +141,7 @@ import Testing
 
     @Test func reportsTheLinkActiveWhileItExists() throws {
         let directory = try makeDirectory()
-        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"))
+        let link = PathLink(directory: directory, programURL: directory.appendingPathComponent("bundle/Contents/MacOS/veiled"), homebrewPrefixes: [])
         #expect(!link.isActive)
 
         try link.activate()
