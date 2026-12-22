@@ -3,32 +3,13 @@ import VeiledCore
 
 enum RunScan {
     static func execute(dryRun: Bool, verbose: Bool) throws {
-        checkDiskAccess()
+        if DiskAccess.check() == .missing { warnMissingAccess() }
         let store = CoreStore(directory: CoreStore.dataDirectory())
         let report: ((String) -> Void)? = verbose ? { note($0) } : nil
         if dryRun {
             try preview(store, report: report)
         } else {
             try apply(store, report: report)
-        }
-    }
-
-    /// Reports the disk access the surface checks at run time, the way the app does
-    /// in its warning: a missing access must not turn into a silently incomplete scan.
-    /// The `VEILED_DISK_ACCESS` environment pins the result for tests (`granted` or
-    /// `missing`), following the app's pin.
-    private static func checkDiskAccess(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) {
-        switch environment["VEILED_DISK_ACCESS"] {
-        case "granted":
-            return
-        case "missing":
-            warnMissingAccess()
-        default:
-            if DiskAccess.check() == .missing {
-                warnMissingAccess()
-            }
         }
     }
 
@@ -42,9 +23,6 @@ enum RunScan {
         print(scanSummary(applied))
     }
 
-    /// Replaces the summary in the state file, so the dashboard's last scan reflects the
-    /// scheduled runs the agent performs too. A failed write keeps the scan's own output
-    /// as the record of the run.
     private static func saveSummary(_ applied: ScanRunner.Applied, store: CoreStore) {
         let summary = ScanSummary(date: .now, applied: applied)
         do {
