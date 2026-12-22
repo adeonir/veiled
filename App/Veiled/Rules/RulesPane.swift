@@ -48,7 +48,7 @@ struct RulesPane: View {
             }
         }
         .task {
-            model.load()
+            await model.load()
         }
     }
 
@@ -104,18 +104,19 @@ struct RulesPane: View {
                 Image(systemName: "plus")
             }
             .buttonStyle(.borderless)
+            .disabled(model.saving)
             .help("Add a rule")
             .accessibilityLabel("Add")
             .accessibilityIdentifier("rules.plus")
             Button {
                 if let index = selection {
-                    model.removeRule(at: index)
+                    Task { await model.removeRule(at: index) }
                 }
             } label: {
                 Image(systemName: "minus")
             }
             .buttonStyle(.borderless)
-            .disabled(selection == nil)
+            .disabled(selection == nil || model.saving)
             .help("Remove the selected rule")
             .accessibilityLabel("Remove")
             .accessibilityIdentifier("rules.minus")
@@ -127,7 +128,7 @@ struct RulesPane: View {
                 Image(systemName: "pencil")
             }
             .buttonStyle(.borderless)
-            .disabled(selection == nil)
+            .disabled(selection == nil || model.saving)
             .help("Edit the selected rule")
             .accessibilityLabel("Edit")
             .accessibilityIdentifier("rules.edit")
@@ -165,6 +166,7 @@ private struct RuleSheet: View {
                     .font(.system(size: 13, weight: .semibold))
                 TextField("generated", text: $model.draft.name)
                     .textFieldStyle(.roundedBorder)
+                    .disabled(model.saving)
                     .accessibilityIdentifier("rules.nameField")
                 if let message = model.draft.nameProblemMessage {
                     Text(message)
@@ -188,6 +190,7 @@ private struct RuleSheet: View {
                 }
                 TextField("package.json, yarn.lock", text: $model.draft.siblings)
                     .textFieldStyle(.roundedBorder)
+                    .disabled(model.saving)
                     .accessibilityIdentifier("rules.siblingsField")
                 Text("Separate names with commas. Leave this blank to exclude every folder with this name.")
                     .font(.system(size: 11))
@@ -204,22 +207,31 @@ private struct RuleSheet: View {
             }
 
             HStack(spacing: 8) {
+                if model.saving {
+                    ProgressView().controlSize(.small)
+                    Text("Saving. A running scan can delay this.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("rules.saving")
+                }
                 Spacer()
                 Button("Cancel") {
                     model.discardDraft()
                 }
                 .keyboardShortcut(.cancelAction)
+                .disabled(model.saving)
                 .accessibilityIdentifier("rules.cancel")
                 Button("Save Rule") {
-                    model.saveDraft()
+                    Task { await model.saveDraft() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .disabled(!model.draft.isValid)
+                .disabled(!model.draft.isValid || model.saving)
                 .accessibilityIdentifier("rules.save")
             }
         }
         .padding(24)
         .frame(width: 452)
+        .interactiveDismissDisabled(model.saving)
     }
 }

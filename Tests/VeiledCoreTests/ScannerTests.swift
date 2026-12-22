@@ -120,6 +120,58 @@ private struct Home {
         #expect(box.scan(ignore: ["\(box.home)/Library"]).isEmpty)
     }
 
+    @Test func anIgnoredFolderMatchedByNameOrByGitStaysInTheBackup() throws {
+        let box = try Home()
+        try box.gitInit("app", ignoring: ["keep", "generated"])
+        try box.write("app/node_modules/a")
+        let ignore = ["\(box.home)/app/keep", "\(box.home)/app/node_modules"]
+        #expect(box.scan(ignore: ignore) == ["\(box.home)/app/generated"])
+    }
+
+    // git also lists a parent whose whole content is ignored.
+    @Test func aParentOfAnIgnoredFolderIsNotExcludedWhenGitListsBoth() throws {
+        let box = try Home()
+        try box.gitInit("app", ignoring: ["keep", "generated"])
+        try FileManager.default.removeItem(atPath: "\(box.home)/app/keep")
+        try FileManager.default.removeItem(atPath: "\(box.home)/app/generated")
+        try box.write("app/sub/keep/f")
+        try box.write("app/sub/generated/f")
+        #expect(box.scan(ignore: ["\(box.home)/app/sub/keep"]) == ["\(box.home)/app/sub/generated"])
+    }
+
+    // git lists vendor/ and vendor/mylib/ here, and the name search finds vendor.
+    @Test func aFolderMatchedByNameIsExcludedOrKeptAsAWhole() throws {
+        let box = try Home()
+        try box.gitInit("app")
+        try box.write("app/.gitignore", "mylib/\n")
+        try box.write("app/go.mod")
+        try box.write("app/vendor/mylib/a")
+        let vendor = "\(box.home)/app/vendor"
+        #expect(box.scan(ignore: ["\(vendor)/mylib"]) == [vendor])
+        #expect(box.scan(ignore: [vendor]).isEmpty)
+    }
+
+    @Test func aFolderGitIgnoresInsideAnIgnoredPathStaysInTheBackup() throws {
+        let box = try Home()
+        try box.gitInit("app", ignoring: ["data/cache"])
+        #expect(box.scan(ignore: ["\(box.home)/app/data"]).isEmpty)
+    }
+
+    @Test func aSearchPathInsideAnIgnoredFolderIsStillScanned() throws {
+        let box = try Home()
+        try box.gitInit("Library/app", ignoring: ["generated"])
+        try box.write("Library/app/node_modules/a")
+        let found = box.scan(searchPaths: [box.home, "\(box.home)/Library/app"], ignore: ["\(box.home)/Library"])
+        #expect(found == ["\(box.home)/Library/app/generated", "\(box.home)/Library/app/node_modules"])
+    }
+
+    @Test func anExtraExclusionWinsOverAnIgnoredPath() throws {
+        let box = try Home()
+        try box.mkdir("p/keep")
+        let path = "\(box.home)/p/keep"
+        #expect(box.scan(extra: [path], ignore: [path]) == [path])
+    }
+
     @Test func hiddenDirectoriesUnderHomeAreSkipped() throws {
         let box = try Home()
         try box.write(".hidden/node_modules/a")

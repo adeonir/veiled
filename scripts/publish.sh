@@ -35,5 +35,23 @@ distribution=$(sed -n 's/^Distribution directory: //p' "$log" | tail -1)
 [[ -n "$distribution" && -s "$distribution/Veiled.zip" && -s "$distribution/feed/appcast.xml" ]] ||
     fail "release did not produce a ZIP and appcast"
 
+build_number() {
+    /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$1/Contents/Info.plist"
+}
+
+previous=$(gh api "repos/$repo/releases?per_page=100" --jq \
+    '[.[] | select((.draft or .prerelease) | not) | select(any(.assets[]; .name == "Veiled.zip")) | .tag_name][0] // empty')
+if [[ -n "$previous" ]]; then
+    previous_dir=$(mktemp -d -t veiled-previous)
+    gh release download "$previous" --repo "$repo" --pattern Veiled.zip --dir "$previous_dir"
+    ditto -x -k "$previous_dir/Veiled.zip" "$previous_dir"
+    published_build=$(build_number "$previous_dir/Veiled.app")
+    new_build=$(build_number "$distribution/Veiled.xcarchive/Products/Applications/Veiled.app")
+    [[ "$published_build" =~ ^[0-9]+$ && "$new_build" =~ ^[0-9]+$ ]] ||
+        fail "expected integer build numbers, got $new_build and $published_build"
+    ((10#$new_build > 10#$published_build)) ||
+        fail "build number $new_build is not greater than $published_build in $previous"
+fi
+
 gh release create "$tag" "$distribution/Veiled.zip" "$distribution/feed/appcast.xml" \
     --repo "$repo" --target "$(git rev-parse HEAD)" --title "$tag" --generate-notes --latest

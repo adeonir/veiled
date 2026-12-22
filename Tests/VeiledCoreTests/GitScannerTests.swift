@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import VeiledCore
@@ -31,6 +32,13 @@ private struct Sandbox {
         try process.run()
         process.waitUntilExit()
         #expect(process.terminationStatus == 0)
+    }
+
+    /// An executable outside every repository that creates `marker` when it runs.
+    func markerProgram() throws -> String {
+        try write("program.sh", "#!/bin/sh\ntouch '\(root)/marker'\nexit 1\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(root)/program.sh")
+        return "\(root)/program.sh"
     }
 
     func repository(_ name: String, ignoring ignored: [String]) throws {
@@ -104,5 +112,35 @@ private struct Sandbox {
         try box.mkdir("broken")
         let found = GitScanner.scan(repositories: ["\(box.root)/broken", "\(box.root)/good"])
         #expect(found == ["\(box.root)/good/target"])
+    }
+
+    @Test func doesNotRunTheFsmonitorProgramOfTheLocalConfig() throws {
+        let box = try Sandbox()
+        try box.repository("app", ignoring: ["ign"])
+        let program = try box.markerProgram()
+        try box.git("app", "config", "core.fsmonitor", program)
+        let found = try GitScanner.ignoredDirectories(in: "\(box.root)/app")
+        #expect(found == ["\(box.root)/app/ign"])
+        #expect(!FileManager.default.fileExists(atPath: "\(box.root)/marker"))
+    }
+
+    @Test func doesNotRunTheProgramOfALazyFetch() throws {
+        let box = try Sandbox()
+        try box.repository("app", ignoring: ["ign"])
+        let program = try box.markerProgram()
+        // A partial clone reads a skip-worktree .gitignore from a blob it has to fetch.
+        try box.git("app", "add", ".gitignore")
+        try box.git("app", "update-index", "--skip-worktree", ".gitignore")
+        let blob = Insecure.SHA1.hash(data: Data("blob 5\0ign/\n".utf8)).map { String(format: "%02x", $0) }.joined()
+        try FileManager.default.removeItem(atPath: "\(box.root)/app/.gitignore")
+        try FileManager.default.removeItem(
+            atPath: "\(box.root)/app/.git/objects/\(blob.prefix(2))/\(blob.dropFirst(2))")
+        try box.git("app", "config", "core.repositoryformatversion", "1")
+        try box.git("app", "config", "extensions.partialclone", "origin")
+        try box.git("app", "config", "remote.origin.url", box.root)
+        try box.git("app", "config", "remote.origin.promisor", "true")
+        try box.git("app", "config", "remote.origin.uploadpack", program)
+        _ = try? GitScanner.ignoredDirectories(in: "\(box.root)/app")
+        #expect(!FileManager.default.fileExists(atPath: "\(box.root)/marker"))
     }
 }

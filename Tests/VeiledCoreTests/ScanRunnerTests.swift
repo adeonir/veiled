@@ -135,4 +135,70 @@ private struct Fixture {
         #expect(applied.failures.first?.reason.isEmpty == false)
         #expect(applied.reapplied.isEmpty)
     }
+
+    /// A registered folder under the scan that was then replaced by a link to a folder outside it.
+    private func replacedByALink() throws -> (Fixture, link: String, target: String) {
+        let fixture = try Fixture()
+        let link = "\(fixture.scan)/node_modules"
+        let target = fixture.root.appendingPathComponent("outside").path
+        try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        try fixture.register([link])
+        return (fixture, link, target)
+    }
+
+    @Test func aRegisteredFolderReplacedByALinkIsDroppedAndItsTargetStaysInTheBackup() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        let preview = try ScanRunner.preview(store: fixture.store)
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(preview.isEmpty)
+        #expect(applied.excluded.isEmpty)
+        #expect(applied.reapplied.isEmpty)
+        #expect(!TimeMachine.isExcluded(target))
+        #expect(try fixture.registered().isEmpty)
+    }
+
+    @Test func anExtraExclusionReplacedByALinkDoesNotExcludeItsTarget() throws {
+        let (fixture, link, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try fixture.store.updateExclusions { config, _ in config.extraExclusions = [link] }
+
+        let preview = try ScanRunner.preview(store: fixture.store)
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(preview.isEmpty)
+        #expect(applied.excluded.isEmpty)
+        #expect(!TimeMachine.isExcluded(target))
+        #expect(try fixture.registered().isEmpty)
+    }
+
+    @Test func aTrailingSlashDoesNotMakeALinkCountAsAFolder() throws {
+        let (fixture, link, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try fixture.register([link + "/"])
+        try fixture.store.updateExclusions { config, _ in config.extraExclusions = [link + "/"] }
+
+        let applied = try ScanRunner.apply(store: fixture.store)
+
+        #expect(applied.excluded.isEmpty)
+        #expect(applied.reapplied.isEmpty)
+        #expect(!TimeMachine.isExcluded(target))
+        #expect(try fixture.registered().isEmpty)
+    }
+
+    @Test func aDroppedLinkWhoseTargetIsExcludedWarnsWithTheTarget() throws {
+        let (fixture, _, target) = try replacedByALink()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try TimeMachine.add(target)
+        var warnings: [String] = []
+
+        _ = try ScanRunner.apply(store: fixture.store, warn: { warnings.append($0) })
+
+        #expect(warnings.count == 1)
+        #expect(warnings.first?.contains(target) == true)
+        #expect(TimeMachine.isExcluded(target))
+    }
 }

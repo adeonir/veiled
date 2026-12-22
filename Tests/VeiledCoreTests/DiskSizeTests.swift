@@ -45,6 +45,18 @@ import Testing
         #expect(DiskSize.directorySize(at: "/nonexistent-veiled-path") == 0)
     }
 
+    @Test func countsANestedFolderOnce() throws {
+        let root = try makeTree()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let nested = root.appendingPathComponent("sub").path
+        #expect(DiskSize.totalSize(of: [nested, root.path]) == 150)
+    }
+
+    @Test func countsFoldersThatOnlyShareANamePrefix() {
+        let sizes: [String: UInt64] = ["/a/data": 1, "/a/data-old": 2, "/a/data/x/y": 4]
+        #expect(DiskSize.sum(of: Array(sizes.keys), in: sizes) == 3)
+    }
+
     @Test func totalsPathsInParallel() throws {
         let one = try makeTree()
         let two = try makeTree()

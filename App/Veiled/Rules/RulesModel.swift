@@ -41,8 +41,9 @@ struct RuleDraft: Equatable {
 }
 
 /// The rules pane's state: the config's custom rules and the draft edited at
-/// the fields. Saving goes through the package's locked config update; an
-/// invalid rule cannot be saved, and its reason stays at the name field.
+/// the fields. Saving goes through the package's locked config update, off the
+/// main thread because a scan holds that lock; an invalid rule cannot be saved,
+/// and its reason stays at the name field.
 @MainActor
 @Observable
 final class RulesModel {
@@ -53,6 +54,9 @@ final class RulesModel {
     /// The last removal failed: the rule is kept and the pane reports the failure.
     private(set) var removeFailed = false
     private(set) var isDraftShown = false
+    /// Whether a save or removal is in progress. The draft and the list hold
+    /// until it ends, since both refer to rules by position.
+    private(set) var saving = false
     var draft = RuleDraft()
 
     private let store: CoreStore
@@ -62,9 +66,10 @@ final class RulesModel {
     }
 
     /// Loads the config's rules.
-    func load() {
+    func load() async {
+        let store = store
         do {
-            rules = try store.loadConfig().rules
+            rules = try await Task.detached(priority: .utility) { try store.loadConfig().rules }.value
             loadError = nil
         } catch {
             loadError = error.localizedDescription
@@ -73,6 +78,7 @@ final class RulesModel {
 
     /// Opens the form for a new rule.
     func beginCreation() {
+        guard !saving else { return }
         draft = RuleDraft()
         saveFailed = false
         isDraftShown = true
@@ -80,7 +86,7 @@ final class RulesModel {
 
     /// Opens the form with the rule at `index` ready for editing.
     func beginEdit(at index: Int) {
-        guard rules.indices.contains(index) else { return }
+        guard !saving, rules.indices.contains(index) else { return }
         let rule = rules[index]
         draft = RuleDraft(name: rule.name, siblings: rule.siblings.joined(separator: ", "), editingIndex: index)
         saveFailed = false
@@ -88,6 +94,11 @@ final class RulesModel {
     }
 
     func discardDraft() {
+        guard !saving else { return }
+        closeDraft()
+    }
+
+    private func closeDraft() {
         isDraftShown = false
         saveFailed = false
         draft = RuleDraft()
@@ -95,16 +106,21 @@ final class RulesModel {
 
     /// Removes the rule at `index`. A failed removal keeps the rule, and the
     /// pane reports the failure.
-    func removeRule(at index: Int) {
-        guard rules.indices.contains(index) else { return }
+    func removeRule(at index: Int) async {
+        guard !saving, rules.indices.contains(index) else { return }
+        saving = true
+        defer { saving = false }
+        let store = store
         do {
-            try store.updateConfig { config in
-                if config.rules.indices.contains(index) {
-                    config.rules.remove(at: index)
+            try await Task.detached(priority: .utility) {
+                try store.updateConfig { config in
+                    if config.rules.indices.contains(index) {
+                        config.rules.remove(at: index)
+                    }
                 }
-            }
+            }.value
             removeFailed = false
-            load()
+            await load()
         } catch {
             removeFailed = true
         }
@@ -113,21 +129,26 @@ final class RulesModel {
     /// Saves the draft when it is valid, replacing the rule it edits or adding
     /// a new one. An invalid rule cannot be saved. A failed save keeps the draft
     /// and the rules as they were, so Try Again repeats the same save.
-    func saveDraft() {
-        guard isDraftShown, draft.isValid else { return }
+    func saveDraft() async {
+        guard !saving, isDraftShown, draft.isValid else { return }
+        saving = true
+        defer { saving = false }
+        let store = store
         let rule = draft.rule
         let index = draft.editingIndex
         do {
-            try store.updateConfig { config in
-                if let index, config.rules.indices.contains(index) {
-                    config.rules[index] = rule
-                } else {
-                    config.rules.append(rule)
+            try await Task.detached(priority: .utility) {
+                try store.updateConfig { config in
+                    if let index, config.rules.indices.contains(index) {
+                        config.rules[index] = rule
+                    } else {
+                        config.rules.append(rule)
+                    }
                 }
-            }
+            }.value
             saveFailed = false
-            load()
-            discardDraft()
+            await load()
+            closeDraft()
         } catch {
             saveFailed = true
         }

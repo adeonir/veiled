@@ -11,11 +11,17 @@ enum CLICommand {
     case remove(path: String)
     case status(refresh: Bool)
     case update
+
+    var migratesLegacyAgent: Bool {
+        switch self {
+        case .list, .status, .run(dryRun: true): false
+        case .start, .stop, .run(dryRun: false), .reset, .add, .remove, .update: true
+        }
+    }
 }
 
 func execute(_ invocation: CLIInvocation) async throws {
-    let migration = LegacyAgentMigration.migrate()
-    if let failure = migration.failure {
+    if invocation.command.migratesLegacyAgent, let failure = LegacyAgentMigration.migrate().failure {
         FileHandle.standardError.write(Data("warning: \(failure)\n".utf8))
     }
     switch invocation.command {

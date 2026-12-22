@@ -47,6 +47,26 @@ struct ExclusionCommandTests {
         #expect(try fixture.registryPaths().isEmpty)
     }
 
+    @Test(arguments: [("outer/inner", 3072), ("outer", 1024)])
+    func removeKeepsTheSpaceThatOtherExclusionsStillCover(removed: String, saved: Int) throws {
+        let fixture = try ExclusionFixture()
+        defer { fixture.cleanUp() }
+        let outer = try fixture.folder("outer")
+        let inner = try fixture.folder("outer/inner")
+        try Data(count: 2048).write(to: outer.appending(path: "a"))
+        try Data(count: 1024).write(to: inner.appending(path: "b"))
+        for folder in [outer, inner] {
+            try #require(fixture.invoke(["add", folder.path]).status == 0)
+        }
+        try #require(fixture.invoke(["status", "--refresh"]).status == 0)
+        try #require(fixture.coreObject("registry")["saved_bytes"] as? Int == 3072)
+
+        let result = try fixture.invoke(["remove", fixture.root.appending(path: removed).path])
+
+        #expect(result.status == 0)
+        #expect(try fixture.coreObject("registry")["saved_bytes"] as? Int == saved)
+    }
+
     @Test(arguments: [
         (["reset"], "n\n", true, false),
         (["reset"], "Y\n", true, true),

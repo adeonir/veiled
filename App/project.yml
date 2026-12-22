@@ -52,6 +52,10 @@ targets:
         LSUIElement: true
         SUFeedURL: https://github.com/adeonir/veiled/releases/latest/download/appcast.xml
         SUPublicEDKey: /Xu99yUHfw79t264Gg56wnlPsEanYunCD9Q9A/a2r9s=
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
+        # 0 keeps a feed signing failure from expiring into accepting the feed.
+        SUSignedFeedFailureExpirationInterval: 0
         SUEnableAutomaticChecks: true
         SUAutomaticallyUpdate: false
         SUAllowsAutomaticUpdates: false
