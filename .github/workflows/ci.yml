@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["*.html"]
+    paths-ignore: ["*.html", "favicon.svg", "screenshots/**"]
   pull_request:
-    paths-ignore: ["*.html"]
+    paths-ignore: ["*.html", "favicon.svg", "screenshots/**"]
 
 jobs:
   check:
