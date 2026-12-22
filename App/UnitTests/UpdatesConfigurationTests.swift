@@ -25,6 +25,15 @@ final class UpdatesConfigurationTests: XCTestCase {
         XCTAssertEqual(bytes.count, 32, "an EdDSA public key is 32 bytes")
     }
 
+    func testTheAppRejectsAnUnsignedFeed() throws {
+        XCTAssertEqual(info("SURequireSignedFeed") as? Bool, true)
+        XCTAssertEqual(info("SUVerifyUpdateBeforeExtraction") as? Bool, true)
+        XCTAssertEqual(
+            info("SUSignedFeedFailureExpirationInterval") as? Int, 0,
+            "a signing failure must never expire into accepting the feed"
+        )
+    }
+
     func testTheAppChecksInTheBackgroundWithoutInstallingAutomatically() throws {
         XCTAssertEqual(info("SUEnableAutomaticChecks") as? Bool, true)
         XCTAssertEqual(info("SUAutomaticallyUpdate") as? Bool, false)
@@ -52,6 +61,14 @@ final class UpdatesConfigurationTests: XCTestCase {
             String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
             "veiled \(version)"
         )
+    }
+
+    @MainActor
+    func testTheModelDoesNotLookUpTheLinkFolderWhenItIsCreated() {
+        let model = UpdatesModel(environment: ["VEILED_UI_TEST": "1"])
+
+        XCTAssertFalse(model.pathLinkReady)
+        XCTAssertFalse(model.pathLinkActive)
     }
 
     @MainActor

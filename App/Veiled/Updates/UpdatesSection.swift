@@ -51,6 +51,7 @@ struct UpdatesSection: View {
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .disabled(!model.pathLinkReady)
                 .accessibilityLabel("Command-line tool")
                 .accessibilityIdentifier("updates.pathLink")
             }

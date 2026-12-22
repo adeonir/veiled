@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         migrateLegacyAgentIfNeeded()
         refreshAgentRegistrationIfNeeded()
-        installPathLinkIfNeeded()
+        resolvePathLink()
         UpdatesModel.shared.start()
         guard ProcessInfo.processInfo.environment["VEILED_UI_TEST"] == "1" else { return }
         NSApp.setActivationPolicy(.regular)
@@ -142,20 +142,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     }
 
-    /// Creates the direct-download command link unless the person turned it off.
-    /// Tests run with the real account settings, so they skip the change.
-    private func installPathLinkIfNeeded() {
+    /// Looks up the direct-download command link without holding up the launch, and
+    /// creates it unless the person turned it off. The unit test host skips the lookup,
+    /// which runs the login shell; a UI test runs with the real account settings, so it
+    /// skips the change.
+    private func resolvePathLink() {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["VEILED_UI_TEST"] != "1",
-              environment["XCTestConfigurationFilePath"] == nil,
-              environment["XCTestBundlePath"] == nil,
-              !UserDefaults.standard.bool(forKey: PathLink.automaticActivationDisabledKey)
+        guard environment["XCTestConfigurationFilePath"] == nil,
+              environment["XCTestBundlePath"] == nil
         else { return }
-        do {
-            try PathLink().activate()
-        } catch {
-            FileHandle.standardError.write(Data("warning: could not install the veiled command: \(error.localizedDescription)\n".utf8))
-        }
+        let installing = environment["VEILED_UI_TEST"] != "1"
+            && !UserDefaults.standard.bool(forKey: PathLink.automaticActivationDisabledKey)
+        Task { await UpdatesModel.shared.resolvePathLink(installing: installing) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
