@@ -13,13 +13,7 @@ struct ScanStatusSection: View {
                         Text("Last scan")
                             .font(.system(size: 13, weight: .semibold))
                         if case .summary(let summary) = state.scanSummary, summary.error != nil {
-                            Text("Failed")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Palette.onErrorTint)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Palette.errorTint, in: Capsule())
-                                .accessibilityIdentifier("status.lastScanError")
+                            ScanFailureBadge(summary: summary)
                         }
                     }
                     Spacer()

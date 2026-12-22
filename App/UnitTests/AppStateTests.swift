@@ -109,6 +109,31 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(next, calendar.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 3)))
     }
+
+    func testFailureDetailGroupsTheFoldersByReason() {
+        let failures: [Reconfirmation.Failure] = [
+            .init(path: "/p/a", reason: "denied"), .init(path: "/p/b", reason: "busy"), .init(path: "/p/c", reason: "denied"),
+        ]
+        let listed = ScanSummary(
+            date: .now, applied: 0, returned: 0, error: ScanSummary.errorText(for: failures), failures: failures)
+
+        XCTAssertEqual(ScanFailureText.headline(for: listed), "3 folders could not be changed")
+        XCTAssertEqual(
+            ScanFailureText.groups(of: failures),
+            [.init(reason: "denied", paths: ["/p/a", "/p/c"]), .init(reason: "busy", paths: ["/p/b"])])
+        XCTAssertNil(ScanFailureText.unlistedError(of: listed))
+    }
+
+    func testFailureDetailKeepsTheErrorTheFolderListDoesNotCover() {
+        let failures: [Reconfirmation.Failure] = [.init(path: "/p/a", reason: "denied")]
+        let unsaved = ScanSummary(
+            date: .now, applied: 0, returned: 0, error: "/p/a: denied; could not save", failures: failures)
+        let stopped = ScanSummary(date: .now, applied: 0, returned: 0, error: "the scan failed (exit code 3)")
+
+        XCTAssertEqual(ScanFailureText.unlistedError(of: unsaved), "could not save")
+        XCTAssertEqual(ScanFailureText.unlistedError(of: stopped), "the scan failed (exit code 3)")
+        XCTAssertEqual(ScanFailureText.headline(for: stopped), "The last scan failed")
+    }
 }
 
 /// An agent the system refuses to change.

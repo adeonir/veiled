@@ -23,6 +23,9 @@ enum Palette {
     /// The error badge wash and text of an invalid state.
     static let errorTint = Color(nsColor: .systemRed).opacity(0.16)
     static let onErrorTint = dynamic(light: 0xB3261E, dark: 0xFF8A80)
+    /// The translucent fill of the failed scan badge, so the popover material shows
+    /// through. Dark takes a deep red to keep the light red text readable over it.
+    static let failureTint = dynamic(light: 0xF9E0DE, dark: 0x4A0A08).opacity(0.6)
 
     /// The translucent fill of cards and grouped surfaces: black 4% in Light, white 5% in Dark.
     static let groupFill = Color(nsColor: NSColor(name: nil) { appearance in

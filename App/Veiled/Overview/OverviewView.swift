@@ -67,15 +67,24 @@ struct OverviewView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("status.noScan")
         case .summary(let summary):
-            Text("Last scan \(RunTimeFormat.label(for: summary.date, relativeTo: Date()))")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            if let error = summary.error {
-                Text(error)
+            let date = RunTimeFormat.label(for: summary.date, relativeTo: Date())
+            if summary.error == nil {
+                Text("Last scan \(date)")
                     .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .lineLimit(2)
-                    .accessibilityIdentifier("status.lastScanError")
+                    .foregroundStyle(.secondary)
+            } else {
+                // The date and the pill do not fit side by side in the card's width.
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Last scan")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        ScanFailureBadge(summary: summary)
+                    }
+                    Text(date)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
         case .unreadable:
             Text("Could not read the last scan")
