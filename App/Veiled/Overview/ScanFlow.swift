@@ -13,9 +13,9 @@ struct ScanChange: Identifiable, Equatable {
         /// The section row the table groups the kind under.
         var title: String {
             switch self {
-            case .exclude: "Exclude from backup"
-            case .reapply: "Reapply exclusion"
-            case .returnToBackup: "Return to backup"
+            case .exclude: "Time Machine will stop backing up"
+            case .reapply: "Time Machine will stop backing up again"
+            case .returnToBackup: "Time Machine will back up again"
             }
         }
     }

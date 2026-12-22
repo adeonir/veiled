@@ -25,10 +25,10 @@ final class PreviewApplyUITests: XCTestCase {
         try Self.openPreview(in: app)
 
         XCTAssertEqual(
-            app.staticTexts["preview.caption"].text, "The scan found 3 changes. Uncheck a folder to skip it.")
-        XCTAssertEqual(app.staticTexts["preview.section.exclude"].text, "Exclude from backup")
-        XCTAssertEqual(app.staticTexts["preview.section.reapply"].text, "Reapply exclusion")
-        XCTAssertEqual(app.staticTexts["preview.section.return"].text, "Return to backup")
+            app.staticTexts["preview.caption"].text, "The scan found 3 changes. Uncheck a folder to leave it as it is.")
+        XCTAssertEqual(app.staticTexts["preview.section.exclude"].text, "Time Machine will stop backing up")
+        XCTAssertEqual(app.staticTexts["preview.section.reapply"].text, "Time Machine will stop backing up again")
+        XCTAssertEqual(app.staticTexts["preview.section.return"].text, "Time Machine will back up again")
         XCTAssertEqual(app.staticTexts["preview.count"].text, "3 of 3 changes selected")
         XCTAssertEqual(app.checkBoxes.matching(NSPredicate(format: "identifier BEGINSWITH 'preview.check.'")).count, 3)
         for name in ["node_modules", "lost", "tmp"] {

@@ -107,7 +107,7 @@ struct ScanSheet: View {
     private var changesScreen: some View {
         VStack(alignment: .leading, spacing: 12) {
             title("Scan Preview")
-            Text("The scan found \(Self.changeCount(flow.changes.count)). Uncheck a folder to skip it.")
+            Text("The scan found \(Self.changeCount(flow.changes.count)). Uncheck a folder to leave it as it is.")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("preview.caption")
             table
