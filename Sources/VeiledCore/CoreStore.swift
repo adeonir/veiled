@@ -243,16 +243,29 @@ public struct CoreStore: Sendable {
         }
     }
 
-    /// Updates the custom exclusions and registry under the same exclusive lock.
-    public func updateExclusions(_ body: (inout Config, inout Registry) throws -> Void) throws {
+    /// Updates the custom exclusions and registry under the same exclusive lock. When a save
+    /// fails, the config is written back and `onSaveFailure` runs before the lock is released.
+    public func updateExclusions(
+        onSaveFailure: () -> Void = {}, _ body: (inout Config, inout Registry) throws -> Void
+    ) throws {
         try locked {
             let originalConfig = try existingConfig() ?? unmigratedLegacyConfig()
             let originalRegistry = try existingOrRecoveredRegistry() ?? importedRegistry()
             var config = originalConfig
             var registry = originalRegistry
             try body(&config, &registry)
-            if config != originalConfig { try saveConfigUnlocked(config) }
-            if registry != originalRegistry { try saveRegistryUnlocked(registry) }
+            var savedConfig = false
+            do {
+                if config != originalConfig {
+                    try saveConfigUnlocked(config)
+                    savedConfig = true
+                }
+                if registry != originalRegistry { try saveRegistryUnlocked(registry) }
+            } catch {
+                if savedConfig { try? saveConfigUnlocked(originalConfig) }
+                onSaveFailure()
+                throw error
+            }
         }
     }
 

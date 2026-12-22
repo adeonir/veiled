@@ -32,6 +32,7 @@ Sources/
     Value.swift              # Parsed value shared by the TOML reader and the JSON files
     Registry.swift           # Managed exclusions, cached saved bytes, and the last update check
     ScanSummary.swift        # Summary of the last completed scan, as the state file holds it
+    ExclusionOperations.swift # Add, remove, and reset of exclusions, shared by the app and the CLI; a failed save on add or remove restores the folder's attribute
     TimeMachine.swift        # Time Machine exclusions through the com.apple.metadata:com_apple_backup_excludeItem extended attribute, with one result per path on batch add and remove
     ArtifactScanner.swift    # Traverses the search paths: name search with the sibling check, home protections, and the extra exclusions
     GitScanner.swift         # git ls-files for the git-ignored directories of repositories, scanned in parallel chunks

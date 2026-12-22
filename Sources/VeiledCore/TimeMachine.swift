@@ -27,6 +27,23 @@ public enum TimeMachine {
         }
     }
 
+    /// The attribute's bytes as they stand, or nil when the path has none.
+    static func attribute(of path: String) -> [UInt8]? {
+        let size = getxattr(path, attributeName, nil, 0, 0, 0)
+        guard size >= 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        return getxattr(path, attributeName, &buffer, size, 0, 0) == size ? buffer : nil
+    }
+
+    /// Puts back what `attribute(of:)` read. Best effort: it runs while another error is reported.
+    static func restore(_ value: [UInt8]?, at path: String) {
+        if let value {
+            _ = setxattr(path, attributeName, value, value.count, 0, 0)
+        } else {
+            _ = removexattr(path, attributeName, 0)
+        }
+    }
+
     /// True only when the attribute holds exactly the backupd value.
     public static func isExcluded(_ path: String) -> Bool {
         let size = getxattr(path, attributeName, nil, 0, 0, 0)

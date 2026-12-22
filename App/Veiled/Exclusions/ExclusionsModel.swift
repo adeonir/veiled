@@ -98,36 +98,24 @@ final class ExclusionsModel {
         failure = nil
     }
 
-    /// Excludes a folder: applies the attribute, then registers it in the config
-    /// and the registry. A path already covered by a registered ancestor still
-    /// registers, the way the CLI's add does.
+    /// Excludes a folder through the store. A folder already covered by a managed
+    /// parent still registers, and the alert says so.
     func add(_ path: String) async {
-        guard let canonical = Self.canonicalPath(path) else {
-            alertText = "\(path): no such directory"
+        let canonical: String
+        do {
+            canonical = try store.resolveExclusionFolder(path)
+        } catch {
+            alertText = error.localizedDescription
             return
         }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: canonical, isDirectory: &isDirectory), isDirectory.boolValue else {
-            alertText = "\(canonical): not a directory"
-            return
-        }
-        let wasExcluded = TimeMachine.isExcluded(canonical)
-        let failed = await Task.detached(priority: .utility) { [store] in
-            do {
-                try store.updateExclusions { config, registry in
-                    try TimeMachine.add(canonical)
-                    if !config.extraExclusions.contains(canonical) { config.extraExclusions.append(canonical) }
-                    if !registry.paths.contains(canonical) { registry.paths.append(canonical) }
-                }
-                return false
-            } catch {
-                if !wasExcluded, TimeMachine.isExcluded(canonical) {
-                    try? TimeMachine.remove(canonical)
-                }
-                return true
-            }
+        let addition = await Task.detached(priority: .utility) { [store] in
+            try? store.addExclusion(canonical)
         }.value
-        failure = failed ? .add(canonical) : nil
+        failure = addition == nil ? .add(canonical) : nil
+        if let message = addition?.coveredMessage {
+            // Added to what is showing, so a drop of several folders tells about each.
+            alertText = [alertText, message].compactMap { $0 }.joined(separator: "\n")
+        }
         await load()
     }
 
@@ -138,37 +126,15 @@ final class ExclusionsModel {
         }
     }
 
-    /// Removes one exclusion: clears the attribute and unregisters it. A folder
-    /// already gone from disk unregisters without an attribute removal, and a
-    /// failed removal warns while the path still unregisters, the way the CLI's
-    /// remove does.
+    /// Removes one exclusion through the store. An attribute that cannot be cleared
+    /// warns while the folder still leaves the managed list.
     func remove(_ path: String) async {
-        let wasExcluded = TimeMachine.isExcluded(path)
-        let (warning, failed) = await Task.detached(priority: .utility) { [store] in
+        let (warning, failed) = await Task.detached(priority: .utility) { [store] () -> (String?, Bool) in
             do {
-                var warning: String?
-                try store.updateExclusions { config, registry in
-                    guard registry.paths.contains(path) else { return }
-                    if Self.canonicalPath(path) != nil {
-                        do {
-                            try TimeMachine.remove(path)
-                        } catch {
-                            warning = "\(path): \(error.localizedDescription)"
-                        }
-                    }
-                    config.extraExclusions.removeAll { $0 == path }
-                    registry.paths.removeAll { $0 == path }
-                    let size = DiskSize.bytesFreed(byRemoving: path, keeping: registry.paths)
-                    if size > 0 {
-                        let saved = registry.savedBytes ?? 0
-                        registry.savedBytes = saved - min(saved, size)
-                    }
-                }
-                return (warning, false)
+                return (try store.removeExclusion(path).attributeFailure?.message, false)
+            } catch ExclusionError.notManaged {
+                return (nil, false)
             } catch {
-                if wasExcluded, !TimeMachine.isExcluded(path) {
-                    try? TimeMachine.add(path)
-                }
                 return (nil, true)
             }
         }.value
@@ -186,36 +152,19 @@ final class ExclusionsModel {
         }
     }
 
-    /// Removes every exclusion: clears each attribute and empties the registry.
-    /// A folder that is gone from disk counts as removed.
+    /// Removes every listed exclusion and reports each folder that stays excluded.
     func removeAll() async {
-        let failure = await Task.detached(priority: .utility) { [store] in
+        let paths = entries.map(\.path)
+        let message = await Task.detached(priority: .utility) { [store] () -> String? in
             do {
-                try store.updateExclusions { config, registry in
-                    var removed: Set<String> = []
-                    for path in registry.paths {
-                        do {
-                            try TimeMachine.remove(path)
-                            removed.insert(path)
-                        } catch let error as POSIXError where error.code == .ENOENT || error.code == .ENOTDIR {
-                            removed.insert(path)
-                        } catch {
-                            continue
-                        }
-                    }
-                    registry.paths.removeAll { removed.contains($0) }
-                    let remaining = Set(registry.paths)
-                    config.extraExclusions.removeAll { !remaining.contains($0) }
-                    registry.savedBytes = nil
-                    registry.savedBytesMeasuredAt = nil
-                }
-                return nil as String?
+                let failures = try store.removeExclusions(paths).failures
+                return failures.isEmpty ? nil : failures.map(\.message).joined(separator: "\n")
             } catch {
                 return error.localizedDescription
             }
         }.value
-        if let failure {
-            alertText = failure
+        if let message {
+            alertText = message
         }
         await load()
     }
@@ -256,12 +205,6 @@ final class ExclusionsModel {
     /// Closes the failure alert.
     func dismissAlert() {
         alertText = nil
-    }
-
-    nonisolated private static func canonicalPath(_ path: String) -> String? {
-        guard let resolved = realpath(path, nil) else { return nil }
-        defer { free(resolved) }
-        return String(cString: resolved)
     }
 
     nonisolated private static func isDirectory(_ path: String) -> Bool {
