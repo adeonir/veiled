@@ -11,7 +11,7 @@
 <meta property="og:url" content="https://adeonir.github.io/veiled">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-:root{--ease-out:cubic-bezier(.23,1,.32,1);scrollbar-gutter:stable;color-scheme:dark;--muted:#b9b6c8;--line:#ffffff20;--pink:#efbfff;scroll-behavior:smooth}
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--section-pad:96px;--row-gap:96px;--block-gap:56px;scrollbar-gutter:stable;color-scheme:dark;--muted:#b9b6c8;--line:#ffffff20;--pink:#efbfff;scroll-behavior:smooth}
 *{box-sizing:border-box}
 body{margin:0;background:#08070e;color:#faf9ff;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 a{color:inherit;text-decoration:none}
@@ -22,18 +22,18 @@ header,footer{justify-content:space-between;padding:22px 0;font-size:14px;positi
 nav{gap:32px;color:#d2cfe0}
 .brand{font-size:23px;letter-spacing:-1px;gap:9px;font-weight:650}
 .icon{display:inline-block;width:32px;aspect-ratio:1;background:url("favicon.svg") center/contain no-repeat}
-.closing .icon{width:82px;margin-bottom:24px}
-.button{display:inline-flex;justify-content:center;gap:9px;padding:14px 24px;border-radius:40px;font-weight:600;background:linear-gradient(#fff,#e6deff);color:#170e2b;box-shadow:0 0 32px #9364ff50;transition:transform 250ms ease,box-shadow 250ms,color 250ms,scale 150ms var(--ease-out)}
+.closing .icon{display:block;width:82px;margin:0 auto 32px}
+.button{display:inline-flex;justify-content:center;gap:9px;padding:14px 24px;border-radius:40px;font-weight:600;background:linear-gradient(#fff,#e6deff);color:#170e2b;box-shadow:0 0 32px #9364ff50;transition:transform 180ms ease,box-shadow 180ms,color 180ms,scale 150ms var(--ease-out)}
 button{transition:scale 150ms var(--ease-out)}
 button:active,.button:active{scale:.97}
 .zoom:active{scale:.99}
 @media(hover:hover) and (pointer:fine){
-  .button:hover{transform:translateY(-2px);box-shadow:0 0 44px #9364ffaa;color:#48299c}
+  .button:hover{transform:translateY(-2px);box-shadow:0 0 44px #9364ffaa;color:#48299c;transition:transform 250ms ease,box-shadow 250ms,color 250ms,scale 150ms var(--ease-out)}
 }
 header .button{padding:9px 18px;background:#ffffff0d;border:1px solid #ffffff38;color:white;box-shadow:none}
 header .button:hover{color:white}
 .center{text-align:center}
-.hero{position:relative;isolation:isolate;padding:clamp(60px,6vw,96px) 0 0;overflow-x:clip}
+.hero{position:relative;isolation:isolate;padding:clamp(60px,6vw,96px) 0 34px;overflow-x:clip}
 .sky{position:absolute;inset:0 0 auto;height:calc(100% + 44px);mask-image:linear-gradient(transparent,#000 18%,#000 76%,transparent);z-index:-1;background:radial-gradient(ellipse 58% 40% at 50% 56%,#622adc25,transparent),radial-gradient(ellipse 75% 62% at 50% 56%,#23104955,transparent 65%)}
 canvas{
   width:100%;height:100%;animation:drift 10s ease-in-out infinite alternate;
@@ -47,33 +47,40 @@ h1,h2,h3{margin:0;line-height:1.04;letter-spacing:-.055em;font-weight:600;text-w
 h1{font-size:clamp(46px,7.2vw,108px)}
 h1 span,.result{background:linear-gradient(110deg,#b79aff,#eee0ff 48%,#ffafcf);background-clip:text;color:transparent}
 p{color:var(--muted);margin:20px 0 28px;text-wrap:pretty}
-.hero p{max-width:520px;margin:23px auto 29px;font-size:20px;color:#d7d1e6;text-wrap:balance}
-small{display:block;color:#cac1dc;font-size:13px;margin-top:13px}
+.hero p{max-width:520px;margin:20px auto 32px;font-size:20px;color:#d7d1e6;text-wrap:balance}
+small{display:block;color:#cac1dc;font-size:13px;margin-top:16px}
 img{display:block;width:100%;height:auto}
-.hero .zoom{max-width:min(920px,86%);margin:66px auto 0}
+.hero-visual{position:relative;max-width:min(920px,86%);margin:var(--block-gap) auto 0}
+.hero .hero-visual .zoom{width:100%;max-width:none;margin:0;transform:translate3d(var(--parallax-x,0px),var(--parallax-y,0px),0)}
+.hero .hero-visual .zoom.hero-popover{position:absolute;right:-4%;bottom:-6%;z-index:1;width:32.6%;border-radius:4.7% / 3.6%;box-shadow:0 0 0 1px #ffffff50,0 0 0 8px #ffffff10,0 0 60px #985eff55;animation:enter 600ms var(--ease-out)}
 .dashboard{border-radius:2.3% / 3.5%;box-shadow:0 0 0 1px #ffffff50,0 0 0 8px #ffffff10,0 0 70px #985eff55;animation:enter 600ms var(--ease-out)}
 @keyframes enter{from{opacity:0;transform:translateY(24px)}}
-section{padding:104px 0}
+section{padding:var(--section-pad) 0}
 h2{font-size:clamp(38px,4.1vw,62px)}
 h3{font-size:30px}
-.problem{position:relative;padding-top:145px}
+.problem{position:relative}
 .problem p,.closing p{max-width:510px;margin-inline:auto}
+.problem p:last-child,.features p{margin-bottom:0}
 .result-value{display:inline-grid;text-align:right}
 .result-value::before,.result-value span{grid-area:1 / 1}
 .result-value::before{content:attr(data-final);visibility:hidden}
-.result{font-variant-numeric:tabular-nums;font-size:clamp(78px,12vw,164px);font-weight:600;letter-spacing:-.07em;line-height:1.3;display:block}
-.features{background:radial-gradient(ellipse at 80% 22%,#231146,transparent 40%),radial-gradient(ellipse at 0 75%,#311837,transparent 45%)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:7%;padding:74px 0}
+.result{font-variant-numeric:tabular-nums;font-size:clamp(78px,12vw,164px);font-weight:600;letter-spacing:-.07em;line-height:1;margin:calc(var(--block-gap) - .145em) 0 8px;display:block}
+.features{background:radial-gradient(ellipse at 80% 22%,#231146,transparent 40%),radial-gradient(ellipse at 0 75%,#311837,transparent 45%);padding:var(--section-pad) 0}
+.features > section{padding:0}
+.features > .row{margin-top:var(--row-gap)}
+.features > .features-intro + .row{margin-top:var(--block-gap)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:7%}
 .row:nth-child(even){flex-direction:row-reverse}
 .row>div:first-child{flex:1}
 .preview{width:56%;border-radius:2.3% / 3.7%;box-shadow:0 0 0 1px #ffffff24,0 28px 65px #0006}
 .zoom{position:relative;display:block;cursor:zoom-in;padding:0;border:0;background:none;color:white}
 .zoom:not(.preview){width:100%}
 .zoom::after{
-  content:"";position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:50%;
+  content:"";position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;
   background:#08070edb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6M6 10h8M10 6v8'/%3E%3C/svg%3E") center/18px no-repeat;
-  pointer-events:none
+  pointer-events:none;transition:opacity 180ms var(--ease-out)
 }
+.zoom:hover::after,.zoom:focus-visible::after{transition-duration:250ms}
 @media(hover:hover){
   .zoom:not(:hover,:focus-visible)::after{opacity:0}
 }
@@ -107,18 +114,20 @@ dialog:has(.viewer.enlarged) .vertical{display:none}
 .preview.pending,#cli img.pending{opacity:0}
 .preview.pending:focus-visible,#cli .zoom:focus-visible img.pending{opacity:1}
 .preview.visible,#cli img.visible{animation:enter 450ms var(--ease-out) both}
-#how{padding:20px 0 16px}
-.steps{display:flex;max-width:710px;margin:36px auto 0}
+.steps{display:flex;gap:clamp(24px,5vw,64px);max-width:860px;margin:var(--block-gap) auto 0}
 .steps h3{font-size:clamp(17px,4vw,30px)}
+.steps p{font-size:clamp(12px,2.8vw,15px);margin:12px 0 0;text-wrap:balance}
+.features-intro p{max-width:520px;margin-inline:auto}
 .steps div{flex:1;position:relative}
-.steps div+div:before{content:'→';position:absolute;left:0;top:50%;transform:translate(-50%,-50%);font-size:clamp(16px,4vw,28px);color:#aa86ec}
+.steps div+div:before{content:'→';position:absolute;left:calc(clamp(24px,5vw,64px) / -2);top:clamp(9px,1.1vw,16px);transform:translate(-50%,-50%);font-size:clamp(14px,2.4vw,22px);color:#aa86ec}
 .steps.visible h3{animation:light 4.5s 1}
 .steps.visible div:nth-child(2) h3{animation-delay:1.5s}
 .steps.visible div:last-child h3{animation-delay:3s}
 @keyframes light{15%{color:#d0a6ff;text-shadow:0 0 22px #ae60ff}35%{color:white}}
 #cli{background:radial-gradient(ellipse at 50% 70%,#311755,transparent 68%)}
-#cli .zoom{max-width:920px;margin:40px auto 0}
-.brew{display:flex;align-items:center;width:fit-content;max-width:96%;padding-left:12px;background:#100e19e6;border-radius:8px;margin:18px auto 0;font-size:clamp(14px,3.3vw,15px)}
+#cli p{max-width:600px;margin-inline:auto;text-wrap:balance}
+#cli .zoom{max-width:920px;margin:var(--block-gap) auto 0}
+.brew{display:flex;align-items:center;width:fit-content;max-width:96%;padding-left:12px;background:#100e19e6;border-radius:8px;margin:16px auto 0;font-size:clamp(14px,3.3vw,15px)}
 .brew code{user-select:all;white-space:nowrap;overflow-x:auto;padding-block:8px}
 .copy-status{display:block;color:#f4cfff;font-size:14px;margin-top:8px}
 .copy-status:empty{display:none}
@@ -128,14 +137,16 @@ dialog:has(.viewer.enlarged) .vertical{display:none}
 .brew button{display:grid;place-items:center;flex:none;width:44px;height:44px;background:none;border:0;color:#dacafa;cursor:pointer}
 .brew button:hover{color:white}
 .brew svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.brew .copy,.brew .check{transform-box:view-box;transform-origin:center;transition:opacity 150ms var(--ease-out),scale 150ms var(--ease-out)}
+.brew .copy,.brew .check{transform-box:view-box;transform-origin:center;transition:opacity 180ms var(--ease-out),scale 180ms var(--ease-out)}
+.brew .copy,.brew .copied .check{transition-duration:250ms}
 .brew .check,.brew .copied .copy{opacity:0;scale:.8}
+.brew .copied .copy{transition-duration:180ms}
 .brew .copied .check{opacity:1;scale:1}
 code{color:#e4bfff}
 #faq{max-width:780px}
-#faq h2{margin-bottom:48px}
+#faq h2{margin-bottom:calc(var(--block-gap) - 20px)}
 details{border-bottom:1px solid var(--line)}
-summary{display:grid;grid-template-columns:1fr 24px;gap:12px;align-items:center;cursor:pointer;padding:24px 0;font-size:20px;list-style:none}
+summary{display:grid;grid-template-columns:1fr 24px;gap:12px;align-items:center;cursor:pointer;padding:20px 0;font-size:20px;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary:after{
   content:'';width:24px;height:24px;
@@ -144,20 +155,20 @@ summary:after{
   transform-origin:center;transition:transform 220ms ease-out
 }
 details[open]:not(.collapsing) summary:after{transform:rotate(45deg)}
-details p{margin-top:0}
-.closing{padding:95px 5%;background:radial-gradient(ellipse 60% 85% at 50% 100%,#6330af,#26133e 55%,transparent)}
+details p{margin:0 0 20px}
+.closing{padding:var(--section-pad) 5%;background:radial-gradient(ellipse 60% 85% at 50% 100%,#6330af,#26133e 55%,transparent)}
 .closing h2{margin-bottom:32px}
 footer{padding:37px 0}
 @media(max-width:800px){
+ :root{--section-pad:55px;--row-gap:72px;--block-gap:40px}
+ .hero{padding-bottom:16px}
  nav a,.brand,header .button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
  header{flex-wrap:wrap;row-gap:18px;padding-bottom:0}
  header nav{order:3;width:100%;justify-content:space-between;font-size:clamp(11px,3.3vw,14px);gap:4px}
  footer nav{gap:16px}
  .hero p{width:90%;font-size:17px}
- .hero .zoom{margin-top:52px}
- section,.row{padding:55px 0}
- .problem{padding-top:90px}
- .row,.row:nth-child(even),footer{flex-direction:column;gap:20px}
+ .hero .hero-visual .zoom.hero-popover{right:-2%;bottom:-8%}
+ .row,.row:nth-child(even),footer{flex-direction:column;gap:24px}
  .preview{width:100%}
 
  footer nav{flex-wrap:wrap;justify-content:center}
@@ -165,7 +176,7 @@ footer{padding:37px 0}
 @media(prefers-reduced-motion:reduce){
  :root{scroll-behavior:auto}
  @keyframes enter{from{opacity:0}}
- .dashboard,.preview.visible,#cli img.visible{animation-duration:200ms}
+ .dashboard,.hero-popover,.preview.visible,#cli img.visible{animation-duration:200ms}
  canvas,.steps.visible h3{animation:none}
  dialog,button,.button,.brew svg *{scale:none!important}
  .button:hover{transform:none}
@@ -177,7 +188,7 @@ footer{padding:37px 0}
 <header>
   <a class="brand" href="#top"><i class="icon"></i>Veiled</a>
   <nav aria-label="Main">
-    <a href="#features">Features</a><a href="#how">How it works</a><a href="#cli">CLI</a><a href="#faq">FAQ</a>
+    <a href="#features">Features</a><a href="#cli">CLI</a><a href="#faq">FAQ</a>
     <a href="https://github.com/adeonir/veiled">GitHub ↗</a>
   </nav>
   <a class="button" href="https://github.com/adeonir/veiled/releases/latest/download/Veiled.zip">Download</a>
@@ -198,7 +209,10 @@ footer{padding:37px 0}
       </button>
     </div>
     <small>Free and open source</small>
-    <button type="button" class="zoom" aria-haspopup="dialog" aria-label="Enlarge overview screenshot"><img class="dashboard" src="screenshots/overview.webp" width="1840" height="1140" alt="Veiled dashboard showing 16.4 GB saved across eight folders with daily scans active"></button>
+    <div class="hero-visual">
+      <button type="button" class="zoom hero-popover" aria-haspopup="dialog" aria-label="Enlarge popover screenshot"><img src="screenshots/popover.webp" width="600" height="770" alt="Menu bar popover showing Daily scan on, the last and next scan, 16.4 GB saved across eight folders, and a breakdown by folder"></button>
+      <button type="button" class="zoom" aria-haspopup="dialog" aria-label="Enlarge overview screenshot"><img class="dashboard" src="screenshots/overview.webp" width="1840" height="1140" alt="Veiled dashboard showing 16.4 GB saved across eight folders with daily scans active"></button>
+    </div>
   </div>
   <section class="center problem">
     <h2>What’s filling your backups?</h2>
@@ -210,12 +224,16 @@ footer{padding:37px 0}
   <section class="center" id="how" aria-label="How it works">
     <h2>How it works</h2>
     <div class="steps">
-      <div><h3>Scan</h3></div>
-      <div><h3>Identify</h3></div>
-      <div><h3>Exclude</h3></div>
+      <div><h3>Scan</h3><p>Veiled walks your search folders and checks Git-ignored directories for build artifacts.</p></div>
+      <div><h3>Identify</h3><p>It matches known folder names and your custom rules, including required sibling files.</p></div>
+      <div><h3>Exclude</h3><p>It marks the folders you choose for Time Machine to skip. Your files stay on your Mac.</p></div>
     </div>
   </section>
   <div class="features" id="features">
+    <section class="center features-intro">
+      <h2>Features</h2>
+      <p>Veiled finds build folders, lets you review and adjust what stays in the backup, and can scan every day on its own.</p>
+    </section>
     <section class="row">
       <div><h2>Find what you can rebuild.</h2>
       <p>Veiled checks your projects for familiar build folders and reads Git’s ignore rules. Preview a scan to see what would change.</p></div>
@@ -451,6 +469,60 @@ document.querySelectorAll('.preview,.steps,#cli img').forEach(element => {
   element.classList.add('pending')
   observer.observe(element)
 })
+
+if (motion.matches) {
+  const layers = [
+    {element: document.querySelector('.hero-visual .zoom:not(.hero-popover)'), scroll: 0, mouse: 8},
+    {element: document.querySelector('.hero-popover'), scroll: 92, mouse: 18}
+  ]
+  let targetX = 0
+  let targetScroll = 0
+  let currentX = 0
+  let currentScroll = 0
+  let running = false
+
+  const clamp = value => Math.max(-1, Math.min(1, value))
+  const visual = document.querySelector('.hero-visual')
+  const measure = () => {
+    const rect = visual.getBoundingClientRect()
+    targetScroll = clamp((rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight)
+  }
+
+  function frame() {
+    currentX += (targetX - currentX) * .08
+    currentScroll += (targetScroll - currentScroll) * .1
+    for (const layer of layers) {
+      layer.element.style.setProperty('--parallax-x', (currentX * layer.mouse).toFixed(2) + 'px')
+      layer.element.style.setProperty('--parallax-y', (currentScroll * layer.scroll).toFixed(2) + 'px')
+    }
+    const settled = Math.abs(targetX - currentX) < .001 && Math.abs(targetScroll - currentScroll) < .001
+    if (settled) {
+      running = false
+      return
+    }
+    requestAnimationFrame(frame)
+  }
+  const kick = () => {
+    if (running) return
+    running = true
+    requestAnimationFrame(frame)
+  }
+
+  window.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return
+    targetX = clamp(event.clientX / window.innerWidth - .5) * 2
+    kick()
+  }, {passive: true})
+  window.addEventListener('scroll', () => {
+    measure()
+    kick()
+  }, {passive: true})
+  window.addEventListener('resize', () => {
+    measure()
+    kick()
+  })
+  measure()
+}
 </script>
 </body>
 </html>
