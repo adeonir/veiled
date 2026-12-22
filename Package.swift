@@ -13,6 +13,7 @@ let package = Package(
         .target(name: "VeiledCore"),
         .executableTarget(name: "VeiledCLI", dependencies: ["VeiledCore"]),
         .executableTarget(name: "VeiledAgent", dependencies: ["VeiledCore"]),
+        .testTarget(name: "VeiledAgentTests", dependencies: ["VeiledAgent", "VeiledCore"]),
         .testTarget(name: "VeiledCLITests", dependencies: ["VeiledCLI"]),
         .testTarget(name: "VeiledCoreTests", dependencies: ["VeiledCore"]),
     ]

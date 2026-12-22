@@ -62,7 +62,8 @@ Sources/
     main.swift               # Runs the `veiled` command beside it with `run`, records the summary or the failure, and posts the notification
 Tests/
   VeiledCoreTests/           # Unit tests for VeiledCore
-  VeiledCLITests/            # Tests that run the built `veiled` executable with VEILED_CONFIG_DIR set to a temporary folder
+  VeiledCLITests/            # Tests that run the built `veiled` executable with VEILED_CONFIG_DIR set to a temporary folder, and start and stop with stand-in agent operations
+  VeiledAgentTests/          # Tests that run a copy of the built agent beside a script in place of `veiled`
 App/
   project.yml                # XcodeGen spec for Veiled.xcodeproj; Veiled.app embeds `veiled` and `VeiledAgent` from the package
   Veiled/, UnitTests/, UITests/   # The SwiftUI app and its tests

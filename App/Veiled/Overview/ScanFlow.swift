@@ -74,7 +74,7 @@ final class ScanFlow {
         phase = .loading
         await Self.pause()
         do {
-            let preview = try await Self.preview()
+            let preview = try await preview()
             changes = await Self.changes(of: preview)
             unchecked = []
             phase = preview.isEmpty ? .noChanges : .preview
@@ -97,10 +97,10 @@ final class ScanFlow {
         phase = .applying(done: 0, total: total)
         await Self.pause()
         do {
-            let applied = try await Self.applyScan(skipping: skipping) { [weak self] done in
+            let applied = try await applyScan(skipping: skipping) { [weak self] done in
                 Task { @MainActor in self?.progressed(done, of: total) }
             }
-            let summary = Self.summary(for: applied)
+            let summary = summary(for: applied)
             state.record(summary)
             guard !applied.failures.isEmpty else { return true }
             let failedPaths = Set(applied.failures.map(\.path))
@@ -110,7 +110,7 @@ final class ScanFlow {
             return false
         } catch {
             let summary = ScanSummary(date: .now, applied: 0, returned: 0, error: error.localizedDescription)
-            try? Self.store().saveScanSummary(summary)
+            try? state.store.saveScanSummary(summary)
             state.record(summary)
             phase = .failed(error.localizedDescription)
             return false
@@ -133,12 +133,8 @@ final class ScanFlow {
 
     // MARK: Engine calls off the main thread
 
-    private static func store() -> CoreStore {
-        CoreStore(directory: CoreStore.dataDirectory())
-    }
-
-    private static func preview() async throws -> ScanRunner.Preview {
-        let store = store()
+    private func preview() async throws -> ScanRunner.Preview {
+        let store = state.store
         return try await Task.detached(priority: .userInitiated) {
             try ScanRunner.preview(store: store)
         }.value
@@ -158,10 +154,10 @@ final class ScanFlow {
         }.value
     }
 
-    private static func applyScan(
+    private func applyScan(
         skipping: Set<String>, progress: @escaping @Sendable (Int) -> Void
     ) async throws -> ScanRunner.Applied {
-        let store = store()
+        let store = state.store
         return try await Task.detached(priority: .userInitiated) {
             try ScanRunner.apply(store: store, skipping: skipping, progress: progress)
         }.value
@@ -169,10 +165,10 @@ final class ScanFlow {
 
     /// The summary a completed scan replaces in the state file: the counts and the
     /// folders of the exclusions it applied and returned, and the error when there is one.
-    private static func summary(for applied: ScanRunner.Applied) -> ScanSummary {
+    private func summary(for applied: ScanRunner.Applied) -> ScanSummary {
         let summary = ScanSummary(date: .now, applied: applied)
         do {
-            try store().saveScanSummary(summary)
+            try state.store.saveScanSummary(summary)
             return summary
         } catch {
             return ScanSummary(

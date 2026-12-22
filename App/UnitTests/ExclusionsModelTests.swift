@@ -3,13 +3,13 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The exclusions pane's add, remove, and remove all on a store in a temporary data directory.
+/// The exclusions pane's changes, search, and measurement on a store in a temporary data directory.
 @MainActor
 final class ExclusionsModelTests: XCTestCase {
     private var root: URL!
     private var locked: [String] = []
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         let temporary = FileManager.default.temporaryDirectory.path
         let resolved = try XCTUnwrap(realpath(temporary, nil))
         defer { free(resolved) }
@@ -18,7 +18,7 @@ final class ExclusionsModelTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for path in locked { _ = chflags(path, 0) }
         try? FileManager.default.removeItem(at: root)
     }
@@ -81,5 +81,70 @@ final class ExclusionsModelTests: XCTestCase {
         }
         XCTAssertEqual(model.entries.map(\.path), kept)
         XCTAssertFalse(TimeMachine.isExcluded(removed))
+    }
+
+    func testRemovingTheSelectedFolderReturnsItToTheBackup() async throws {
+        let model = ExclusionsModel(store: store)
+        let path = try folder("artifact")
+        await model.add(path)
+        model.selection = path
+
+        await model.removeSelected()
+
+        XCTAssertNil(model.selection)
+        XCTAssertNil(model.failure)
+        XCTAssertEqual(model.entries, [])
+        XCTAssertFalse(TimeMachine.isExcluded(path))
+    }
+
+    func testAFailedRemoveIsReportedAndCanBeRetried() async throws {
+        let model = ExclusionsModel(store: store)
+        let path = try folder("artifact")
+        await model.add(path)
+        let registry = root.appending(path: "data/core/registry.json").path
+        try makeImmutable(registry)
+
+        await model.remove(path)
+
+        XCTAssertEqual(model.failure, .remove(path))
+        XCTAssertEqual(model.failureFolder, "artifact")
+        XCTAssertTrue(TimeMachine.isExcluded(path))
+
+        XCTAssertEqual(chflags(registry, 0), 0)
+        await model.retryFailure()
+
+        XCTAssertNil(model.failure)
+        XCTAssertEqual(model.entries, [])
+        XCTAssertFalse(TimeMachine.isExcluded(path))
+    }
+
+    func testSearchingFiltersByNameAndPath() async throws {
+        let model = ExclusionsModel(store: store)
+        let modules = try folder("web/node_modules")
+        let target = try folder("tool/target")
+        await model.add(modules)
+        await model.add(target)
+        XCTAssertEqual(model.countLabel, "2 folders excluded")
+
+        model.query = "NODE"
+        XCTAssertEqual(model.filtered.map(\.path), [modules])
+        XCTAssertEqual(model.countLabel, "1 of 2 folders")
+
+        model.query = "tool/"
+        XCTAssertEqual(model.filtered.map(\.path), [target])
+    }
+
+    func testRecalculatingMeasuresTheManagedFolders() async throws {
+        let model = ExclusionsModel(store: store)
+        let path = try folder("artifact")
+        await model.add(path)
+        try Data(repeating: 1, count: 8192).write(to: URL(fileURLWithPath: path).appending(path: "output"))
+
+        await model.recalculate()
+
+        XCTAssertNil(model.alertText)
+        XCTAssertGreaterThanOrEqual(model.savedBytes ?? 0, 8192)
+        XCTAssertGreaterThanOrEqual(model.sizes[path] ?? 0, 8192)
+        XCTAssertNotNil(model.measuredAt)
     }
 }
