@@ -1,10 +1,10 @@
-# Veiled CLI
+# Veiled
 
-A macOS CLI to automatically exclude development artifacts from Time Machine backups.
+A macOS app, with a bundled command line tool, that automatically excludes development artifacts from Time Machine backups.
 
 Time Machine doesn't support wildcard exclusion rules -- only absolute paths. That means `node_modules`, `.next`, `dist`, `target`, `.venv`, and other build artifacts get backed up by default, making backups slower and larger than they need to be.
 
-**veiled** scans your home folder, identifies what doesn't need to be backed up using `.gitignore`, a built-in list of known directories, custom rules, and custom exclusions, then applies the exclusions via `tmutil`. It runs as a daily daemon with zero intervention after setup.
+**veiled** scans your home folder, identifies what doesn't need to be backed up using `.gitignore`, a built-in list of known directories, custom rules, and custom exclusions, then sets the Time Machine exclusion attribute on each folder. It runs as a daily daemon with zero intervention after setup.
 
 ## Install
 
@@ -32,66 +32,57 @@ veiled add <path>         # Add a custom directory to the exclusion list
 veiled remove <path>      # Remove a directory from the exclusion list
 veiled reset              # Remove all exclusions managed by veiled
 veiled reset --yes        # Skip confirmation prompt
-veiled start              # Install binary and activate the daily daemon
-veiled stop               # Deactivate daemon and remove the launch agent
+veiled start              # Activate the daily daemon
+veiled stop               # Deactivate the daily daemon
 veiled update             # Check for updates and install the latest version
 veiled --verbose <cmd>    # Enable diagnostic output on stderr
 ```
 
+### Updates
+
+Veiled updates the whole app, including the `veiled` command. While the app is open, it checks for new versions and asks before it installs one. To check yourself, click **Check for Updates** in the app. To check and install from the terminal, run `veiled update`.
+
 ### Preview a run
 
-`veiled run --dry-run` lists what a run would exclude, re-apply, and return to the backup, one path per line, grouped by action. It changes no attributes, registry, or config, creates no files, and does not migrate the config or check for updates. With a pending [migration](#migration), the preview uses the scope that would result from it. An invalid config ends the command with an error.
+`veiled run --dry-run` lists what a run would exclude, re-apply, and return to the backup, one path per line, grouped by action. It changes no attributes, registry, or config, creates no files, and does not migrate the config. With a pending [migration](#migration), the preview uses the scope that would result from it. An invalid config ends the command with an error.
 
 ### Diagnostics
 
 `veiled status` shows:
 
-- whether the launchd plist is installed
-- with the plist installed, whether the daemon is loaded in `launchd` and whether the binary it runs exists
-- whether `config.toml` is valid
+- whether the app bundle contains the launch agent plist
+- with the plist present, whether the daemon is registered and whether the program it runs exists
+- whether the config is valid
 
 The checks appear even with no exclusions. `status` ends successfully when it finds problems, is not blocked by an invalid config, and does not migrate the config.
 
 ## Configuration
 
-veiled stores its configuration at `~/.config/veiled/config.toml`. If the file doesn't exist, it's created with default values on first run.
+veiled stores its configuration as JSON in `~/.config/veiled/core/config.json`. Without this file, veiled uses the default values. veiled writes the file when it saves a setting or imports an older config.
 
-```toml
-# Directories to scan for projects
-search_paths = ["~"]
-
-# Additional paths to exclude beyond the built-in list
-extra_exclusions = []
-
-# Paths to skip entirely during scans
-ignore_paths = ["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]
-
-# Check for new versions automatically when running a scan
-auto_update = true
-
-# Migration marker, managed by veiled
-config_version = 2
-
-# Optional custom rules, one table per rule
-[[rules]]
-name = "generated"
-siblings = ["codegen.yml"]
+```json
+{
+  "search_paths": ["~"],
+  "extra_exclusions": [],
+  "ignore_paths": ["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"],
+  "config_version": 2,
+  "rules": [
+    { "name": "generated", "siblings": ["codegen.yml"] }
+  ]
+}
 ```
 
 - **search_paths** -- Directories to scan for projects. Defaults to `["~"]`, the home folder.
 - **extra_exclusions** -- Additional directory paths to exclude beyond the built-in list. Defaults to `[]`.
 - **ignore_paths** -- Paths to skip entirely during scans. A folder listed here stays in the backup, even when its name matches or git ignores it; a path in `extra_exclusions` is still excluded. A folder found by its name, such as `vendor`, is excluded or kept as a whole: listing a folder inside it has no effect, so list the folder itself. Defaults to `["~/.Trash", "~/Library", "~/Downloads", "~/Music", "~/Movies", "~/Pictures"]`.
-- **auto_update** -- Check for new versions automatically when running a scan. Defaults to `true`.
 - **config_version** -- Marks a config that needs no [migration](#migration).
 - **rules** -- [Custom rules](#custom-rules). Defaults to none.
 
-A missing or empty file uses the default values. With an invalid `config.toml`, `run`, `add`, `remove`, and `reset` stop with an error and change no files or exclusions.
-
-**veiled** checks for new versions automatically during scans and updates itself. You can disable this by setting `auto_update` to `false` in the configuration, or run `veiled update` manually at any time.
+A missing key or an empty file uses the default values. With an invalid config file, `run`, `add`, `remove`, and `reset` stop with an error and change no files or exclusions.
 
 ### Custom rules
 
-A `[[rules]]` table adds a folder name to the names veiled looks for.
+Each entry in `rules` adds a folder name to the names veiled looks for.
 
 - `name` is the folder name.
 - `siblings` is optional. It lists files or directories that confirm the folder, and `*` works as a wildcard. One match in the same parent folder is enough.
@@ -103,18 +94,20 @@ A rule is invalid when the name is missing, empty, contains a slash, or is alrea
 
 ### Migration
 
-The default scope used to be `~/Projects` and `~/Developer`. A `veiled run` without `--dry-run` migrates a config that has no `config_version`, without a message:
+The default scope used to be `~/Projects` and `~/Developer`. veiled migrates a config that has no `config_version`, without a message. `veiled run --dry-run` applies the migration only to its preview.
 
 - A `search_paths` with exactly those two folders, in any order, becomes `["~"]`. If one of them is a symbolic link to a place outside the home folder, it stays in the list next to `~`.
-- When the scope migrates, `~/Music`, `~/Movies`, and `~/Pictures` are added to `ignore_paths`.
+- When the scope migrates and `ignore_paths` is present, `~/Music`, `~/Movies`, and `~/Pictures` are added to it.
 - A config without the `search_paths` key is treated the same way.
 - Any other list, including an empty one, stays as it is.
 
-Every migrated config receives `config_version = 2` and is not migrated again. Comments and unknown keys are preserved, although a comment can move to another line inside a list. If the file cannot be written, `run` stops with an error and does not scan. An old `config.json` is converted to TOML and then follows the same rules.
+Every migrated config receives `config_version` 2 and is not migrated again. If the file cannot be written, `run` stops with an error and does not scan.
+
+Older versions stored the config in `~/.config/veiled/config.toml` or `config.json`. veiled imports that file once, writes `core/config.json`, and removes the old file. Comments and unknown keys are not carried over.
 
 ## Requirements
 
-- macOS 12 (Monterey) or later
+- macOS 15 (Sequoia) or later
 
 ## How it works
 

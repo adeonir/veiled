@@ -30,7 +30,7 @@ Sources/
     Config.swift             # Settings, custom rules, and the scope migration
     TOMLReader.swift         # Reader for the TOML subset that config.toml uses
     Value.swift              # Parsed value shared by the TOML reader and the JSON files
-    Registry.swift           # Managed exclusions, cached saved bytes, and the last update check
+    Registry.swift           # Managed exclusions and cached saved bytes
     ScanSummary.swift        # Summary of the last completed scan, as the state file holds it
     ExclusionOperations.swift # Add, remove, and reset of exclusions, shared by the app and the CLI; a failed save on add or remove restores the folder's attribute
     TimeMachine.swift        # Time Machine exclusions through the com.apple.metadata:com_apple_backup_excludeItem extended attribute, with one result per path on batch add and remove
@@ -92,7 +92,7 @@ Home protections: hidden directories directly under the home folder are skipped 
 
 `status` prints whether the agent plist is in the bundle. When the plist is present, `status` prints the state that `SMAppService` reports and whether the agent program in the bundle exists. `status` then prints whether the config is valid, and the exclusion count with the saved space. It exits successfully when it finds problems, and does not migrate the config. `--refresh` measures the saved space again.
 
-Data files live in `~/.config/veiled/`, or in the folder that `VEILED_CONFIG_DIR` names: `core/config.json` (settings), `core/registry.json` (managed exclusions, cached saved bytes, and the last update check timestamp), and `core/scan.json` (the summary of the last scan). `CoreStore` takes its directory as an initializer argument, so unit tests pass a temporary folder. Every write runs under an exclusive `flock` on `core/.lock` and goes through a temporary file renamed over the target. The tests in `Tests/VeiledCLITests` run the built `veiled` executable with `VEILED_CONFIG_DIR` set to a temporary folder.
+Data files live in `~/.config/veiled/`, or in the folder that `VEILED_CONFIG_DIR` names: `core/config.json` (settings), `core/registry.json` (managed exclusions and cached saved bytes), and `core/scan.json` (the summary of the last scan). `CoreStore` takes its directory as an initializer argument, so unit tests pass a temporary folder. Every write runs under an exclusive `flock` on `core/.lock` and goes through a temporary file renamed over the target. The tests in `Tests/VeiledCLITests` run the built `veiled` executable with `VEILED_CONFIG_DIR` set to a temporary folder.
 
 ## Quality Gates
 
