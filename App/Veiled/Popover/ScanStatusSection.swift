@@ -34,13 +34,6 @@ struct ScanStatusSection: View {
                             .accessibilityIdentifier("status.scanError")
                     }
                 }
-
-                if case .summary(let summary) = state.scanSummary, summary.error == nil {
-                    Text(Self.resultText(applied: summary.applied, returned: summary.returned))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("status.lastScan")
-                }
             }
 
             if state.automation.isActive, let nextRun = state.automation.nextRun {
@@ -61,11 +54,5 @@ struct ScanStatusSection: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("status.nextScan")
-    }
-
-    /// The last scan's counts in the mockup wording.
-    static func resultText(applied: Int, returned: Int) -> String {
-        let folders = applied == 1 ? "1 folder" : "\(applied) folders"
-        return "\(folders) excluded, \(returned) returned to backup"
     }
 }
