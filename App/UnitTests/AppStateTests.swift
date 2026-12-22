@@ -2,7 +2,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The state the popover and the dashboard show, read from a home folder in the temporary directory.
 @MainActor
 final class AppStateTests: XCTestCase {
     private var home: TemporaryHome!
@@ -110,6 +109,19 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(next, calendar.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 3)))
     }
 
+    func testTheNextDailyRunMatchesTheBundledAgentSchedule() throws {
+        let plist = try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: AgentService().plistURL), format: nil) as? [String: Any]
+        let schedule = try XCTUnwrap(plist?["StartCalendarInterval"] as? [String: Int])
+        XCTAssertEqual(Set(schedule.keys), ["Hour", "Minute"])
+
+        let next = try XCTUnwrap(AppState.nextDailyRun(after: Date(timeIntervalSince1970: 1_700_000_000)))
+
+        let shown = Calendar.current.dateComponents([.hour, .minute], from: next)
+        XCTAssertEqual(shown.hour, schedule["Hour"])
+        XCTAssertEqual(shown.minute, schedule["Minute"])
+    }
+
     func testFailureDetailGroupsTheFoldersByReason() {
         let failures: [Reconfirmation.Failure] = [
             .init(path: "/p/a", reason: "denied"), .init(path: "/p/b", reason: "busy"), .init(path: "/p/c", reason: "denied"),
@@ -136,7 +148,6 @@ final class AppStateTests: XCTestCase {
     }
 }
 
-/// An agent the system refuses to change.
 private struct RefusingDailyAgent: DailyAgentControlling {
     struct Refusal: Error {}
 
