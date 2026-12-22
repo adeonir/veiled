@@ -19,7 +19,7 @@ tag="v$version"
 repo=adeonir/veiled
 gh auth status --hostname github.com >/dev/null
 git fetch origin main
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || fail "main differs from origin/main"
+git merge-base --is-ancestor FETCH_HEAD HEAD || fail "origin/main has commits that are not in main"
 if git show-ref --verify --quiet "refs/tags/$tag"; then
     fail "tag $tag already exists locally"
 fi
