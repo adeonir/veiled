@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#8B5CF6" />
-  <text x="16" y="22" font-family="JetBrains Mono, monospace" font-size="22" font-weight="500" fill="#FFFFFF" text-anchor="middle">v</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="232 232 560 560">
+  <defs>
+    <clipPath id="frame">
+      <rect x="232" y="232" width="560" height="560" rx="152.73"/>
+    </clipPath>
+  </defs>
+  <path clip-path="url(#frame)" fill="#936fe5" d="M232 232 L340.01 232 L232 340.01 Z M232 447.99 L447.99 232 L556 232 L232 556 Z M232 663.97 L663.97 232 L771.98 232 L232 771.98 Z M319.95 792 L792 319.95 L792 427.97 L427.97 792 Z M535.94 792 L792 535.94 L792 643.95 L643.95 792 Z"/>
+  <rect x="257.45" y="257.45" width="509.09" height="509.09" rx="127.27" fill="none" stroke="#936fe5" stroke-width="50.91"/>
 </svg>
