@@ -6,6 +6,8 @@ Time Machine doesn't support wildcard exclusion rules -- only absolute paths. Th
 
 **veiled** scans your home folder, identifies what doesn't need to be backed up using `.gitignore`, a built-in list of known directories, custom rules, and custom exclusions, then sets the Time Machine exclusion attribute on each folder. It runs as a daily daemon with zero intervention after setup.
 
+Veiled is inspired by [Asimov](https://github.com/AsimovMac/asimov).
+
 ## Install
 
 ```sh
