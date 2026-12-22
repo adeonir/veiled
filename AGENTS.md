@@ -44,6 +44,7 @@ Sources/
     AgentLaunchRefresh.swift # Registers the agent again when the app launches from a different bundle build
     LegacyAgentMigration.swift # Replaces the LaunchAgent of the pre-SMAppService CLI with the SMAppService registration
     PathLink.swift           # The `veiled` command link in PATH that the app creates on a direct download
+    LoginShell.swift         # PATH of the person's login shell, where the app looks for the link folder
     DataChangeWatcher.swift  # Watches folders for changes and calls back once per event
     ScanNotice.swift         # The system notification for a completed scan
     VeiledVersion.swift      # Version of the app bundle that owns the running command
