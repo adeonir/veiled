@@ -25,7 +25,7 @@ struct ScanSheet: View {
         switch flow.phase {
         case .loading:
             VStack(alignment: .leading, spacing: 12) {
-                title("Scan Preview")
+                title("Scan Now")
                 Spacer()
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -44,7 +44,7 @@ struct ScanSheet: View {
             changesScreen
         case .noChanges:
             VStack(alignment: .leading, spacing: 12) {
-                title("Scan Preview")
+                title("Scan Now")
                 Spacer()
                 VStack(spacing: 4) {
                     Text("No Changes Needed")
@@ -67,7 +67,7 @@ struct ScanSheet: View {
             partialScreen(applied: applied, total: total, failures: failures)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
-                title("Scan Preview")
+                title("Scan Now")
                 Text(message)
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("preview.error")
@@ -100,7 +100,7 @@ struct ScanSheet: View {
 
     private var changesScreen: some View {
         VStack(alignment: .leading, spacing: 12) {
-            title("Scan Preview")
+            title("Scan Now")
             Text("The scan found \(Self.changeCount(flow.changes.count)). Uncheck a folder to leave it as it is.")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("preview.caption")
