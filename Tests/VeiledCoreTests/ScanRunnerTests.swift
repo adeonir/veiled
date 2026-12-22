@@ -133,6 +133,9 @@ private struct Fixture {
 
         #expect(applied.failures.map(\.path) == [locked])
         #expect(applied.failures.first?.reason.isEmpty == false)
+        let summary = ScanSummary(date: .now, applied: applied)
+        #expect(summary.failures == applied.failures)
+        #expect(summary.error == applied.failures.first?.message)
         #expect(applied.reapplied.isEmpty)
     }
 

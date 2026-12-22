@@ -79,6 +79,49 @@ private struct Fixture {
         #expect(try f.store.loadScanSummary() == summary)
     }
 
+    @Test func failedScanSummaryRoundTripsWithItsFailures() throws {
+        let f = try Fixture()
+        let failures: [Reconfirmation.Failure] = [.init(path: "/p/a", reason: "denied"), .init(path: "/p/b", reason: "busy")]
+        let summary = ScanSummary(
+            date: Date(timeIntervalSince1970: 1_764_600_000), applied: 0, returned: 0,
+            error: "/p/a: denied; /p/b: busy", failures: failures)
+        try f.store.saveScanSummary(summary)
+        #expect(try f.store.loadScanSummary() == summary)
+    }
+
+    // A state file written before the failure list existed gets it from its error text.
+    @Test func stateFileWithoutFailureListReadsItFromTheError() throws {
+        let f = try Fixture()
+        try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 0, "returned": 0, "error": "/p/a: not done. denied; /p/b c: busy"}"#)
+        let summary = try #require(try f.store.loadScanSummary())
+        #expect(summary.error == "/p/a: not done. denied; /p/b c: busy")
+        #expect(summary.failures == [.init(path: "/p/a", reason: "not done. denied"), .init(path: "/p/b c", reason: "busy")])
+    }
+
+    @Test(arguments: ["the scan failed (exit code 3)", "/p/core/config.json: not valid", "/p/a: denied; /p/b"])
+    func errorTextThatIsNotAFailureListHasNoFailures(error: String) throws {
+        let f = try Fixture()
+        try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 0, "returned": 0, "error": "\#(error)"}"#)
+        let summary = try #require(try f.store.loadScanSummary())
+        #expect(summary.error == error)
+        #expect(summary.failures.isEmpty)
+    }
+
+    // A scan that stopped records an empty list, so its error is never read as folders.
+    @Test func stoppedScanKeepsItsErrorOutOfTheFailures() throws {
+        let f = try Fixture()
+        let summary = ScanSummary(
+            date: Date(timeIntervalSince1970: 1_764_600_000), applied: 0, returned: 0, error: "/p/a: could not be read")
+        try f.store.saveScanSummary(summary)
+        #expect(try f.store.loadScanSummary() == summary)
+    }
+
+    @Test func malformedFailureListThrows() throws {
+        let f = try Fixture()
+        try f.put("core/scan.json", #"{"finished_at": 1764600000, "applied": 0, "returned": 0, "failures": [{"path": "/p/a"}]}"#)
+        #expect(throws: (any Error).self) { try f.store.loadScanSummary() }
+    }
+
     // Writing a new summary replaces the previous one.
     @Test func newSummaryReplacesThePreviousOne() throws {
         let f = try Fixture()

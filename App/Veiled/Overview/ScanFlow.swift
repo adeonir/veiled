@@ -177,6 +177,7 @@ final class ScanFlow {
                 returned: summary.returned,
                 error: [summary.error, "could not save the scan summary: \(error.localizedDescription)"]
                     .compactMap { $0 }.joined(separator: "; "),
+                failures: summary.failures,
                 excludedFromBackup: summary.excludedFromBackup,
                 includedInBackup: summary.includedInBackup)
         }

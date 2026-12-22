@@ -62,6 +62,7 @@ final class ScanFlowTests: XCTestCase {
         let saved = try XCTUnwrap(try home.store.loadScanSummary())
         XCTAssertEqual(saved.applied, 1)
         XCTAssertNotNil(saved.error)
+        XCTAssertEqual(saved.failures.map(\.path), [second])
         XCTAssertNil(state.justApplied)
 
         XCTAssertEqual(chflags(second, 0), 0)
