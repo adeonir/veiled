@@ -40,9 +40,26 @@ final class UpdatesConfigurationTests: XCTestCase {
         XCTAssertEqual(info("SUAllowsAutomaticUpdates") as? Bool, false)
     }
 
+    func testTheAppExecutableIsNamedAfterTheApp() throws {
+        XCTAssertEqual(ProcessInfo.processInfo.processName, "Veiled")
+        XCTAssertEqual(Bundle.main.executableURL?.lastPathComponent, "Veiled")
+    }
+
+    func testTheTerminalLinkRunsTheBundledCommand() throws {
+        let link = PathLink(directory: FileManager.default.temporaryDirectory)
+
+        XCTAssertEqual(link.linkURL.lastPathComponent, "veiled")
+        XCTAssertEqual(
+            link.programURL.resolvingSymlinksInPath().path,
+            AgentService().programURL.resolvingSymlinksInPath().path
+        )
+        XCTAssertEqual(link.programURL.lastPathComponent, "veiled-cli")
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: link.programURL.path))
+    }
+
     func testTheBundledCommandReportsTheAppsVersion() throws {
         let version = try XCTUnwrap(info("CFBundleShortVersionString") as? String)
-        let command = Bundle.main.bundleURL.appending(path: "Contents/MacOS/veiled")
+        let command = AgentService().programURL
         let process = Process()
         process.executableURL = command
         process.arguments = ["--version"]

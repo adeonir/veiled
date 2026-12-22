@@ -13,7 +13,7 @@ cask "veiled" do
   depends_on macos: :sequoia
 
   app "Veiled.app"
-  binary "#{appdir}/Veiled.app/Contents/MacOS/veiled"
+  binary "#{appdir}/Veiled.app/Contents/MacOS/veiled-cli", target: "veiled"
 
   preflight do
     brew = "#{HOMEBREW_PREFIX}/bin/brew"

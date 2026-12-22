@@ -18,7 +18,9 @@ import ServiceManagement
 public struct AgentService {
     public static let label = "com.veiled.agent"
     private static let plistName = "\(Self.label).plist"
-    private static let programName = "veiled"
+    /// The file name of the CLI inside the bundle. It differs from the `veiled` command because
+    /// `Contents/MacOS/Veiled` is the app, the same file on a case-insensitive filesystem.
+    public static let programName = "veiled-cli"
 
     private let service: SMAppService
 

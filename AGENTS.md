@@ -59,11 +59,11 @@ Sources/
     AgentCommands.swift      # start and stop; start runs an initial scan when the registry is empty
     UpdateCommand.swift      # update: delegates to the Sparkle command line tool inside the app bundle
   VeiledAgent/               # The scheduled agent
-    main.swift               # Runs the `veiled` command beside it with `run`, records the summary or the failure, and posts the notification
+    main.swift               # Runs the `veiled-cli` program beside it with `run`, records the summary or the failure, and posts the notification
 Tests/
   VeiledCoreTests/           # Unit tests for VeiledCore
   VeiledCLITests/            # Tests that run the built `veiled` executable with VEILED_CONFIG_DIR set to a temporary folder, and start and stop with stand-in agent operations
-  VeiledAgentTests/          # Tests that run a copy of the built agent beside a script in place of `veiled`
+  VeiledAgentTests/          # Tests that run a copy of the built agent beside a script in place of `veiled-cli`
 App/
   project.yml                # XcodeGen spec for Veiled.xcodeproj; Veiled.app embeds `veiled` and `VeiledAgent` from the package
   Veiled/, UnitTests/, UITests/   # The SwiftUI app and its tests
@@ -89,7 +89,7 @@ Home protections: hidden directories directly under the home folder are skipped 
 
 `ignore_paths` also filters the results of both strategies. A git-ignored parent that git lists along with an `ignore_paths` folder inside it is not excluded, unless the name search finds that parent: a folder found by name is excluded or kept as a whole. `run` returns a registered exclusion to the backup (`Reconfirmation.unconfirmed`) when it, a folder above it, or such a folder inside it is listed in `ignore_paths` and it is not in `extra_exclusions`. It also returns one when its name is `tmp`, `.tmp`, or requires a sibling, it is not in `extra_exclusions`, git does not ignore it (or the repository is the home folder), and no rule confirms it. A git failure or a failed attribute removal keeps the entry. A failure to exclude one path warns and leaves the other paths registered. An applied scan also drops a registered path that is no longer a directory (a symbolic link to a directory counts as not one, and an `extra_exclusions` path that is a link is not excluded), and it sets the attribute again on a registered folder that lost it. The attributes and the registry change under the exclusive lock of `CoreStore`. `run --dry-run` uses the config that migration would produce and writes nothing.
 
-`Veiled.app` carries what the agent and `update` need. `start` registers the agent that `Contents/Library/LaunchAgents/com.veiled.agent.plist` defines, a daily run at 3 a.m., and runs an initial scan when the registry is empty. `update` runs the Sparkle command line tool that the bundle ships beside the CLI. A `veiled` that `swift build` produced has no bundle, so `update` stops with `update requires the Veiled app bundle` and `status` reports the plist as not installed.
+`Veiled.app` carries what the agent and `update` need. The app's executable is `Contents/MacOS/Veiled`, and the CLI is `Contents/MacOS/veiled-cli` because `veiled` is the same file name on a case-insensitive filesystem; the link in PATH and the Homebrew cask expose it as `veiled`. `start` registers the agent that `Contents/Library/LaunchAgents/com.veiled.agent.plist` defines, a daily run at 3 a.m., and runs an initial scan when the registry is empty. `update` runs the Sparkle command line tool that the bundle ships beside the CLI. A `veiled` that `swift build` produced has no bundle, so `update` stops with `update requires the Veiled app bundle` and `status` reports the plist as not installed.
 
 `status` prints whether the agent plist is in the bundle. When the plist is present, `status` prints the state that `SMAppService` reports and whether the agent program in the bundle exists. `status` then prints whether the config is valid, and the exclusion count with the saved space. It exits successfully when it finds problems, and does not migrate the config. `--refresh` measures the saved space again.
 

@@ -86,7 +86,7 @@ struct UpdateCommandTests {
         let link = linkDirectory.appending(path: "veiled")
         try FileManager.default.createSymbolicLink(
             at: link,
-            withDestinationURL: bundle.app.appending(path: "Contents/MacOS/veiled")
+            withDestinationURL: bundle.app.appending(path: "Contents/MacOS/veiled-cli")
         )
 
         let result = try invokeUpdate(bundle: bundle, executable: link, status: 0)
@@ -108,7 +108,7 @@ private func makeBundle(includeSparkle: Bool = true) throws -> FakeBundle {
     try FileManager.default.createDirectory(at: binaries, withIntermediateDirectories: true)
     try FileManager.default.copyItem(
         at: Bundle(for: UpdateBundleMarker.self).bundleURL.deletingLastPathComponent().appending(path: "veiled"),
-        to: binaries.appending(path: "veiled")
+        to: binaries.appending(path: "veiled-cli")
     )
     if includeSparkle {
         let sparkle = binaries.appending(path: "sparkle")
@@ -139,7 +139,7 @@ private func invokeUpdate(
     defer { try? FileManager.default.removeItem(at: bundle.root) }
     let argsFile = bundle.root.appending(path: "args")
     let process = Process()
-    process.executableURL = executable ?? bundle.app.appending(path: "Contents/MacOS/veiled")
+    process.executableURL = executable ?? bundle.app.appending(path: "Contents/MacOS/veiled-cli")
     process.arguments = arguments
     process.currentDirectoryURL = bundle.root
     process.environment = [

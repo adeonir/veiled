@@ -38,7 +38,7 @@ jobs:
 
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
           test "v$version" = "$TAG"
-          test "$("$app/Contents/MacOS/veiled" --version)" = "veiled $version"
+          test "$("$app/Contents/MacOS/veiled-cli" --version)" = "veiled $version"
           public_key=$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' "$app/Contents/Info.plist")
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Veiled.zip"
           signature=$(xmllint --xpath "string(//enclosure[@url='$url']/@*[local-name()='edSignature'])" release/appcast.xml)
