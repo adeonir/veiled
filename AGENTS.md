@@ -6,6 +6,8 @@ This file provides guidance to coding agents when working with code in this repo
 
 Veiled automatically excludes development artifacts (node_modules, target, .venv, etc.) from Time Machine backups on macOS. It scans the home folder by default, identifies ignorable paths via `.gitignore`, built-in rules, and custom rules, and runs a daily scan through an agent that `SMAppService` registers with `launchd`. `Veiled.app` carries the `veiled` command line tool and the `VeiledAgent` program. The Swift package at the repository root builds both next to the `VeiledCore` library, which the app, the CLI, and the agent share.
 
+Veiled is inspired by [Asimov](https://github.com/AsimovMac/asimov) and adds features on top of it.
+
 ## Commands
 
 The Swift package (`Package.swift`, `Sources/`, `Tests/`) is at the repository root. Run the `swift` commands from there.

@@ -1,3 +1,3 @@
 # AGENTS.md
 
-- `App/Veiled.xcodeproj/project.pbxproj` is generated from `App/project.yml` by `xcodegen`; in a worktree, `xcodegen generate` rewrites the package group path with the worktree directory, so hand-edit `project.pbxproj` instead of regenerating.
+- Do not run `xcodegen generate` in any checkout: it rewrites IDs and the `AppIcon.icon` file type. Add files to `project.pbxproj` by hand.
