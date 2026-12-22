@@ -20,6 +20,8 @@ final class AppState {
 
     /// The daily agent controller the automation pane drives.
     private let agent: any DailyAgentControlling
+    /// The data files the state reads; the scan flow applies against the same store.
+    let store: CoreStore
     private(set) var overview = OverviewState()
     /// The app's own disk access, `nil` until the first check completes.
     private(set) var diskAccess: DiskAccessStatus?
@@ -35,8 +37,12 @@ final class AppState {
     /// never recalculates them.
     private var measurements: [String: UInt64] = [:]
 
-    init(agent: (any DailyAgentControlling)? = nil) {
+    init(
+        agent: (any DailyAgentControlling)? = nil,
+        store: CoreStore = CoreStore(directory: CoreStore.dataDirectory())
+    ) {
         self.agent = agent ?? Self.makeAgentController()
+        self.store = store
     }
 
     /// The agent controller the pane drives. `VEILED_AUTOMATION` pins an
@@ -61,7 +67,7 @@ final class AppState {
         let first = !loaded
         loaded = true
         if first {
-            let cacheURL = CoreStore.dataDirectory().appendingPathComponent("folder-sizes.json")
+            let cacheURL = store.directory.appendingPathComponent("folder-sizes.json")
             if let data = try? Data(contentsOf: cacheURL),
                let cached = try? JSONDecoder().decode([String: UInt64].self, from: data) {
                 measurements = cached
@@ -76,7 +82,6 @@ final class AppState {
     /// Re-reads the registry, the scan summary, the config validity, the daemon
     /// state, and the installed version, keeping the measured folder sizes.
     func reload() async {
-        let store = CoreStore(directory: CoreStore.dataDirectory())
         let registry = (try? store.previewRegistry()) ?? Registry()
         do {
             try store.validateConfig()
@@ -202,7 +207,7 @@ final class AppState {
     private func updateWatching() {
         let visible = dashboardVisible || popoverVisible
         if visible, watcher == nil {
-            let directory = CoreStore.dataDirectory()
+            let directory = store.directory
             watcher = DataChangeWatcher(paths: [directory, directory.appendingPathComponent("core")]) { [weak self] in
                 Task { @MainActor in
                     await self?.reload()
@@ -248,7 +253,7 @@ final class AppState {
             measurements[row.path].map { FolderMeasurement(path: row.path, bytes: $0) }
         })
         let cached = measurements
-        let cacheURL = CoreStore.dataDirectory().appendingPathComponent("folder-sizes.json")
+        let cacheURL = store.directory.appendingPathComponent("folder-sizes.json")
         await Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(cached) else { return }
             try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
