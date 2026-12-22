@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The scan state the popover shows: the last scan and the next scan, `Off` while
-/// automation is inactive.
 struct ScanStatusSection: View {
     @Environment(AppState.self) private var state
 

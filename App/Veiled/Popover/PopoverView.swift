@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The menu bar popover: the brand and the automation state, the scan status, the
-/// backup impact, and the dashboard and quit actions.
 struct PopoverView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openWindow) private var openWindow

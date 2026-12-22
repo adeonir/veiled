@@ -1,12 +1,6 @@
 import Foundation
 
-/// Runs the scan against a store: the preview computes what would change without
-/// writing anything, and the apply writes the attributes and the registry under
-/// the store's exclusive lock.
 public enum ScanRunner {
-    /// What a scan would change: the exclusions it would add, the registered
-    /// folders that lost the attribute, and the entries that would return to the
-    /// backup.
     public struct Preview: Equatable, Sendable {
         public var newExclusions: [String]
         public var reapplied: [String]
@@ -32,7 +26,6 @@ public enum ScanRunner {
         public var failures: [Reconfirmation.Failure]
         public var totalExclusions: Int
         public var savedBytes: UInt64?
-        /// The measured size of each excluded, reapplied, and returned folder.
         public var folderBytes: [String: UInt64] = [:]
     }
 
@@ -117,8 +110,6 @@ public enum ScanRunner {
         return measured
     }
 
-    /// Excludes each path from Time Machine and registers the ones that succeed,
-    /// returning the successfully excluded paths in the order received.
     private static func exclude(
         _ paths: [String], registry: inout Registry, progress: () -> Void,
         warn: (String, Reconfirmation.Failure) -> Void
@@ -138,7 +129,6 @@ public enum ScanRunner {
         return excluded
     }
 
-    /// Drops the entries that are no longer directories and returns them.
     @discardableResult
     private static func prune(_ registry: inout Registry, report: ((String) -> Void)?) -> [String] {
         var pruned: [String] = []
@@ -153,9 +143,6 @@ public enum ScanRunner {
         return pruned
     }
 
-    /// A link that replaced a registered folder can point at a folder an earlier scan excluded
-    /// through it. The registry keeps the target until the person includes it again, and the
-    /// warning names it. The attribute stays, because its value does not show who set it.
     private static func recordLinkedTargets(
         of pruned: [String], registry: inout Registry, warn: ((String) -> Void)?
     ) {

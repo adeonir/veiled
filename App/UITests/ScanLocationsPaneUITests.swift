@@ -1,19 +1,11 @@
 import XCTest
 
-/// The scan locations pane observed through the dashboard window: the search and
-/// ignored path tables.
-///
-/// The dashboard window carries the pane; the popover is not reachable from the
-/// test runner while the console session is locked.
 @MainActor
 final class ScanLocationsPaneUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // The search and ignored paths are editable on the scan locations pane: `+`
-    // adds the folder picked in the dialog, `−` removes the selected row, and the
-    // pane shows what the saved configuration reloads.
     func testSearchAndIgnoredPathsAreEditableOnThePane() throws {
         let configDirectory = Self.makeTemporaryDirectory()
         let panelDirectory = Self.makeTemporaryDirectory()
@@ -56,9 +48,6 @@ final class ScanLocationsPaneUITests: XCTestCase {
         }
     }
 
-    // MARK: Helpers
-
-    /// Waits until the button enables for the selected row, then clicks it.
     private static func clickEnabled(_ button: XCUIElement, timeout: TimeInterval = 5) {
         XCTAssertTrue(button.waitForExistence(timeout: timeout))
         let enabled = NSPredicate(format: "enabled == true")
@@ -67,8 +56,6 @@ final class ScanLocationsPaneUITests: XCTestCase {
         button.click()
     }
 
-    /// Picks a folder in the open panel: the folder's row in the list, then the
-    /// panel's confirm button. Returns false when the panel is unreachable.
     private static func chooseInOpenPanel(_ app: XCUIApplication, name: String) -> Bool {
         let sheet = app.sheets.firstMatch
         guard sheet.waitForExistence(timeout: 10) else { return false }
@@ -83,16 +70,12 @@ final class ScanLocationsPaneUITests: XCTestCase {
         return true
     }
 
-    /// An empty temporary directory, so the pane edits a sandboxed config and the
-    /// dialog opens on a known folder.
     private static func makeTemporaryDirectory() -> String {
         let path = NSTemporaryDirectory() + "veiled-ui-tests/\(UUID().uuidString)"
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         return path
     }
 
-    /// Launches the app with the dashboard window open, since the menu bar item
-    /// and the popover are not reachable from the test runner.
     private static func launchApp(_ environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"

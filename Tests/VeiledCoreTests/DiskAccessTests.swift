@@ -21,6 +21,16 @@ import Testing
         #expect(DiskAccess.check(probe: probe) == .missing)
     }
 
+    @Test func theEnvironmentPinReplacesTheProbe() throws {
+        let readable = try makeDirectory()
+        let refused = try makeDirectory()
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: refused.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: refused.path) }
+        #expect(DiskAccess.check(probe: readable, environment: ["VEILED_DISK_ACCESS": "missing"]) == .missing)
+        #expect(DiskAccess.check(probe: refused, environment: ["VEILED_DISK_ACCESS": "granted"]) == .granted)
+        #expect(DiskAccess.check(probe: refused, environment: ["VEILED_DISK_ACCESS": "other"]) == .missing)
+    }
+
     @Test func doesNotReportMissingPermissionWhenTheProbeDoesNotExist() throws {
         let probe = try makeDirectory().appendingPathComponent("absent")
         #expect(DiskAccess.check(probe: probe) == .granted)

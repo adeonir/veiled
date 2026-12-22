@@ -12,7 +12,6 @@ import Testing
         watcher.start()
         defer { watcher.stop() }
 
-        // The atomic write the core makes: a temporary file renamed over the target.
         try Data("{}".utf8).write(to: folder.appendingPathComponent("registry.json"), options: .atomic)
 
         let detected = await withTaskGroup(of: Bool.self) { group in

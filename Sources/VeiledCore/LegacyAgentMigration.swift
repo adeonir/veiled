@@ -72,9 +72,9 @@ public enum LegacyAgentMigration {
         home.appending(path: "Library/LaunchAgents/\(label).plist")
     }
 
-    /// The account home where the pre-SMAppService CLI installed its plist. `HOME` wins
-    /// because Foundation's home lookup ignores it on macOS, which would make the
-    /// migration touch the real account when a process runs with an overridden home.
+    /// `HOME` wins because Foundation's home lookup ignores it on macOS, which would
+    /// make the migration touch the real account when a process runs with an overridden
+    /// home.
     public static func defaultHome(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL {

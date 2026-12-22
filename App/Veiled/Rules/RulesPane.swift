@@ -1,10 +1,6 @@
 import SwiftUI
 import VeiledCore
 
-/// The rules pane: the custom rules in a table with `+`, `−`, and edit in its
-/// footer. Rules are created and edited in a sheet with the core's validation
-/// applied inline at the name field. Required items are optional; a rule
-/// without them makes the name decide.
 struct RulesPane: View {
     @Bindable var model: RulesModel
     @State private var selection: Int?
@@ -52,7 +48,6 @@ struct RulesPane: View {
         }
     }
 
-    /// The table, or the empty state when there is no custom rule yet.
     @ViewBuilder
     private var content: some View {
         if model.rules.isEmpty {
@@ -94,8 +89,6 @@ struct RulesPane: View {
         }
     }
 
-    /// The table footer: `+` opens a new rule, `−` removes the selected rule, and
-    /// the pencil edits it.
     private var footer: some View {
         HStack(spacing: 8) {
             Button {
@@ -139,7 +132,6 @@ struct RulesPane: View {
     }
 }
 
-/// One listed rule, identified by its position in the config's list.
 private struct RuleRow: Identifiable {
     let id: Int
     let rule: Rule
@@ -150,9 +142,6 @@ private struct RuleRow: Identifiable {
     }
 }
 
-/// The create-and-edit sheet. The name's reason shows at the field while the
-/// name is invalid, the field's hint while it is empty, and Save Rule stays
-/// disabled until the name is valid.
 private struct RuleSheet: View {
     @Bindable var model: RulesModel
 

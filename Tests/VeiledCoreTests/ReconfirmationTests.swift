@@ -125,7 +125,6 @@ private struct Box {
 
     @Test func gitFailureKeepsTheEntry() throws {
         let box = try Box()
-        // A .git file that is not a repository makes git fail.
         try box.touch("broken/.git")
         let path = try box.mkdir("broken/tmp")
         try TimeMachine.add(path)
@@ -141,7 +140,6 @@ private struct Box {
         let box = try Box()
         let path = try box.mkdir("proj/tmp")
         try TimeMachine.add(path)
-        // An immutable folder denies the attribute removal.
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
         defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
 

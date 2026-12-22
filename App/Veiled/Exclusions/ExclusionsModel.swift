@@ -2,14 +2,11 @@ import Foundation
 import Observation
 import VeiledCore
 
-/// The exclusion change whose failure the pane reports, kept so Try Again
-/// repeats the same change.
 enum ExclusionFailure: Equatable {
     case add(String)
     case remove(String)
 }
 
-/// One managed exclusion: the folder's path with the name shown in the list.
 struct ExclusionEntry: Identifiable, Equatable {
     let path: String
 
@@ -20,9 +17,6 @@ struct ExclusionEntry: Identifiable, Equatable {
     }
 }
 
-/// The exclusions pane's state: the managed folders, the search query, and the
-/// saved-space measurement. Every operation applies through the package's store,
-/// off the main thread, and reports the result back to the interface.
 @MainActor
 @Observable
 final class ExclusionsModel {
@@ -30,12 +24,9 @@ final class ExclusionsModel {
     private(set) var savedBytes: UInt64?
     private(set) var measuredAt: Date?
     private(set) var alertText: String?
-    /// The failed add or remove the pane reports, cleared by a successful change.
     private(set) var failure: ExclusionFailure?
-    /// The measured saved space of each managed folder, by path.
     private(set) var sizes: [String: UInt64] = [:]
     var query = ""
-    /// The row selected in the table, the target of the `−` control.
     var selection: String?
     private let store: CoreStore
 
@@ -43,7 +34,6 @@ final class ExclusionsModel {
         self.store = store
     }
 
-    /// The exclusions matching the query by name or path, case-insensitive.
     var filtered: [ExclusionEntry] {
         let text = query.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return entries }
@@ -52,7 +42,6 @@ final class ExclusionsModel {
         }
     }
 
-    /// The footer's folder count: all folders, or the matches of the search out of all.
     var countLabel: String {
         let total = entries.count
         if !query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -61,7 +50,6 @@ final class ExclusionsModel {
         return "\(total) \(total == 1 ? "folder" : "folders") excluded"
     }
 
-    /// The name of the folder whose update failed, for the failure card's headline.
     var failureFolder: String? {
         switch failure {
         case .add(let path), .remove(let path): (path as NSString).lastPathComponent
@@ -69,8 +57,6 @@ final class ExclusionsModel {
         }
     }
 
-    /// Loads the managed exclusions and the cached measurement without writing
-    /// anything, then measures the folders that have no size yet.
     func load() async {
         let registry = await Task.detached(priority: .utility) { [store] in
             try? store.previewRegistry()
@@ -86,20 +72,16 @@ final class ExclusionsModel {
         }
     }
 
-    /// Removes the selected exclusion.
     func removeSelected() async {
         guard let path = selection else { return }
         selection = nil
         await remove(path)
     }
 
-    /// Closes the failure card, leaving the exclusion unchanged.
     func dismissFailure() {
         failure = nil
     }
 
-    /// Excludes a folder through the store. A folder already covered by a managed
-    /// parent still registers, and the alert says so.
     func add(_ path: String) async {
         let canonical: String
         do {
@@ -113,21 +95,17 @@ final class ExclusionsModel {
         }.value
         failure = addition == nil ? .add(canonical) : nil
         if let message = addition?.coveredMessage {
-            // Added to what is showing, so a drop of several folders tells about each.
             alertText = [alertText, message].compactMap { $0 }.joined(separator: "\n")
         }
         await load()
     }
 
-    /// Adds the folders dropped from Finder, skipping anything that is not a directory.
     func addDropped(_ paths: [String]) async {
         for path in paths where Self.isDirectory(path) {
             await add(path)
         }
     }
 
-    /// Removes one exclusion through the store. An attribute that cannot be cleared
-    /// warns while the folder still leaves the managed list.
     func remove(_ path: String) async {
         let (warning, failed) = await Task.detached(priority: .utility) { [store] () -> (String?, Bool) in
             do {
@@ -143,7 +121,6 @@ final class ExclusionsModel {
         await load()
     }
 
-    /// Repeats the failed add or remove the pane reports.
     func retryFailure() async {
         switch failure {
         case .add(let path): await add(path)
@@ -152,7 +129,6 @@ final class ExclusionsModel {
         }
     }
 
-    /// Removes every listed exclusion and reports each folder that stays excluded.
     func removeAll() async {
         let paths = entries.map(\.path)
         let message = await Task.detached(priority: .utility) { [store] () -> String? in
@@ -169,10 +145,6 @@ final class ExclusionsModel {
         await load()
     }
 
-    /// Recomputes the saved space of every managed folder off the main thread and
-    /// records the measurement in the registry. The sizes are computed under the
-    /// registry's lock, the way the CLI's refresh does, so a concurrent change is
-    /// never overwritten.
     func recalculate() async {
         let failure = await Task.detached(priority: .utility) { [store] in
             do {
@@ -202,7 +174,6 @@ final class ExclusionsModel {
         measuredAt = registry.savedBytesMeasuredAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
     }
 
-    /// Closes the failure alert.
     func dismissAlert() {
         alertText = nil
     }

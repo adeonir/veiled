@@ -1,8 +1,6 @@
 import SwiftUI
 import VeiledCore
 
-/// The "Failed" pill of the last scan, shown in the menu bar popover and in the
-/// daily scan card. A click opens the folders that failed with their reasons.
 struct ScanFailureBadge: View {
     let summary: ScanSummary
     @State private var showsDetail = false
@@ -28,8 +26,6 @@ struct ScanFailureBadge: View {
     }
 }
 
-/// The folders the last scan could not change, grouped by reason. A summary
-/// without a folder list shows its error text.
 private struct ScanFailureDetail: View {
     let summary: ScanSummary
 
@@ -69,7 +65,6 @@ private struct ScanFailureDetail: View {
     }
 }
 
-/// The wording and the grouping of the failure detail.
 enum ScanFailureText {
     struct Group: Equatable {
         let reason: String
@@ -84,7 +79,6 @@ enum ScanFailureText {
         }
     }
 
-    /// The failures by reason, in the order the scan reported them.
     static func groups(of failures: [Reconfirmation.Failure]) -> [Group] {
         var groups: [Group] = []
         for failure in failures {
@@ -97,8 +91,6 @@ enum ScanFailureText {
         return groups
     }
 
-    /// The part of the error that the folder list does not cover, such as a scan
-    /// that stopped or a summary that could not be saved.
     static func unlistedError(of summary: ScanSummary) -> String? {
         guard let error = summary.error else { return nil }
         guard let listed = ScanSummary.errorText(for: summary.failures), error.hasPrefix(listed) else { return error }

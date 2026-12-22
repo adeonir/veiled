@@ -33,11 +33,7 @@ private struct Fixture {
     }
 }
 
-/// The scan with a selection: skipped changes keep their attribute, registry
-/// entry, and config untouched, and the progress counts the changes processed.
 @Suite struct ScanRunnerTests {
-    /// The three kinds of change: a new exclusion, a lost attribute, and an
-    /// unconfirmed entry that would return to the backup.
     private func seeded() throws -> (Fixture, new: String, lost: String, returning: String) {
         let fixture = try Fixture()
         let new = try fixture.folder(".venv")
@@ -62,8 +58,6 @@ private struct Fixture {
         #expect(!TimeMachine.isExcluded(returning))
     }
 
-    // The summary lists the new and reapplied folders as excluded from the backup
-    // and the returned folder as included, each with its measured size.
     @Test func summaryOfAnAppliedScanListsTheFoldersWithTheirSizes() throws {
         let (fixture, new, lost, returning) = try seeded()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
@@ -139,7 +133,6 @@ private struct Fixture {
         #expect(applied.reapplied.isEmpty)
     }
 
-    /// A registered folder under the scan that was then replaced by a link to a folder outside it.
     private func replacedByALink() throws -> (Fixture, link: String, target: String) {
         let fixture = try Fixture()
         let link = "\(fixture.scan)/node_modules"

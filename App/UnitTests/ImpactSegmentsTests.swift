@@ -1,7 +1,6 @@
 import XCTest
 @testable import VeiledApp
 
-/// The impact segments built from the measured folders.
 @MainActor
 final class ImpactSegmentsTests: XCTestCase {
     func testAFolderInsideAnotherAddsNoSpace() {

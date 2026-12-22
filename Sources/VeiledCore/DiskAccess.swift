@@ -1,9 +1,7 @@
 import Foundation
 
-/// Whether the calling surface may read system-protected paths.
 public enum DiskAccessStatus: Sendable, Equatable {
     case granted
-    /// Full disk access is missing; the caller surfaces the warning.
     case missing
 }
 
@@ -11,9 +9,17 @@ public enum DiskAccess {
     /// A directory only readable with full disk access.
     public static let defaultProbe = URL(fileURLWithPath: "/Library/Application Support/com.apple.TCC")
 
-    /// Probes a system-protected path. A permission refusal reports `.missing`; it never throws,
-    /// so a scan is not failed by the check. A probe that does not exist proves nothing and counts as `.granted`.
-    public static func check(probe: URL = defaultProbe) -> DiskAccessStatus {
+    /// A permission refusal reports `.missing`; it never throws, so a scan is not failed by the
+    /// check. A probe that does not exist proves nothing and counts as `.granted`.
+    /// `VEILED_DISK_ACCESS` set to `granted` or `missing` replaces the probe.
+    public static func check(
+        probe: URL = defaultProbe, environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> DiskAccessStatus {
+        switch environment["VEILED_DISK_ACCESS"] {
+        case "granted": return .granted
+        case "missing": return .missing
+        default: break
+        }
         do {
             _ = try FileManager.default.contentsOfDirectory(atPath: probe.path)
             return .granted

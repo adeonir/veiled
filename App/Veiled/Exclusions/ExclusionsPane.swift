@@ -2,11 +2,6 @@ import AppKit
 import SwiftUI
 import VeiledCore
 
-/// The exclusions pane: folders are added by the header's Add Folder, the table
-/// footer's `+`, or by dropping them from Finder on the table, found by search, removed with `−` or
-/// all at once. The pane footer carries the count and the last measurement with
-/// an action to recalculate. The model is owned by the dashboard, whose header
-/// adds folders.
 struct ExclusionsPane: View {
     @Bindable var model: ExclusionsModel
     @State private var confirmingRemoveAll = false
@@ -85,14 +80,11 @@ struct ExclusionsPane: View {
         .accessibilityIdentifier("exclusions.pane")
     }
 
-    /// The search field: the magnifier and the query on the content background.
     private var searchField: some View {
         SearchField(placeholder: "Search by name or path", text: $model.query, identifier: "exclusions.search")
-            // The view reaches past the 28 pt field by the width of the focus ring.
             .padding(-SearchFieldCell.ringWidth)
     }
 
-    /// The table footer: the `+` and `−` controls.
     private var footer: some View {
         HStack(spacing: 8) {
             Button {
@@ -122,8 +114,6 @@ struct ExclusionsPane: View {
         .frame(height: 30)
     }
 
-    /// The footer of the pane: the folder count, and the last measurement with
-    /// its recalculation and Remove All.
     private var actions: some View {
         HStack(spacing: 12) {
             Text(model.countLabel)
@@ -157,8 +147,6 @@ struct ExclusionsPane: View {
         }
     }
 
-    /// The table, or the state that explains why there is none: no folder
-    /// excluded yet, or no folder matching the search.
     @ViewBuilder
     private var content: some View {
         if model.entries.isEmpty {
@@ -226,8 +214,6 @@ struct ExclusionsPane: View {
     }
 }
 
-/// The folder selection dialog shared by the content header's Add Folder and the
-/// footer's `+`.
 @MainActor
 enum FolderDialog {
     static func present(
@@ -247,16 +233,11 @@ enum FolderDialog {
         }
     }
 
-    /// The folder the panel opens at: the home folder, or the folder
-    /// `VEILED_OPEN_PANEL_DIR` pins for UI tests, which cannot navigate the panel.
     private static var dialogDirectory: String {
         ProcessInfo.processInfo.environment["VEILED_OPEN_PANEL_DIR"] ?? NSHomeDirectory()
     }
 }
 
-/// A search field drawn as the design draws it: the magnifier and the query on the
-/// content background inside a hairline, with the violet ring outside it while
-/// the field has focus.
 private struct SearchField: NSViewRepresentable {
     let placeholder: String
     @Binding var text: String
@@ -291,8 +272,6 @@ private struct SearchField: NSViewRepresentable {
         }
     }
 
-    /// The field takes the width it is offered and the height of the field with its ring,
-    /// not the text field's own height.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 240, height: 28 + 2 * SearchFieldCell.ringWidth)
     }
@@ -315,8 +294,6 @@ private struct SearchField: NSViewRepresentable {
     }
 }
 
-/// Redraws when editing starts and ends, so the cell shows the ring only while
-/// the field has focus.
 private final class FocusTrackingField: NSTextField {
     /// SwiftUI lays the field out by its alignment rect; the text field's default
     /// insets would widen it past the blocks around it.
@@ -334,15 +311,13 @@ private final class FocusTrackingField: NSTextField {
     }
 }
 
-/// Draws the search field inside the room its view leaves for the ring: the
-/// background, the hairline or, with focus, the violet ring, and the magnifier,
-/// and places the text after the magnifier.
 private final class SearchFieldCell: NSTextFieldCell {
-    /// The width of the focus ring, which the view adds around the field.
     static let ringWidth: CGFloat = 3
     private static let radius: CGFloat = 6
-    /// 12 of padding, the 16 pt magnifier, and 8 of gap before the text.
-    private static let textInset: CGFloat = 36
+    private static let padding: CGFloat = 12
+    private static let iconWidth: CGFloat = 16
+    private static let iconGap: CGFloat = 8
+    private static let textInset = padding + iconWidth + iconGap
     private static let icon = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
         .withSymbolConfiguration(
             NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
@@ -369,7 +344,7 @@ private final class SearchFieldCell: NSTextFieldCell {
         }
         if let icon = Self.icon {
             let origin = NSPoint(
-                x: field.minX + 12 + (16 - icon.size.width) / 2,
+                x: field.minX + Self.padding + (Self.iconWidth - icon.size.width) / 2,
                 y: field.midY - icon.size.height / 2)
             icon.draw(
                 in: NSRect(origin: origin, size: icon.size), from: .zero, operation: .sourceOver,
@@ -408,7 +383,7 @@ private final class SearchFieldCell: NSTextFieldCell {
         return NSRect(
             x: field.minX + Self.textInset,
             y: field.midY - height / 2,
-            width: max(0, field.width - Self.textInset - 12),
+            width: max(0, field.width - Self.textInset - Self.padding),
             height: height)
     }
 }

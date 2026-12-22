@@ -1,7 +1,5 @@
 import Foundation
 
-/// Reads and writes the core's own JSON files, importing the legacy files once.
-///
 /// The core files live in a `core` folder inside the data directory, so the legacy
 /// `config.toml`, `config.json`, and `registry.json` beside it are never rewritten. Once the
 /// core file is written, the legacy files it replaces are removed.
@@ -29,8 +27,6 @@ public struct CoreStore: Sendable {
     var coreConfigURL: URL { directory.appendingPathComponent("core/config.json") }
     var coreRegistryURL: URL { directory.appendingPathComponent("core/registry.json") }
 
-    // MARK: Config
-
     /// Reads the scope a scan would use after legacy migration, without persisting it.
     public func previewScanConfig() throws -> Config {
         if var raw = try existingRawConfig() {
@@ -40,10 +36,10 @@ public struct CoreStore: Sendable {
         return try loadConfigImporting()
     }
 
-    /// Loads the config. On the first run it imports `config.toml` or else `config.json`,
-    /// applies the scope migration, and writes the core file. Without any file it returns
-    /// the defaults and writes nothing. A core file without the marker is migrated here too,
-    /// so another command can store the config without taking the migration away from `run`.
+    /// On the first run it imports `config.toml` or else `config.json`, applies the scope
+    /// migration, and writes the core file. Without any file it returns the defaults and
+    /// writes nothing. A core file without the marker is migrated here too, so another
+    /// command can store the config without taking the migration away from `run`.
     public func loadConfig() throws -> Config {
         if let config = try existingConfig() {
             guard config.version == nil else { return config }
@@ -63,7 +59,6 @@ public struct CoreStore: Sendable {
         }
     }
 
-    /// Under the lock: the core config migrated and written, or nil when it is absent or marked.
     private func migrateCoreConfig() throws -> Config? {
         guard var raw = try existingRawConfig(), raw.version == nil else { return nil }
         raw.migrate(home: home, fileManager: fileManager)
@@ -111,8 +106,6 @@ public struct CoreStore: Sendable {
         return raw.resolved(home: home)
     }
 
-    /// The legacy config as it stands, without the scope migration, so a command that only
-    /// stores a setting leaves the migration to `run`.
     private func unmigratedLegacyConfig() throws -> Config {
         guard let raw = try legacyConfig() else { return RawConfig().resolved(home: home) }
         return raw.resolved(home: home)
@@ -151,10 +144,8 @@ public struct CoreStore: Sendable {
         return try Self.json(object)
     }
 
-    // MARK: Registry
-
-    /// Loads the registry. On the first run it imports the legacy `registry.json` into the
-    /// core file. A missing or empty legacy file gives an empty registry.
+    /// On the first run it imports the legacy `registry.json` into the core file. A
+    /// missing or empty legacy file gives an empty registry.
     public func loadRegistry() throws -> Registry {
         do {
             if let registry = try existingRegistry() { return registry }
@@ -193,7 +184,6 @@ public struct CoreStore: Sendable {
         }
     }
 
-    /// Marks a core registry file that cannot be parsed.
     private struct CorruptRegistry: Error {}
 
     private func existingRegistry() throws -> Registry? {
@@ -204,15 +194,10 @@ public struct CoreStore: Sendable {
         return registry
     }
 
-    /// Under the lock: the registry, or when the file is corrupt, the registry rebuilt from the xattrs.
     private func existingOrRecoveredRegistry() throws -> Registry? {
         do { return try existingRegistry() } catch is CorruptRegistry { return try recoverRegistry() }
     }
 
-    /// Copies the corrupt file unchanged to `diagnostics`, then rebuilds the registry from the
-    /// exclusion xattrs of the paths it can still name: those the corrupt file still shows as
-    /// complete strings and those in the legacy `registry.json`. Fails, leaving the file in
-    /// place, when the copy cannot be made.
     private func recoverRegistry() throws -> Registry {
         try quarantine(coreRegistryURL)
 
@@ -228,7 +213,6 @@ public struct CoreStore: Sendable {
         return Registry(paths: candidates.filter { seen.insert($0).inserted && TimeMachine.isExcluded($0) })
     }
 
-    /// The absolute paths among the complete JSON strings of a damaged file, in order.
     private func salvagedPaths(from data: Data) -> [String] {
         let text = String(decoding: data, as: UTF8.self)
         guard let pattern = try? NSRegularExpression(pattern: #""(?:[^"\\]|\\.)*""#) else { return [] }
@@ -292,8 +276,6 @@ public struct CoreStore: Sendable {
         return try Registry(table: Self.table(json: legacy.text))
     }
 
-    /// The legacy registry, or an empty one when it is missing or malformed. A malformed file
-    /// is copied unchanged to `diagnostics` first, and the import fails when the copy cannot be made.
     private func importedRegistry() throws -> Registry {
         guard let legacy = legacyRegistry() else { return Registry() }
         if let registry = try? Registry(table: Self.table(json: legacy.text)) { return registry }
@@ -301,7 +283,6 @@ public struct CoreStore: Sendable {
         return Registry()
     }
 
-    /// Copies a damaged registry file unchanged into `diagnostics`.
     private func quarantine(_ url: URL) throws {
         let folder = directory.appendingPathComponent("diagnostics")
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -318,43 +299,34 @@ public struct CoreStore: Sendable {
         removeLegacy(["registry.json"])
     }
 
-    /// Removes legacy files once the core file that replaces them is written. A file that
-    /// cannot be removed stays; the core file already takes precedence over it.
     private func removeLegacy(_ names: [String]) {
         for name in names {
             try? fileManager.removeItem(at: directory.appendingPathComponent(name))
         }
     }
 
-    // MARK: Scan state
-
     var scanStateURL: URL { directory.appendingPathComponent("core/scan.json") }
 
-    /// Saves the summary of the last completed scan, replacing the previous one.
-    /// The write is atomic under the exclusive lock, so a reader never sees a
-    /// partial file.
+    /// The write is atomic under the exclusive lock, so a reader never sees a partial
+    /// file.
     public func saveScanSummary(_ summary: ScanSummary) throws {
         try locked {
             try write(try Self.json(summary.jsonObject), to: scanStateURL)
         }
     }
 
-    /// Loads the summary of the last completed scan. `nil` means no scan has run;
-    /// a state file that cannot be parsed throws.
+    /// `nil` means no scan has run; a state file that cannot be parsed throws.
     public func loadScanSummary() throws -> ScanSummary? {
         guard let text = try read(scanStateURL),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return try wrap(scanStateURL) { try ScanSummary(table: Self.table(json: text)) }
     }
 
-    // MARK: Files
-
     private func read(_ url: URL) throws -> String? {
         guard fileManager.fileExists(atPath: url.path) else { return nil }
         return try String(contentsOf: url, encoding: .utf8)
     }
 
-    /// Runs `body` while holding an exclusive `flock` on a lock file beside the core files.
     /// The lock is on a separate file because every write replaces the data file's inode.
     private func locked<T>(_ body: () throws -> T) throws -> T {
         let folder = coreConfigURL.deletingLastPathComponent()
@@ -370,8 +342,6 @@ public struct CoreStore: Sendable {
         return try body()
     }
 
-    /// Writes to a temporary file in the same folder, syncs it, then renames it over `url`,
-    /// so a reader sees the previous complete content or the new one.
     private func write(_ data: Data, to url: URL) throws {
         let folder = url.deletingLastPathComponent()
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)

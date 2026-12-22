@@ -1,17 +1,14 @@
 import Foundation
 
-/// Reads what the person's shell sets up in a terminal session. An app opened
-/// from Finder receives only the system folders in its own `PATH`.
+/// An app opened from Finder receives only the system folders in its own `PATH`.
 enum LoginShell {
-    /// The shell of the person's account, or zsh when the account names none.
     static var userShell: URL {
         let shell = getpwuid(getuid()).flatMap { $0.pointee.pw_shell }.map { String(cString: $0) } ?? ""
         return URL(fileURLWithPath: shell.isEmpty ? "/bin/zsh" : shell)
     }
 
-    /// The `PATH` of a new session of `shell`, nil when the shell does not report
-    /// one in time. The shell runs as login and interactive, as in Terminal, so
-    /// it reads the profile and the rc file.
+    /// The shell runs as login and interactive, as in Terminal, so it reads the profile
+    /// and the rc file.
     static func searchPath(shell: URL, environment: [String: String], timeout: TimeInterval = 5) -> String? {
         // The markers separate the value from what the startup files print. The
         // output goes to a file because a process that a startup file leaves

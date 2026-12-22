@@ -3,7 +3,6 @@ import XCTest
 import VeiledCore
 @testable import VeiledApp
 
-/// The rules pane's state on a config in a temporary data directory.
 @MainActor
 final class RulesModelTests: XCTestCase {
     private var directory: URL!
@@ -22,8 +21,6 @@ final class RulesModelTests: XCTestCase {
     private func makeModel() -> RulesModel {
         RulesModel(store: CoreStore(directory: directory, home: directory.path))
     }
-
-    // MARK: Draft
 
     func testAnEmptyNameShowsNoMessageButCannotBeSaved() {
         let draft = RuleDraft(name: "")
@@ -48,8 +45,6 @@ final class RulesModelTests: XCTestCase {
         XCTAssertEqual(draft.siblingList, ["a.txt", "b.json"])
         XCTAssertEqual(draft.rule, Rule(name: "gen", siblings: ["a.txt", "b.json"]))
     }
-
-    // MARK: Model
 
     func testSavingANewRuleAddsItToTheConfig() async {
         let model = makeModel()
@@ -121,8 +116,6 @@ final class RulesModelTests: XCTestCase {
         XCTAssertTrue(model.rules.isEmpty)
     }
 
-    // MARK: While a scan holds the data lock
-
     func testSavingDuringAScanLeavesTheMainThreadFree() async throws {
         let model = makeModel()
         await model.load()
@@ -193,8 +186,6 @@ final class RulesModelTests: XCTestCase {
         }
     }
 
-    /// Holds the store's data lock the way an applying scan does, and releases it
-    /// from a background queue, so a blocked main thread fails instead of hanging.
     private func holdDataLock() throws -> HeldLock {
         let folder = directory.appending(path: "core")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -221,7 +212,6 @@ private final class HeldLock: Sendable {
 }
 
 private extension RulesModel {
-    /// The model after loading the config from disk.
     func reloaded() async -> RulesModel {
         await load()
         return self

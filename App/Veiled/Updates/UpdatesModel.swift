@@ -3,9 +3,7 @@ import Observation
 import Sparkle
 import VeiledCore
 
-/// The result of the update check, as the updates pane shows it.
 enum UpdateStatus: Equatable {
-    /// No result to show: the pane shows the time of the last check.
     case idle
     case checking
     case upToDate
@@ -13,21 +11,14 @@ enum UpdateStatus: Equatable {
     case failed
 }
 
-/// What Sparkle reports while it checks for an update.
 enum UpdateCheckEvent: Equatable {
     case started
     case found(version: String)
-    /// `isLatest` is false when a newer version exists but is not offered, such as
-    /// one the person skipped or one that needs a newer macOS.
     case notFound(isLatest: Bool)
     case failed
     case finished
 }
 
-/// The updates pane's state: the installed version, the result of the update
-/// check, and the option that toggles the `veiled` command link in PATH. Sparkle runs the background version
-/// checks against the appcast and presents the update decision; the person
-/// installs only by choosing Install Update.
 @MainActor
 @Observable
 final class UpdatesModel {
@@ -36,17 +27,13 @@ final class UpdatesModel {
     private(set) var pathLinkActive = false
     private(set) var pathLinkError: String?
 
-    /// Nil until the link's folder is known, which waits for the login shell.
     private var link: PathLink?
     private let environment: [String: String]
     private let updater: SPUStandardUpdaterController
     /// Kept here because Sparkle holds its delegate weakly.
     private let observer: UpdateCheckObserver
-    /// The status a check that ends without a result returns to.
     private var statusBeforeCheck = UpdateStatus.idle
 
-    /// One model for the app: the updater must outlive the dashboard's updates
-    /// pane so background checks keep running while the pane is closed.
     static let shared = UpdatesModel()
 
     init(
@@ -54,7 +41,6 @@ final class UpdatesModel {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         startingUpdater: Bool = false
     ) {
-        // `VEILED_PATH_LINK` pins the link's folder for UI tests.
         self.link = link ?? environment["VEILED_PATH_LINK"].map {
             PathLink(directory: URL(fileURLWithPath: $0, isDirectory: true))
         }
@@ -70,8 +56,6 @@ final class UpdatesModel {
         observer.onEvent = { [weak self] in self?.receive($0) }
     }
 
-    /// Follows a check, whether the person or Sparkle's schedule started it. A failure
-    /// after an update was found, such as its download, leaves the update available.
     func receive(_ event: UpdateCheckEvent) {
         switch event {
         case .started:
@@ -91,8 +75,6 @@ final class UpdatesModel {
 
     var pathLinkReady: Bool { link != nil }
 
-    /// Finds the link's folder off the main actor, since that starts the login shell,
-    /// then shows the link's state. With `installing`, it also creates the link.
     func resolvePathLink(installing: Bool) async {
         let resolved: PathLink
         if let link {
@@ -111,26 +93,19 @@ final class UpdatesModel {
         pathLinkActive = resolved.isActive
     }
 
-    /// The installed version the pane shows: the running bundle's version.
     var installedVersion: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.0.0"
     }
 
-    /// Starts Sparkle's scheduled background checks. Tests keep the app offline.
     func start() {
         guard !isTestEnvironment else { return }
         updater.startUpdater()
     }
 
-    /// Opens Sparkle's update check and, when an update is found, its window
-    /// that offers Install Update, Skip This Version, and Remind Me Later.
     func checkForUpdates() {
         updater.checkForUpdates(nil)
     }
 
-    /// Activates or deactivates the `veiled` command link in PATH that the app
-    /// creates. A failed change leaves the toggle following the link and surfaces
-    /// the reason, the way the sibling panes report their errors.
     func setPathLink(_ active: Bool) {
         guard let link else { return }
         do {
@@ -158,7 +133,6 @@ final class UpdatesModel {
     }
 }
 
-/// Turns Sparkle's delegate calls into the events the model follows.
 @MainActor
 private final class UpdateCheckObserver: NSObject, SPUUpdaterDelegate {
     var onEvent: ((UpdateCheckEvent) -> Void)?

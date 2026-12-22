@@ -139,7 +139,6 @@ private struct Home {
         #expect(box.scan(ignore: ["\(box.home)/app/sub/keep"]) == ["\(box.home)/app/sub/generated"])
     }
 
-    // git lists vendor/ and vendor/mylib/ here, and the name search finds vendor.
     @Test func aFolderMatchedByNameIsExcludedOrKeptAsAWhole() throws {
         let box = try Home()
         try box.gitInit("app")
@@ -149,6 +148,13 @@ private struct Home {
         let vendor = "\(box.home)/app/vendor"
         #expect(box.scan(ignore: ["\(vendor)/mylib"]) == [vendor])
         #expect(box.scan(ignore: [vendor]).isEmpty)
+    }
+
+    @Test func aFolderWithoutItsSiblingThatGitIgnoresIsListedWithoutTheFoldersInside() throws {
+        let home = try Home()
+        try home.gitInit("app", ignoring: ["build"])
+        try home.mkdir("app/build/node_modules")
+        #expect(home.scan() == ["\(home.home)/app/build"])
     }
 
     @Test func aFolderGitIgnoresInsideAnIgnoredPathStaysInTheBackup() throws {

@@ -1,19 +1,12 @@
 import AppKit
 import XCTest
 
-/// The automation pane observed through the dashboard window: the daily scan
-/// toggle and the launch-at-login option.
-///
-/// The dashboard window carries the pane; the popover is not reachable from the
-/// test runner while the console session is locked.
 @MainActor
 final class AutomationPaneUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    // Toggling the daily scan on shows the next run at the daily time, and
-    // toggling it off removes it again.
     func testDailyScanToggleActivatesAndDeactivatesTheAgent() throws {
         let app = Self.launchApp(["VEILED_AUTOMATION": "off"])
         defer { app.terminate() }
@@ -49,7 +42,6 @@ final class AutomationPaneUITests: XCTestCase {
         XCTAssertFalse(Self.isOn(toggle), "deactivating the daily scan stops the schedule")
     }
 
-    // The launch-at-login option starts off and follows the toggle.
     func testLaunchAtLoginIsOffByDefaultAndToggles() throws {
         let app = Self.launchApp()
         defer { app.terminate() }
@@ -73,8 +65,6 @@ final class AutomationPaneUITests: XCTestCase {
         waitForExpectations(timeout: 5, handler: nil)
     }
 
-    // MARK: Helpers
-
     /// The toggle's state, which macOS reports as a checkbox value rather than a
     /// switch's string.
     private static func isOn(_ toggle: XCUIElement) -> Bool {
@@ -82,8 +72,6 @@ final class AutomationPaneUITests: XCTestCase {
         return (toggle.value as? String) == "1"
     }
 
-    /// Launches the app with the dashboard window open, since the menu bar item
-    /// and the popover are not reachable from the test runner.
     private static func launchApp(_ environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["VEILED_UI_TEST"] = "1"

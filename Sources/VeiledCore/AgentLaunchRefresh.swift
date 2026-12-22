@@ -1,9 +1,7 @@
 import Foundation
 
-/// Re-registers a registered SMAppService agent when the app launches from a
-/// different bundle build, such as the bundle Sparkle installed. The framework
-/// requires the LaunchAgent to be unregistered and registered again after its
-/// plist or executable changes. An agent the person turned off stays off.
+/// The framework requires the LaunchAgent to be unregistered and registered again after
+/// its plist or executable changes. An agent the person turned off stays off.
 public enum AgentLaunchRefresh {
     public static let lastBuildKey = "agentRegistrationBundleBuild"
     public static let pendingRefreshKey = "agentRegistrationRefreshPending"

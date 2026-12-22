@@ -1,15 +1,11 @@
-# Local development files
 .artifacts
 .serena
 .env
 .env.release
 docs
 
-
-# Build artifacts
 /target
 /.build
 /.swiftpm
 
-# Xcode per-user state
 xcuserdata/

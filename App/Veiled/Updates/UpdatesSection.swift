@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The updates pane: the installed version with the result of the update check, the
-/// button that checks or installs, and the option that toggles the `veiled` command link in PATH.
 struct UpdatesSection: View {
     @State private var model = UpdatesModel.shared
 

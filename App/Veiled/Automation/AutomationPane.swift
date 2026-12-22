@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The automation pane: turning the daily scan on and off and the launch-at-login
-/// option.
 struct AutomationPane: View {
     @Environment(AppState.self) private var state
     private let model = AutomationModel.shared
@@ -77,7 +75,6 @@ struct AutomationPane: View {
     }
 }
 
-/// A toggle that failed: what failed in bold red, and what to do next.
 private struct FailureLines: View {
     let message: String
     let identifier: String
@@ -94,8 +91,6 @@ private struct FailureLines: View {
 }
 
 extension View {
-    /// The settings card the design tokens define: content background, a hairline
-    /// border, and rounded corners on the window background.
     func settingsCard() -> some View {
         self
             .padding(16)

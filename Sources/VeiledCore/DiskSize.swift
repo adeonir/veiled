@@ -24,12 +24,10 @@ public enum DiskSize {
         return total
     }
 
-    /// Sums the sizes of all paths, measuring each one concurrently.
     public static func totalSize(of paths: [String]) -> UInt64 {
         sum(of: paths, in: sizes(of: paths))
     }
 
-    /// Measures each distinct path concurrently, keyed by path.
     public static func sizes(of paths: [String]) -> [String: UInt64] {
         let distinct = Array(Set(paths))
         let sizes = Locked([String: UInt64]())
@@ -49,7 +47,6 @@ public enum DiskSize {
         }
     }
 
-    /// The distinct paths that no other path in `paths` contains.
     public static func outermost(_ paths: [String]) -> [String] {
         let distinct = Set(paths)
         return distinct.filter { !hasAncestor($0, in: distinct) }

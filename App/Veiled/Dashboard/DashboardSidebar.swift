@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// The dashboard's sidebar: the Veiled brand and symbol above the six pane rows,
-/// with the selected row marked by the system's veil tint.
 struct DashboardSidebar: View {
     @Binding var selection: DashboardPane
 
-    /// The sidebar column, one step darker than the window in both appearances.
+    private static let margin: CGFloat = 16
+    private static let windowControlsHeight: CGFloat = 11
+
     private static let background = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor(srgbRed: 0x28 / 255, green: 0x28 / 255, blue: 0x28 / 255, alpha: 1)
@@ -23,9 +23,8 @@ struct DashboardSidebar: View {
             }
             Spacer(minLength: 0)
         }
-        // The top clears the window controls: 16 of margin, the 11 pt controls, and 16 of gap.
-        .padding(.top, 43)
-        .padding([.horizontal, .bottom], 16)
+        .padding(.top, Self.margin + Self.windowControlsHeight + Self.margin)
+        .padding([.horizontal, .bottom], Self.margin)
         .frame(width: 186, alignment: .topLeading)
         .frame(maxHeight: .infinity)
         .background(Self.background)

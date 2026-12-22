@@ -18,7 +18,7 @@ public enum TimeMachine {
         }
     }
 
-    /// Returns the path to the backup. An absent attribute counts as success.
+    /// An absent attribute counts as success.
     public static func remove(_ path: String) throws {
         guard removexattr(path, attributeName, 0) == 0 else {
             let code = errno
@@ -27,7 +27,6 @@ public enum TimeMachine {
         }
     }
 
-    /// The attribute's bytes as they stand, or nil when the path has none.
     static func attribute(of path: String) -> [UInt8]? {
         let size = getxattr(path, attributeName, nil, 0, 0, 0)
         guard size >= 0 else { return nil }
@@ -35,7 +34,6 @@ public enum TimeMachine {
         return getxattr(path, attributeName, &buffer, size, 0, 0) == size ? buffer : nil
     }
 
-    /// Puts back what `attribute(of:)` read. Best effort: it runs while another error is reported.
     static func restore(_ value: [UInt8]?, at path: String) {
         if let value {
             _ = setxattr(path, attributeName, value, value.count, 0, 0)
@@ -55,11 +53,9 @@ public enum TimeMachine {
 
     enum Exclusion {
         case excluded, included
-        /// The system denied the read, so the attribute can be set.
         case unreadable
     }
 
-    /// Tells a folder without the exclusion from one whose attribute the process may not read.
     static func exclusion(of path: String) -> Exclusion {
         if isExcluded(path) { return .excluded }
         guard getxattr(path, attributeName, nil, 0, 0, 0) < 0 else { return .included }

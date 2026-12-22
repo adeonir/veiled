@@ -3,14 +3,12 @@ import Foundation
 @preconcurrency import UserNotifications
 import VeiledCore
 
-/// Writes a warning to standard error.
 private func warn(_ message: String) {
     FileHandle.standardError.write(Data("warning: \(message)\n".utf8))
 }
 
-/// Posts the notice with the app's identity when the agent runs inside the app
-/// bundle. A bare package executable has no bundle identifier, and the
-/// notification center refuses to run without one.
+/// A bare package executable has no bundle identifier, and the notification center
+/// refuses to run without one.
 private func post(_ notice: ScanNotice) {
     guard Bundle.main.bundleIdentifier != nil else { return }
     let center = UNUserNotificationCenter.current()
@@ -40,9 +38,6 @@ private func post(_ notice: ScanNotice) {
     }
 }
 
-/// The scheduled agent launchd starts: it runs the embedded CLI's `run` command
-/// and, when the run fails before recording a summary, replaces the state file's
-/// summary with the failure so the dashboard shows it.
 private func executableURL() -> URL {
     var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
     var size = UInt32(buffer.count)

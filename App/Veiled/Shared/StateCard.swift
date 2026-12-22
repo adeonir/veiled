@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// The tone a state card takes: the card hairline for a state that is empty or
-/// in progress, and the system red the design reserves for failures.
 enum StateCardTone {
     case empty
     case inProgress
     case failure
 }
 
-/// A state card: an eyebrow, a headline, a body, and an optional action or
-/// details, on the content background edged with a hairline in the state's tone.
 struct StateCard: View {
     var eyebrow: String?
     var headline: String
@@ -38,7 +34,6 @@ struct StateCard: View {
         self.footer = AnyView(footer())
     }
 
-    /// A state card with no footer.
     init(
         eyebrow: String? = nil,
         headline: String,
@@ -56,9 +51,6 @@ struct StateCard: View {
         self.footer = nil
     }
 
-    /// The card a pane shows for an empty list or a failed action: the eyebrow
-    /// naming the state, the headline, a sentence of explanation, and one action
-    /// that leaves the state.
     init(
         tone: StateCardTone,
         eyebrow: String,

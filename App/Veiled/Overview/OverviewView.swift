@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 import VeiledCore
 
-/// The dashboard's first pane: three indicator cards (saved space, the daily scan,
-/// the configuration), the space by folder with its legend, and the folders the
-/// last scan excluded from and included in the backup.
 struct OverviewView: View {
     @Environment(AppState.self) private var state
 
@@ -29,8 +26,6 @@ struct OverviewView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("overview.section")
     }
-
-    // MARK: Cards
 
     private var spaceSavedCard: some View {
         let count = state.impact.folderCount
@@ -77,7 +72,6 @@ struct OverviewView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             } else {
-                // The date and the pill do not fit side by side in the card's width.
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Last scan")
@@ -143,8 +137,6 @@ struct OverviewView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    /// Reveals the config file in Finder, or the data folder while no config
-    /// file exists yet.
     private static func revealConfig() {
         let directory = CoreStore.dataDirectory()
         let file = directory.appendingPathComponent("core/config.json")
@@ -154,8 +146,6 @@ struct OverviewView: View {
             NSWorkspace.shared.open(directory)
         }
     }
-
-    // MARK: Space by folder
 
     private func spaceByFolder(_ segments: [ImpactSegment]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -180,8 +170,6 @@ struct OverviewView: View {
     }
 }
 
-/// The folders that can still be out of the backup because a link replaced the managed
-/// folder, each with the action that includes it again.
 private struct LinkedTargetsNotice: View {
     @Environment(AppState.self) private var state
 
@@ -233,7 +221,6 @@ private struct LinkedTargetsNotice: View {
     }
 }
 
-/// The muted title of an Overview card or section.
 private struct CardTitle: View {
     let text: String
 
@@ -244,8 +231,6 @@ private struct CardTitle: View {
     }
 }
 
-/// Places its subviews in rows, left to right, starting a new row when the next
-/// one does not fit the width.
 private struct FlowLayout: Layout {
     let spacing: CGFloat
     let rowSpacing: CGFloat
@@ -283,8 +268,6 @@ private struct FlowLayout: Layout {
     }
 }
 
-/// A rounded status pill: the badge the design draws for Active, Inactive, Valid,
-/// and Invalid.
 private struct StatusPill: View {
     let text: String
     let fill: Color

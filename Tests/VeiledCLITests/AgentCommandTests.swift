@@ -87,7 +87,6 @@ private final class AgentCalls {
     var list: [String] = []
 }
 
-/// Operations that only record what `start` and `stop` ask for, over a store in a temporary folder.
 private struct AgentCommandFixture {
     let calls = AgentCalls()
     let registered: Bool

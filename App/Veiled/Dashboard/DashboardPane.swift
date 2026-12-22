@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The dashboard's six panes, in the sidebar's order, with the title and subtitle
-/// the content area's header shows for each one.
 enum DashboardPane: String, CaseIterable, Identifiable {
     case overview
     case exclusions
@@ -34,7 +32,6 @@ enum DashboardPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The SF Symbol the sidebar row carries, as the design source names it.
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"

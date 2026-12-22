@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The scan locations pane: the search and ignored paths the scan uses, each in a
-/// table of equal height with `+` and `−` in its footer.
 struct ScanLocationsPane: View {
     @State private var model = ScanLocationsModel()
 
@@ -43,16 +41,12 @@ struct ScanLocationsPane: View {
     }
 }
 
-/// One path in a table, shown with the home folder as `~`.
 private struct PathRow: Identifiable {
     let path: String
     var id: String { path }
     var display: String { (path as NSString).abbreviatingWithTildeInPath }
 }
 
-/// One path list: the title with its hint, and the table with `+`, which picks a
-/// folder, and `−`, which removes the selected path. Folders dropped from Finder
-/// on the table are added too.
 private struct PathsTable: View {
     let title: String
     let hint: String

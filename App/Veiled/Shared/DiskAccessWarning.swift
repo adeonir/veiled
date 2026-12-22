@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// The missing disk access warning the popover and the dashboard show together:
-/// the error-tinted banner with the shortcut to the Full Disk Access pane in
-/// System Settings.
 struct DiskAccessWarning: View {
-    /// The explanation under the title, worded for the surface that shows it.
     let explanation: String
     var popover = false
 
@@ -37,7 +33,6 @@ struct DiskAccessWarning: View {
         .accessibilityIdentifier("diskAccess.warning")
     }
 
-    /// Opens System Settings at the Full Disk Access pane.
     private func openSystemSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(url)

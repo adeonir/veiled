@@ -2,8 +2,6 @@ import Darwin
 import XCTest
 import VeiledCore
 
-/// A home folder in the temporary directory with its data directory and one search path,
-/// so a model reads and writes nothing of the person running the tests.
 struct TemporaryHome {
     let root: URL
 
@@ -24,7 +22,6 @@ struct TemporaryHome {
         try JSONSerialization.data(withJSONObject: settings).write(to: config)
     }
 
-    /// A project with a `node_modules` folder the scan excludes; returns that folder.
     func project(_ name: String) throws -> String {
         let project = scan.appending(path: name)
         let modules = project.appending(path: "node_modules")

@@ -34,7 +34,6 @@ private struct Sandbox {
         #expect(process.terminationStatus == 0)
     }
 
-    /// An executable outside every repository that creates `marker` when it runs.
     func markerProgram() throws -> String {
         try write("program.sh", "#!/bin/sh\ntouch '\(root)/marker'\nexit 1\n")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(root)/program.sh")

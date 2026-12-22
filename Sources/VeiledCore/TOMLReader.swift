@@ -1,6 +1,3 @@
-/// Reads the subset of TOML that `config.toml` uses: comments, bare keys, basic and literal
-/// strings, integers, booleans, string arrays (single or multi-line, trailing comma allowed),
-/// `[table]` headers, and `[[array-of-tables]]` headers. Anything else is an error.
 struct TOMLReader {
     private let chars: [Character]
     private var index = 0

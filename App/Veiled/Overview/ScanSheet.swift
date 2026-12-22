@@ -1,10 +1,6 @@
 import SwiftUI
 import VeiledCore
 
-/// The sheet the Overview opens for a manual scan: the scan in progress, the
-/// changes in a table the person narrows with checkboxes, the apply with its
-/// progress, and the partial result when some folders fail. A completed apply
-/// closes it.
 struct ScanSheet: View {
     let onClose: () -> Void
 
@@ -29,7 +25,7 @@ struct ScanSheet: View {
         switch flow.phase {
         case .loading:
             VStack(alignment: .leading, spacing: 12) {
-                title("Scan Preview")
+                title("Scan Now")
                 Spacer()
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -48,7 +44,7 @@ struct ScanSheet: View {
             changesScreen
         case .noChanges:
             VStack(alignment: .leading, spacing: 12) {
-                title("Scan Preview")
+                title("Scan Now")
                 Spacer()
                 VStack(spacing: 4) {
                     Text("No Changes Needed")
@@ -71,7 +67,7 @@ struct ScanSheet: View {
             partialScreen(applied: applied, total: total, failures: failures)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
-                title("Scan Preview")
+                title("Scan Now")
                 Text(message)
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("preview.error")
@@ -97,8 +93,6 @@ struct ScanSheet: View {
             .accessibilityIdentifier("preview.cancel")
     }
 
-    // MARK: Changes
-
     private var applying: Bool {
         if case .applying = flow.phase { return true }
         return false
@@ -106,7 +100,7 @@ struct ScanSheet: View {
 
     private var changesScreen: some View {
         VStack(alignment: .leading, spacing: 12) {
-            title("Scan Preview")
+            title("Scan Now")
             Text("The scan found \(Self.changeCount(flow.changes.count)). Uncheck a folder to leave it as it is.")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("preview.caption")
@@ -212,8 +206,6 @@ struct ScanSheet: View {
         if await flow.apply() { onClose() }
     }
 
-    // MARK: Partial result
-
     private func partialScreen(applied: Int, total: Int, failures: [Reconfirmation.Failure]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             title("Some Changes Could Not Be Applied")
@@ -264,8 +256,6 @@ struct ScanSheet: View {
             }
         }
     }
-
-    // MARK: Text
 
     private static func changeCount(_ count: Int) -> String {
         "\(count) \(count == 1 ? "change" : "changes")"
