@@ -70,14 +70,14 @@ final class ScanLocationsModelTests: XCTestCase {
         let before = model.searchPaths
 
         await model.addSearchPath("/Volumes/Backup")
-        XCTAssertEqual(model.refusedDisk, "Backup")
+        XCTAssertEqual(model.refusedLocationName, "Backup")
         XCTAssertEqual(model.searchPaths, before)
 
         model.dismissRefusal()
-        XCTAssertNil(model.refusedDisk)
+        XCTAssertNil(model.refusedLocationName)
 
         await model.addSearchPath("/Volumes/Work")
-        XCTAssertNil(model.refusedDisk)
+        XCTAssertNil(model.refusedLocationName)
         XCTAssertEqual(model.searchPaths, before + ["/Volumes/Work"])
     }
 

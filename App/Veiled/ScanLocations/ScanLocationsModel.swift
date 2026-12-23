@@ -9,8 +9,7 @@ final class ScanLocationsModel {
     private(set) var ignorePaths: [String] = []
     private(set) var error: String?
     private(set) var saving = false
-    /// The name of the Time Machine backup disk that was not added, until the person dismisses the alert.
-    private(set) var refusedDisk: String?
+    private(set) var refusedLocationName: String?
 
     private let store: CoreStore
     private let isOnBackupDisk: @Sendable (String) -> Bool
@@ -40,14 +39,14 @@ final class ScanLocationsModel {
         guard !trimmed.isEmpty, !searchPaths.contains(trimmed) else { return }
         let isOnBackupDisk = isOnBackupDisk
         guard await !Task.detached(priority: .userInitiated, operation: { isOnBackupDisk(trimmed) }).value else {
-            refusedDisk = (trimmed as NSString).lastPathComponent
+            refusedLocationName = (trimmed as NSString).lastPathComponent
             return
         }
         await mutate { $0.searchPaths.append(trimmed) }
     }
 
     func dismissRefusal() {
-        refusedDisk = nil
+        refusedLocationName = nil
     }
 
     func removeSearchPath(_ path: String) async {

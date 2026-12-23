@@ -29,8 +29,7 @@ public struct BackupDisks: Sendable {
         }
     }
 
-    /// Sources of the APFS volumes and snapshots that hold only backups.
-    private var volumes: Set<String> = []
+    private var backupVolumeSources: Set<String> = []
     /// An HFS+ disk can hold other folders beside its `Backups.backupdb`, so only its root and that
     /// folder count.
     private var folders: Set<FolderID> = []
@@ -38,7 +37,7 @@ public struct BackupDisks: Sendable {
     init(mounts: [Mount], hasBackupRole: (String) -> Bool = { _ in false }) {
         for mount in mounts {
             if mount.isTimeMachineSnapshot || hasBackupRole(mount.device) {
-                volumes.insert(mount.source)
+                backupVolumeSources.insert(mount.source)
                 continue
             }
             let database = (mount.path as NSString).appendingPathComponent("Backups.backupdb")
@@ -53,9 +52,9 @@ public struct BackupDisks: Sendable {
     }
 
     public func contains(_ path: String) -> Bool {
-        if !volumes.isEmpty {
+        if !backupVolumeSources.isEmpty {
             var info = statfs()
-            if statfs(path, &info) == 0, volumes.contains(Mount(info).source) { return true }
+            if statfs(path, &info) == 0, backupVolumeSources.contains(Mount(info).source) { return true }
         }
         guard !folders.isEmpty, let folder = FolderID(path) else { return false }
         return folders.contains(folder)

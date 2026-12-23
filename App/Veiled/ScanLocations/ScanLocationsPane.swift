@@ -39,9 +39,9 @@ struct ScanLocationsPane: View {
             await model.load()
         }
         .alert(
-            "Could not add “\(model.refusedDisk ?? "")”",
+            "Could not add “\(model.refusedLocationName ?? "")”",
             isPresented: Binding(
-                get: { model.refusedDisk != nil },
+                get: { model.refusedLocationName != nil },
                 set: { if !$0 { model.dismissRefusal() } }
             )
         ) {
