@@ -86,8 +86,8 @@ targets:
         # intermediate folder and picks up GeneratedAssetSymbols.swift; the
         # app uses no generated asset symbols.
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
-        MARKETING_VERSION: "0.1.4"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "0.1.5"
+        CURRENT_PROJECT_VERSION: "6"
   VeiledTests:
     type: bundle.unit-test
     platform: macOS
