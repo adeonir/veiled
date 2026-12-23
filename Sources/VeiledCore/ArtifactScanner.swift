@@ -3,13 +3,14 @@ import Foundation
 public enum ArtifactScanner {
     /// The deduplicated, sorted union of the repository results, the name search results, and the
     /// extra exclusions that are existing directories, not links. `home` is the folder the home
-    /// protections apply to.
+    /// protections apply to, and `backupDisks` are never searched.
     public static func scan(
-        config: Config, home: String = NSHomeDirectory(), report: ((String) -> Void)? = nil
+        config: Config, home: String = NSHomeDirectory(), backupDisks: BackupDisks = .mounted(),
+        report: ((String) -> Void)? = nil
     ) -> [String] {
         let traversal = traverse(
             searchPaths: config.searchPaths, ignorePaths: config.ignorePaths, rules: config.rules, home: home,
-            report: report)
+            backupDisks: backupDisks, report: report)
         var paths = Set(traversal)
         for extra in config.extraExclusions where isRealDirectory(extra) { paths.insert(extra) }
         if paths.isEmpty { report?("scan found no paths to evaluate") }
@@ -18,7 +19,7 @@ public enum ArtifactScanner {
 
     static func traverse(
         searchPaths: [String], ignorePaths: [String], rules: [Rule], home: String,
-        report: ((String) -> Void)? = nil
+        backupDisks: BackupDisks, report: ((String) -> Void)? = nil
     ) -> [String] {
         let ignored = Set(ignorePaths)
         var results: [String] = []
@@ -33,6 +34,10 @@ public enum ArtifactScanner {
                 continue
             }
             guard !ignored.contains(directory) else { continue }
+            guard !backupDisks.contains(directory) else {
+                report?("skipping Time Machine backup disk: \(directory)")
+                continue
+            }
             if GitScanner.appliesGitignore(ofRepository: directory, home: home), GitScanner.isRepository(directory) {
                 repositories.append(directory)
             }

@@ -61,6 +61,26 @@ final class ScanLocationsModelTests: XCTestCase {
         XCTAssertEqual(model.searchPaths, after)
     }
 
+    func testABackupDiskIsRefusedAsASearchPath() async {
+        let model = ScanLocationsModel(
+            store: CoreStore(directory: directory, home: directory.path),
+            isOnBackupDisk: { $0 == "/Volumes/Backup" }
+        )
+        await model.load()
+        let before = model.searchPaths
+
+        await model.addSearchPath("/Volumes/Backup")
+        XCTAssertEqual(model.refusedDisk, "Backup")
+        XCTAssertEqual(model.searchPaths, before)
+
+        model.dismissRefusal()
+        XCTAssertNil(model.refusedDisk)
+
+        await model.addSearchPath("/Volumes/Work")
+        XCTAssertNil(model.refusedDisk)
+        XCTAssertEqual(model.searchPaths, before + ["/Volumes/Work"])
+    }
+
     func testAFailedSaveIsReportedAndKeepsThePaths() async throws {
         let model = makeModel()
         await model.load()
