@@ -128,6 +128,10 @@ These apply to every installation whose scan reaches the home folder:
 - A path in `extra_exclusions` is excluded even inside a hidden directory.
 - When the home folder itself is a git repository, its `.gitignore` is not applied. The name search still applies, and repositories inside the home folder use their own `.gitignore`.
 
+### Time Machine disks
+
+A disk that stores Time Machine backups is skipped, whether it is in `search_paths` or inside a folder listed there, such as `/Volumes`. If a Mac OS Extended backup disk also holds projects, list the projects folder.
+
 ### Repositories and worktrees
 
 A directory with a `.git` directory or a `.git` file is a repository, so the `.gitignore` of worktrees and submodules is read too.

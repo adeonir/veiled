@@ -9,11 +9,17 @@ final class ScanLocationsModel {
     private(set) var ignorePaths: [String] = []
     private(set) var error: String?
     private(set) var saving = false
+    private(set) var refusedLocationName: String?
 
     private let store: CoreStore
+    private let isOnBackupDisk: @Sendable (String) -> Bool
 
-    init(store: CoreStore = CoreStore(directory: CoreStore.dataDirectory())) {
+    init(
+        store: CoreStore = CoreStore(directory: CoreStore.dataDirectory()),
+        isOnBackupDisk: @escaping @Sendable (String) -> Bool = { BackupDisks.mounted().contains($0) }
+    ) {
         self.store = store
+        self.isOnBackupDisk = isOnBackupDisk
     }
 
     func load() async {
@@ -31,7 +37,16 @@ final class ScanLocationsModel {
     func addSearchPath(_ path: String) async {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !searchPaths.contains(trimmed) else { return }
+        let isOnBackupDisk = isOnBackupDisk
+        guard await !Task.detached(priority: .userInitiated, operation: { isOnBackupDisk(trimmed) }).value else {
+            refusedLocationName = (trimmed as NSString).lastPathComponent
+            return
+        }
         await mutate { $0.searchPaths.append(trimmed) }
+    }
+
+    func dismissRefusal() {
+        refusedLocationName = nil
     }
 
     func removeSearchPath(_ path: String) async {

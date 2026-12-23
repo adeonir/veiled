@@ -38,6 +38,17 @@ struct ScanLocationsPane: View {
         .task {
             await model.load()
         }
+        .alert(
+            "Could not add “\(model.refusedLocationName ?? "")”",
+            isPresented: Binding(
+                get: { model.refusedLocationName != nil },
+                set: { if !$0 { model.dismissRefusal() } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("This disk stores your Time Machine backups. Veiled only scans the folders your Mac backs up.")
+        }
     }
 }
 
